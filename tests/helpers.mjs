@@ -23,7 +23,7 @@ function later(t, run) {
 }
 
 /** 作業フォルダを消す。Windowsでは、中で動いていたプロセスが終わるまで消せない。いつまでも消せなければ、止め残しがある */
-async function clear(dir) {
+export async function clear(dir) {
   for (let left = 100; ; left--)
     try {
       return rmSync(dir, { recursive: true, force: true });
