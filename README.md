@@ -1,13 +1,33 @@
-# scenario-walkthrough-diagram
+<p align="center">
+  <a href="https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=ja"><picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/hero.png">
+    <img src="docs/hero.svg" width="960" alt="1ステップずつ、図を動かす。閲覧と更新の進め方126通りを線の束で描き、古い価格が残る12通りを赤で示した図。そのうち1通りを、構成図の上で1ステップずつ再生している">
+  </picture></a>
+</p>
 
-日本語 | [English](README.en.md)
+<h1 align="center">scenario-walkthrough-diagram</h1>
 
-状態遷移図、システム構成図、シーケンス図を、シナリオとステップを選んで該当箇所だけを強調できる1枚のHTMLにする、Claude Code向けのスキルです。
+<p align="center">
+  状態遷移図、システム構成図、シーケンス図を、シナリオとステップを選んで<br>
+  該当箇所だけを強調できる1枚のHTMLにする、Claude Code向けのスキルです。
+</p>
+
+<p align="center">
+  <a href="https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=ja"><b>動くデモを見る</b></a> |
+  <a href="https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=ja#editor"><b>ブラウザで書いてみる</b></a> |
+  <a href="#入れ方"><b>入れ方</b></a> |
+  <a href="#使い方"><b>使い方</b></a>
+</p>
+
+<p align="center">日本語 | <a href="README.en.md">English</a></p>
+
+---
 
 並行する処理はタスクごとに別々に進められます。
 実行順序を全列挙して、結果が壊れる順序と、それを防ぐための排他区間も探します。
+上の図の赤い線が、例題（`examples/price-cache.model.mjs`）で実際に見つかった、壊れる順序です。
 
-**[動くデモを見る](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=ja)** | **[ブラウザで書いてみる](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=ja#editor)**
+できあがるHTMLは、次のような画面です。
 
 ![構成図で、閲覧と更新の競合を再生しているところ](docs/system.png)
 

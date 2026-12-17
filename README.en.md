@@ -1,12 +1,31 @@
-# scenario-walkthrough-diagram
+<p align="center">
+  <a href="https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=en"><picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/hero.en.png">
+    <img src="docs/hero.en.svg" width="960" alt="Step through the diagram. 126 ways a read and an update can interleave, drawn as a bundle of lines, with the 12 that leave a stale price in red. One of them is replayed step by step on an architecture diagram">
+  </picture></a>
+</p>
 
-[日本語](README.md) | English
+<h1 align="center">scenario-walkthrough-diagram</h1>
 
-A skill for Claude Code that turns a state, architecture, or sequence diagram into a single HTML page. You pick a scenario, and the page highlights one step at a time.
+<p align="center">
+  A skill for Claude Code that turns a state, architecture, or sequence diagram into a single HTML page.<br>
+  You pick a scenario, and the page highlights one step at a time.
+</p>
 
-Concurrent work is split into tasks that you advance separately. The skill also runs through every possible order, finds the ones that give a wrong result, and tells you which ranges to make exclusive.
+<p align="center">
+  <a href="https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=en"><b>Try the live demo</b></a> |
+  <a href="https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=en#editor"><b>Write one in your browser</b></a> |
+  <a href="#install"><b>Install</b></a> |
+  <a href="#use"><b>Use</b></a>
+</p>
 
-**[Try the live demo](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=en)** | **[Write one in your browser](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=en#editor)**
+<p align="center"><a href="README.md">日本語</a> | English</p>
+
+---
+
+Concurrent work is split into tasks that you advance separately. The skill also runs through every possible order, finds the ones that give a wrong result, and tells you which ranges to make exclusive. The red lines in the picture above are the broken orders it found in one of the examples (`examples/price-cache.model.mjs`).
+
+The generated page looks like this.
 
 ![Replaying a race between a read and an update on the architecture diagram](docs/system.en.png)
 
