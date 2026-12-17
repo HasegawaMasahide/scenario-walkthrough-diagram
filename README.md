@@ -15,6 +15,7 @@
 <p align="center">
   <a href="https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=ja"><b>動くデモを見る</b></a> |
   <a href="https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=ja#editor"><b>ブラウザで書いてみる</b></a> |
+  <a href="#クイックスタート"><b>クイックスタート</b></a> |
   <a href="#入れ方"><b>入れ方</b></a> |
   <a href="#使い方"><b>使い方</b></a>
 </p>
@@ -33,6 +34,34 @@
 
 考え方は [references/concept.md](references/concept.md) に、ノード、エッジ、タスクなどの呼び方は [references/terms.md](references/terms.md) にまとめました。
 
+## クイックスタート
+
+Node.jsとGitが要ります。コマンドは、macOSとLinuxの端末でも、WindowsのPowerShellでも同じです。
+
+**1. スキルを置く**
+
+```sh
+git clone https://github.com/HasegawaMasahide/scenario-walkthrough-diagram "$HOME/.agents/skills/scenario-walkthrough-diagram"
+```
+
+Claude Codeでは、`.agents` を `.claude` に変えます。次のコマンドも同じです。
+
+**2. ライブエディターを開く**
+
+図を置きたいフォルダで、次を実行します。
+
+```sh
+node "$HOME/.agents/skills/scenario-walkthrough-diagram/scripts/walkthrough.mjs" edit order.model.mjs
+```
+
+`order.model.mjs` はこれから作る図のモデルで、名前は自由です。ファイルがなければ小さなひな形から始まり、ブラウザに編集画面が開きます。終わるときは、端末で Ctrl+C を押します。
+
+**3. 図を直して、HTMLにする**
+
+会話欄で「注文処理の状態遷移図にして。決済の再試行と、上限でのキャンセルを見たい」のように頼むか、コードを直します。「HTMLを書き出す」を押すと、モデルの隣に `order.html` ができます。
+
+コマンドを使わずに、いつものエージェントとの会話から始めることもできます。スキルを置いてからエージェントを開き直し、「注文処理の状態遷移図を作って」と頼みます。できた図は、「ライブエディターで開いて」と頼めば同じ画面で直せます。
+
 ## 入れ方
 
 Node.jsが必要です（動作を確かめたのはv22です）。外部パッケージは使いません。
@@ -49,7 +78,7 @@ Node.jsが必要です（動作を確かめたのはv22です）。外部パッ�
 どれも `~/.agents/skills/` のスキルを読むので、1回置けば全部で使えます。
 
 ```sh
-git clone https://github.com/HasegawaMasahide/scenario-walkthrough-diagram ~/.agents/skills/scenario-walkthrough-diagram
+git clone https://github.com/HasegawaMasahide/scenario-walkthrough-diagram "$HOME/.agents/skills/scenario-walkthrough-diagram"
 ```
 
 **Claude Code**
@@ -74,7 +103,7 @@ Cursorで読み込めるかは、公式の文書で確かめただけです。�
 > 商品価格の更新と閲覧が重なったとき、キャッシュが古いままにならないか図で確かめて
 
 エージェントはモデル（ノード、エッジ、シナリオのデータ）を書き、付属のスクリプトがチェックとHTMLの書き出しを行います。
-手で実行するときは次のようにします。
+手で実行するときは、スキルを置いたフォルダで次のようにします。
 
 ```sh
 node scripts/walkthrough.mjs build examples/price-cache.model.mjs
@@ -100,8 +129,12 @@ node scripts/walkthrough.mjs build examples/price-cache.model.mjs
 手元のモデルのファイルを、ブラウザで開いて直せます。
 
 ```sh
-node scripts/walkthrough.mjs edit 注文処理.model.mjs
+node "$HOME/.agents/skills/scenario-walkthrough-diagram/scripts/walkthrough.mjs" edit order.model.mjs
 ```
+
+スキルを別の場所に置いたなら、パスをその場所に変えます。プラグインとして入れたときは場所が分かりにくいので、エージェントに「ライブエディターで開いて」と頼むほうが簡単です。
+
+会話欄のエージェントが読めるのは、基本的に、コマンドを実行したフォルダ、モデルのあるフォルダ、このスキルのフォルダです。仕様書やコードをもとに図を作るなら、それがあるフォルダで実行してください。
 
 ![会話欄からエージェントに頼み、図が変わったところ（会話は見本）](docs/local-editor.png)
 
@@ -109,13 +142,8 @@ node scripts/walkthrough.mjs edit 注文処理.model.mjs
 どの方法で直しても同じファイルに保存され、図とチェックの結果がすぐ変わります。エージェントの変更は、1回ごとに取り消せます。
 ファイルがなければ、小さなひな形から始まります。作りたい図を、会話欄に書いてください。
 
-会話には、手元に入っているエージェントを使います。`--agent` で選べます。
-
-```sh
-node scripts/walkthrough.mjs edit 注文処理.model.mjs --agent gemini
-```
-
-選べるのは `claude`、`codex`、`gemini`、`copilot`、`cursor`、`opencode` です。[Agent Client Protocol](https://agentclientprotocol.com/) で話すほかのエージェントも、起動するコマンドを書けば使えます。
+会話には、手元に入っているエージェントを使います。先に端末でログインしておいてください。
+複数入っているなら、`--agent gemini` のように末尾に付けて選べます。選べるのは `claude`、`codex`、`gemini`、`copilot`、`cursor`、`opencode` です。[Agent Client Protocol](https://agentclientprotocol.com/) で話すほかのエージェントも、起動するコマンドを書けば使えます。
 それぞれに要るもの、確かめた版、権限の違いは [references/guide.md](references/guide.md#会話に使うエージェント) にあります。
 
 - エージェントが書き換えられるのは、開いているモデルのファイルだけです。ほかのファイルへの書き込みと、ファイルを変えるコマンドは断ります。ただし、エージェントが尋ねずに行う操作は止められません（[詳しい説明](references/guide.md#会話に使うエージェント)）。

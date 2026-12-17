@@ -15,6 +15,7 @@
 <p align="center">
   <a href="https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=en"><b>Try the live demo</b></a> |
   <a href="https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=en#editor"><b>Write one in your browser</b></a> |
+  <a href="#quick-start"><b>Quick start</b></a> |
   <a href="#install"><b>Install</b></a> |
   <a href="#use"><b>Use</b></a>
 </p>
@@ -30,6 +31,34 @@ The generated page looks like this.
 ![Replaying a race between a read and an update on the architecture diagram](docs/system.en.png)
 
 The thinking behind it is in [references/concept.en.md](references/concept.en.md). Words such as node, edge, and task are defined in [references/terms.en.md](references/terms.en.md).
+
+## Quick start
+
+You need Node.js and Git. The commands are the same in a macOS or Linux terminal and in PowerShell on Windows.
+
+**1. Get the skill**
+
+```sh
+git clone https://github.com/HasegawaMasahide/scenario-walkthrough-diagram "$HOME/.agents/skills/scenario-walkthrough-diagram"
+```
+
+For Claude Code, change `.agents` to `.claude`, here and in the next command.
+
+**2. Open the live editor**
+
+Run this in the folder where you want to keep the diagram.
+
+```sh
+node "$HOME/.agents/skills/scenario-walkthrough-diagram/scripts/walkthrough.mjs" edit order.model.mjs
+```
+
+`order.model.mjs` is the model of the diagram you are about to make. Name it as you like. If the file does not exist, you start from a small template, and the editor opens in your browser. Press Ctrl+C in the terminal to stop.
+
+**3. Change the diagram and write the HTML**
+
+Ask in the chat, for example "Make this a state diagram of our order process. I want to see payment retries and cancelling at the retry limit", or edit the code. Press Write HTML, and `order.html` appears next to the model.
+
+You can also start from a conversation with your agent, without these commands. Get the skill, reopen the agent, and ask it to "draw a state diagram of our order process". Then ask it to "open this in the live editor" to change the result on the same page.
 
 ## Install
 
@@ -47,7 +76,7 @@ To install it yourself, pick the part for your agent.
 They all read skills from `~/.agents/skills/`, so one copy serves them all.
 
 ```sh
-git clone https://github.com/HasegawaMasahide/scenario-walkthrough-diagram ~/.agents/skills/scenario-walkthrough-diagram
+git clone https://github.com/HasegawaMasahide/scenario-walkthrough-diagram "$HOME/.agents/skills/scenario-walkthrough-diagram"
 ```
 
 **Claude Code**
@@ -71,7 +100,7 @@ Tell your agent what you want to see.
 
 > Show me whether the cache can stay stale when a price update overlaps with a page view.
 
-The agent writes a model (the nodes, edges, and scenarios as data). The bundled script checks it and writes the HTML. To run it yourself:
+The agent writes a model (the nodes, edges, and scenarios as data). The bundled script checks it and writes the HTML. To run it yourself, use the folder of the skill:
 
 ```sh
 node scripts/walkthrough.mjs build examples/price-cache.model.mjs --lang en
@@ -95,8 +124,12 @@ What you write is not sent to a server. The code runs in a sandboxed frame that 
 You can open a model file on your machine in the browser and edit it there.
 
 ```sh
-node scripts/walkthrough.mjs edit order.model.mjs
+node "$HOME/.agents/skills/scenario-walkthrough-diagram/scripts/walkthrough.mjs" edit order.model.mjs
 ```
+
+If you put the skill somewhere else, change the path. A plugin is kept in a place that is hard to find, so it is easier to ask your agent to "open this in the live editor".
+
+In general, the agent in the chat can read the folder you run the command in, the folder of the model, and the folder of this skill. To make a diagram from a spec or code, run the command in the folder that holds them.
 
 ![Asking the agent for a change from the chat (the conversation is a sample)](docs/local-editor.en.png)
 
@@ -104,13 +137,8 @@ The left side switches between a chat with your agent, the code, and the check r
 Every change goes to the same file, and the diagram and the check results follow right away. You can undo each of the agent's changes.
 If the file does not exist, you start from a small template. Describe the diagram you want in the chat.
 
-The chat uses an agent installed on your machine. Choose it with `--agent`.
-
-```sh
-node scripts/walkthrough.mjs edit order.model.mjs --agent gemini
-```
-
-The names are `claude`, `codex`, `gemini`, `copilot`, `cursor`, and `opencode`. Any other agent that speaks the [Agent Client Protocol](https://agentclientprotocol.com/) works too if you give the command that starts it.
+The chat uses an agent installed on your machine. Sign in to it in a terminal first.
+If you have more than one, choose with `--agent` at the end, for example `--agent gemini`. The names are `claude`, `codex`, `gemini`, `copilot`, `cursor`, and `opencode`. Any other agent that speaks the [Agent Client Protocol](https://agentclientprotocol.com/) works too if you give the command that starts it.
 What each one needs, the versions that were checked, and how their permissions differ are in [references/guide.en.md](references/guide.en.md#agents-for-the-chat).
 
 - The agent can only write to the model file you opened. Writing to other files and running commands that change files are refused. Actions that an agent takes without asking cannot be stopped ([details](references/guide.en.md#agents-for-the-chat)).

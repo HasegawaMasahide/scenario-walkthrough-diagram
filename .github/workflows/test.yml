@@ -19,5 +19,10 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: node --test "tests/*.test.mjs"
+      # Windows では PowerShell で動く
+      - name: クイックスタートのパスの書き方が、どのOSの端末でも通るか確かめる
+        run: |
+          git clone -q . "$HOME/.agents/skills/scenario-walkthrough-diagram"
+          node "$HOME/.agents/skills/scenario-walkthrough-diagram/scripts/walkthrough.mjs" check examples/price-cache.model.mjs
       - name: docs/ が最新か確かめる
         run: node scripts/site.mjs && git diff --exit-code
