@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>シナリオ駆動ウォークスルー図</title>
+<meta name="description" content="状態遷移図、構成図、シーケンス図を、シナリオとステップごとに強調して見せる図のデモ / Demo of state, architecture, and sequence diagrams that highlight one step at a time">
+<style>
+:root{--bg:#fff;--ink:#1a1a1a;--sub:#5f5f5f;--line:#8a8a8a;--rule:#d9d9d9;--accent:#1a62b7}
+@media(prefers-color-scheme:dark){:root{--bg:#161616;--ink:#ececec;--sub:#a8a8a8;--line:#8c8c8c;--rule:#3a3a3a;--accent:#7fb4f5}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.8 system-ui,"Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif}
+main{max-width:1020px;margin:0 auto;padding:40px 20px 72px}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 24px}
+h1{font-size:26px;line-height:1.4;margin:0}h2{font-size:20px;margin:56px 0 4px}
+p{margin:8px 0 16px;max-width:46em}a{color:var(--accent)}
+iframe{display:block;width:100%;height:880px;border:1px solid var(--rule);border-radius:12px;background:var(--bg)}
+button{font:inherit;font-size:14px;display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:2px;border:1px solid var(--line);border-radius:999px;background:none;color:var(--sub);cursor:pointer}
+button span{padding:2px 12px;border-radius:999px}button .on{background:var(--accent);color:var(--bg);font-weight:600}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+html[lang=ja] [data-l=en],html[lang=en] [data-l=ja]{display:none}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1><span data-l="ja">シナリオ駆動ウォークスルー図</span><span data-l="en">Scenario-driven walkthrough diagrams</span></h1>
+<button type="button" id="lang"><span lang="ja">日本語</span><span lang="en">English</span></button>
+</header>
+<p data-l="ja">全体図の配置を固定したまま、選んだシナリオの現在のステップだけを強調する図です。<a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram">Claude Code向けのスキル</a>で作りました。考え方は<a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/concept.md">コンセプト</a>にまとめています。</p>
+<p data-l="en">The layout of the whole diagram stays fixed, and only the current step of the chosen scenario is highlighted. These were made with a <a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram">skill for Claude Code</a>. The thinking behind them is in the <a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/concept.en.md">concept</a>.</p>
+
+<h2><span data-l="ja">1つの構成図を、章ごとに違う観点で見せる</span><span data-l="en">One architecture diagram, a different question in each chapter</span></h2>
+<p data-l="ja">次の2つは、同じ構成図です。章ごとに、論点に合うシナリオだけを出しています。1章では、Aを進めてみてください。古い価格がRedisに残ります。</p>
+<p data-l="en">The next two use the same architecture diagram. Each chapter shows only the scenario that fits its question. In chapter 1, advance A and the old price ends up in Redis.</p>
+<iframe data-src="price-cache.html?chapter=cache" title="1章 古い価格がキャッシュに残る / Chapter 1: A stale price in the cache"></iframe>
+<p data-l="ja" style="margin-top:32px">2章では、Bが待ち合わせをしています。Aがジョブをキューに積むと、Bを進められるようになります。</p>
+<p data-l="en" style="margin-top:32px">In chapter 2, B has to wait. It can move once A has put a job in the queue.</p>
+<iframe data-src="price-cache.html?chapter=email" title="2章 注文の受付とメール送信 / Chapter 2: Accepting an order and sending the email"></iframe>
+<p data-l="ja"><a href="price-cache.html">両方のシナリオが入った版を開く</a></p>
+<p data-l="en"><a href="price-cache.html">Open the version with both scenarios</a></p>
+
+<h2><span data-l="ja">状態遷移図</span><span data-l="en">State diagram</span></h2>
+<p data-l="ja">シナリオを選び、「次へ」か右矢印キーで進めます。</p>
+<p data-l="en">Pick a scenario, then press Next or the right arrow key.</p>
+<iframe data-src="order-status.html" title="注文の状態遷移 / Order status"></iframe>
+</main>
+<script>
+const root = document.documentElement, button = document.getElementById('lang'), frames = [...document.querySelectorAll('iframe')];
+const asked = new URLSearchParams(location.search).get('lang');
+let lang = ['ja', 'en'].includes(asked) ? asked : (navigator.languages ?? []).some(l => l.startsWith('ja')) ? 'ja' : 'en';
+function show() {
+  root.lang = lang; document.title = document.querySelector(`h1 [data-l=${lang}]`).textContent;
+  [...button.children].forEach(s => s.classList.toggle('on', s.lang === lang));
+  button.setAttribute('aria-label', lang === 'ja' ? '言語：日本語。押すとEnglishに切り替わる' : 'Language: English. Press to switch to 日本語');
+  frames.forEach(f => { f.src = f.dataset.src + (f.dataset.src.includes('?') ? '&' : '?') + 'lang=' + lang; });
+}
+button.onclick = () => { lang = lang === 'ja' ? 'en' : 'ja'; show(); };
+// 中身の高さに合わせる。できない環境では、CSSの高さのままにする / Fit the height of the content
+frames.forEach(f => f.addEventListener('load', () => { try { const m = f.contentDocument.querySelector('main'); new ResizeObserver(() => { f.style.height = Math.ceil(m.getBoundingClientRect().height) + 2 + 'px'; }).observe(m); } catch {} }));
+show();
+</script>
+</body>
+</html>

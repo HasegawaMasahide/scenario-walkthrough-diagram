@@ -23,6 +23,7 @@ export default {
   },
   scenarios: [
     {
+      id: 'retry',
       name: { ja: '決済を再試行して成功', en: 'Retry the payment and succeed' },
       flows: [{ id: 'A', name: { ja: '注文', en: 'Order' }, start: 'received', steps: [
         { edge: 'confirm', text: { ja: '注文を確定する', en: 'Confirm' }, info: { ja: { 条件: '在庫がある', 副作用: '在庫を引き当てる' }, en: { Condition: 'Item is in stock', 'Side effect': 'Reserve the stock' } } },
@@ -34,6 +35,7 @@ export default {
       startAt: 'A1 A2',
     },
     {
+      id: 'limit',
       name: { ja: '再試行の上限でキャンセル', en: 'Cancel at the retry limit' },
       flows: [{ id: 'A', name: { ja: '注文', en: 'Order' }, start: 'received', steps: [
         { edge: 'confirm', text: { ja: '注文を確定する', en: 'Confirm' }, info: { ja: { 条件: '在庫がある', 副作用: '在庫を引き当てる' }, en: { Condition: 'Item is in stock', 'Side effect': 'Reserve the stock' } } },
@@ -42,6 +44,7 @@ export default {
       ] }],
     },
     {
+      id: 'refund',
       name: { ja: '発送前に返金', en: 'Refund before shipping' },
       flows: [{ id: 'A', name: { ja: '注文', en: 'Order' }, start: 'received', steps: [
         { edge: 'confirm', text: { ja: '注文を確定する', en: 'Confirm' }, info: { ja: { 条件: '在庫がある', 副作用: '在庫を引き当てる' }, en: { Condition: 'Item is in stock', 'Side effect': 'Reserve the stock' } } },

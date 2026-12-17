@@ -25,8 +25,23 @@ export interface Model {
   groups?: { label: Text; nodes: string[] }[];
   edges: Record<string, Edge>;
   scenarios: Scenario[];
+  /**
+   * 章ごとの出し分け。図は共通のまま、出すシナリオと見出しだけを変える。build --chapters で、章ごとにHTMLを書き出す
+   * Chapters share the diagram and differ in scenarios and headings. build --chapters writes one HTML file for each
+   */
+  chapters?: Chapter[];
   /** 省略時は、state なら graph だけ、system なら両方 / Default: graph for state, both for system */
   views?: ('graph' | 'sequence')[];
+}
+
+export interface Chapter {
+  /** 半角の英数字、-、_。書き出すファイル名に入る / Letters, digits, - and _. Part of the file name */
+  id: string;
+  /** 省略時はモデルの title と lead / Default: title and lead of the model */
+  title?: Text;
+  lead?: Text;
+  /** 出すシナリオの id。この順に並ぶ / Ids of the scenarios, in display order */
+  scenarios: string[];
 }
 
 export interface Node {
@@ -72,6 +87,8 @@ export interface Edge {
 
 /** State はシナリオごとに自由に決める。JSONにできる値だけを入れる / State is yours to define. JSON values only */
 export interface Scenario<State = any> {
+  /** chapters や --only で指すときの名前。省略時は上から数えた番号 / Name used by chapters and --only. Default: its position, from 1 */
+  id?: string;
   name: Text;
   init?: () => State;
   /**

@@ -1,4 +1,10 @@
 // 画面の描画と操作。計算は core.mjs の関数を使う。 / Rendering and controls. Calculations live in core.mjs.
+const params = new URLSearchParams(location.search);
+// 出すシナリオは ?chapter=、?only=、書き出し時の指定の順に決める。図は常に全体を描く / Scenarios: ?chapter=, ?only=, then the build option. The diagram is always complete
+const MODEL = (() => {
+  const asked = params.get('chapter') ? { chapter: params.get('chapter') } : params.get('only') ? { only: params.get('only').split(',') } : PICK;
+  try { return select(SOURCE, asked); } catch { return select(SOURCE, PICK); }
+})();
 const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg', viewName = v => ui(v === 'graph' ? MODEL.type : 'sequence'), LANGS = langsOf(MODEL);
 const views = MODEL.views ?? (MODEL.type === 'state' ? ['graph'] : ['graph', 'sequence']);
 let sc, hist = [], view = views[0];
@@ -95,7 +101,8 @@ function draw() {
   ['stage', 'scenarios', 'views', 'langs', 'panel', 'tools', 'info'].forEach(i => $(i).replaceChildren());
   document.documentElement.lang = getLang(); document.title = $('title').textContent = tr(MODEL.title); $('lead').textContent = tr(MODEL.lead) ?? '';
   if (LANGS.length > 1) toggle($('langs'), ui('language'), LANGS.map(l => ({ value: l, text: UI[l].langName, lang: l })), getLang(), setLang);
-  MODEL.scenarios.forEach(x => btn($('scenarios'), tr(x.name), () => { pick(x); draw(); }, x === sc));
+  if (MODEL.scenarios.length > 1) MODEL.scenarios.forEach(x => btn($('scenarios'), tr(x.name), () => { pick(x); draw(); }, x === sc));
+  else { const only = document.createElement('strong'); only.textContent = tr(sc.name); $('scenarios').appendChild(only); }
   if (views.length > 1) toggle($('views'), ui('views'), views.map(v => ({ value: v, text: viewName(v) })), view, v => { view = v; });
   (view === 'graph' ? drawGraph : drawSequence)(r);
   const asy = Object.values(MODEL.edges).some(e => e.async);
@@ -126,7 +133,7 @@ function draw() {
 }
 function pick(x) { sc = x; hist = x.startAt ? toHistory(x, x.startAt) : []; }
 // 言語は ?lang= の指定、ブラウザの設定、英語、モデルの先頭の順に決める / Language: ?lang=, the browser, English, then the first in the model
-setLang([new URLSearchParams(location.search).get('lang'), ...(navigator.languages ?? []).map(l => l.slice(0, 2)), 'en', LANGS[0]].find(l => LANGS.includes(l)));
+setLang([params.get('lang'), ...(navigator.languages ?? []).map(l => l.slice(0, 2)), 'en', LANGS[0]].find(l => LANGS.includes(l)));
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const i = sc.flows.length > 1 ? sc.flows.findIndex(f => f.id.toLowerCase() === e.key.toLowerCase()) : e.key === 'ArrowRight' ? 0 : -1, c = replay(sc, hist).counts;

@@ -9,6 +9,20 @@ export const ui = (key, ...args) => { const v = UI[LANG][key]; return typeof v =
 const isText = v => v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length > 0 && Object.keys(v).every(k => k in UI);
 /** { ja, en } の形なら今の言語を選ぶ。それ以外はそのまま返す */
 export const tr = v => isText(v) ? v[LANG] ?? Object.values(v)[0] : v;
+/** シナリオの id。なければ、上から数えた番号 */
+export const idOf = (sc, i) => sc.id ?? String(i + 1);
+/** 図は共通のまま、出すシナリオだけを絞る。pick は { only: [id…] } か { chapter: id } */
+export function select(model, pick = {}) {
+  const chapters = model.chapters ?? [], ch = pick.chapter ? chapters.find(c => c.id === pick.chapter) : null;
+  if (pick.chapter && !ch) throw new Error(ui('noChapter', pick.chapter, chapters.map(c => c.id).join(', ')));
+  const ids = ch ? ch.scenarios : pick.only;
+  if (!ids?.length) return model;
+  const all = model.scenarios.map(idOf), scenarios = ids.map(id => {
+    if (!all.includes(id)) throw new Error(ui('noScenario', id, all.join(', ')));
+    return model.scenarios[all.indexOf(id)];
+  });
+  return { ...model, title: ch?.title ?? model.title, lead: ch?.lead ?? model.lead, scenarios };
+}
 export const langsOf = model => model.langs?.length ? model.langs : ['ja'];
 /** ステップの文言。値を含む文言は、値の更新後に作る */
 export const stepText = (step, state) => tr(typeof step.text === 'function' ? step.text(state) : step.text);

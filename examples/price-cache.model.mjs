@@ -22,8 +22,21 @@ export default {
     qw: { from: 'queue', to: 'worker', shift: [12, 0], async: true },
     wm: { from: 'worker', to: 'mail' },
   },
+  chapters: [
+    {
+      id: 'cache', scenarios: ['race'],
+      title: { ja: '1章 古い価格がキャッシュに残る', en: 'Chapter 1: A stale price in the cache' },
+      lead: { ja: '閲覧と更新が重なると、どの順序で古い価格が残るのか。', en: 'When a view overlaps with an update, which order leaves the old price behind?' },
+    },
+    {
+      id: 'email', scenarios: ['worker'],
+      title: { ja: '2章 注文の受付とメール送信', en: 'Chapter 2: Accepting an order and sending the email' },
+      lead: { ja: '画面への応答とメールは、どちらが先に終わるのか。', en: 'Which finishes first, the response to the screen or the email?' },
+    },
+  ],
   scenarios: [
     {
+      id: 'race',
       name: { ja: '閲覧と更新が競合', en: 'Read races with update' },
       init: () => ({ db: 100, redis: null, held: null }),
       flows: [
@@ -66,6 +79,7 @@ export default {
       presets: [{ name: { ja: '不整合になる直前へ', en: 'Jump to just before it breaks' }, order: 'A1 A2 A3 B1 B2 B3' }],
     },
     {
+      id: 'worker',
       name: { ja: '注文とワーカー', en: 'Order and worker' },
       init: () => ({ order: false, jobs: 0, first: null }),
       flows: [

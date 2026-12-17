@@ -6,6 +6,8 @@ A skill for Claude Code that turns a state, architecture, or sequence diagram in
 
 Concurrent work is split into flows that you advance separately. The skill also runs through every possible order, finds the ones that give a wrong result, and tells you which ranges to make exclusive.
 
+**[Try the live demo](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=en)**
+
 ![Replaying a race between a read and an update on the architecture diagram](docs/system.en.png)
 
 The thinking behind it is in [references/concept.en.md](references/concept.en.md).
@@ -41,6 +43,25 @@ node scripts/walkthrough.mjs build examples/price-cache.model.mjs --lang en
   Fixed if these two ranges never overlap: A3-A4 with B2 / A3-A4 with B3
 ```
 
+## One diagram, several chapters
+
+For a document that discusses different points on the same architecture diagram, add `chapters` to the model. The diagram stays the same, and each chapter has its own scenarios and headings.
+
+```js
+chapters: [
+  { id: 'cache', title: 'Chapter 1: A stale price in the cache', scenarios: ['race'] },
+  { id: 'email', title: 'Chapter 2: Accepting an order and sending the email', scenarios: ['worker'] },
+],
+```
+
+| To do this | Use |
+|---|---|
+| Write one HTML file per chapter | `build <model> [output-folder] --chapters` |
+| Write one file with scenarios you pick | `build <model> --only race` |
+| Link to or embed one HTML file from each chapter | `?chapter=cache` or `?only=race` at the end of the URL |
+
+The checks always cover the whole model. Scenarios you leave out are still in the source of the HTML, so use a separate model for anything you must not share.
+
 ## Languages
 
 Diagrams can be in Japanese, English, or both. With `langs: ['ja', 'en']` in the model, the page shows a language switch. It opens in the language of the browser, and `?lang=en` at the end of the URL sets it explicitly. Use `--lang ja` or `--lang en` for the output of the checker.
@@ -49,10 +70,10 @@ Diagrams can be in Japanese, English, or both. With `langs: ['ja', 'en']` in the
 
 ## Examples
 
-Download the HTML files in `examples/` and open them in a browser. Switch the language at the top right.
+Switch the language at the top right.
 
-- [order-status](examples/order-status.html): state diagram of an order
-- [price-cache](examples/price-cache.html): architecture and sequence diagrams, with a race and a wait
+- [order-status](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/order-status.html?lang=en) ([model](examples/order-status.model.mjs)): state diagram of an order
+- [price-cache](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/price-cache.html?lang=en) ([model](examples/price-cache.model.mjs)): architecture and sequence diagrams, with a race and a wait
 
 ![State diagram of an order](docs/state.en.png)
 
@@ -65,7 +86,8 @@ Download the HTML files in `examples/` and open them in a browser. Switch the la
 | `references/model.d.ts` | Format of a model |
 | `scripts/walkthrough.mjs` | Checks a model and writes the HTML |
 | `assets/` | Drawing code and template |
-| `examples/` | Models and the HTML built from them |
+| `examples/` | Example models |
+| `docs/` | Demo page (GitHub Pages) and the HTML built from the examples |
 
 ## What it can and cannot tell you
 

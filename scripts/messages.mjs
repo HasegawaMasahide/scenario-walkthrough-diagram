@@ -1,7 +1,11 @@
 // 検査の出力の文言 / Messages printed by the checker
 export const USAGE = `使い方 / Usage:
   node walkthrough.mjs check <model.mjs> [--lang ja|en]
-  node walkthrough.mjs build <model.mjs> [output.html] [--lang ja|en]`;
+  node walkthrough.mjs build <model.mjs> [output.html] [--only id,id] [--lang ja|en]
+  node walkthrough.mjs build <model.mjs> [output-folder] --chapters [--lang ja|en]
+
+  --only      選んだシナリオだけを出す / Include only these scenarios
+  --chapters  モデルの chapters ごとに1つずつ書き出す / Write one file per chapter in the model`;
 
 export const MSG = {
   ja: {
@@ -17,6 +21,8 @@ export const MSG = {
     fix: 'この2区間を同時に動かさなければ防げる: ', noFix: '排他1組では防げない',
     nodeWide: n => `要素名が枠からはみ出す: ${n}。w を広げる`, nodeNear: (a, b) => `要素が近すぎる: ${a} と ${b}`, crosses: (k, n) => `線 ${k} が「${n}」を横切る。route か shift を変える`,
     overNode: (s, r, t, n) => `「${s}」${r} の文言「${t}」が「${n}」に重なる。文言を短くするか、間隔を広げる`, overText: (s, a, b) => `「${s}」${a} と ${b} の文言が重なりうる`,
+    badId: id => `id「${id}」は使えない。半角の英数字、- 、_ で書く`, sameId: id => `id が重複している: ${id}`, emptyChapter: id => `章 ${id} に scenarios がない`, noChapters: 'モデルに chapters がない',
+    leftOut: s => `どの章にも入っていないシナリオ: ${s}`,
     untranslated: t => `英語の訳がない: ${t}`, format: 'モデルは import を使わず、export default で1つのオブジェクトを書く',
   },
   en: {
@@ -32,6 +38,8 @@ export const MSG = {
     fix: 'Fixed if these two ranges never overlap: ', noFix: 'No single pair of exclusive ranges fixes this',
     nodeWide: n => `Label does not fit its box: ${n}. Increase w`, nodeNear: (a, b) => `Nodes are too close: ${a} and ${b}`, crosses: (k, n) => `Edge ${k} crosses "${n}". Change route or shift`,
     overNode: (s, r, t, n) => `"${s}" ${r}: the text "${t}" overlaps "${n}". Shorten it or add space`, overText: (s, a, b) => `"${s}": the texts of ${a} and ${b} can overlap`,
+    badId: id => `Invalid id "${id}". Use letters, digits, - and _`, sameId: id => `Duplicate id: ${id}`, emptyChapter: id => `Chapter ${id} has no scenarios`, noChapters: 'The model has no chapters',
+    leftOut: s => `Scenario not used in any chapter: ${s}`,
     untranslated: t => `No English text for: ${t}`, format: 'A model must not use import. Write one object with export default',
   },
 };

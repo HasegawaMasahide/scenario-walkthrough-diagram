@@ -7,6 +7,8 @@
 並行する処理は流れごとに別々に進められます。
 実行順序を全列挙して、結果が壊れる順序と、それを防ぐための排他区間も探します。
 
+**[動くデモを見る](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=ja)**
+
 ![構成図で、閲覧と更新の競合を再生しているところ](docs/system.png)
 
 考え方は [references/concept.md](references/concept.md) にまとめました。
@@ -43,6 +45,29 @@ node scripts/walkthrough.mjs build examples/price-cache.model.mjs
   この2区間を同時に動かさなければ防げる: A3-A4 と B2 / A3-A4 と B3
 ```
 
+## 章ごとに出し分ける
+
+1つの構成図をもとに、章ごとに違う論点を扱う資料では、モデルに`chapters`を書きます。
+構成図は共通のまま、章ごとに出すシナリオと見出しを変えられます。
+
+```js
+chapters: [
+  { id: 'cache', title: '1章 古い価格がキャッシュに残る', scenarios: ['race'] },
+  { id: 'email', title: '2章 注文の受付とメール送信', scenarios: ['worker'] },
+],
+```
+
+出し方は3通りあります。
+
+| やりたいこと | 方法 |
+|---|---|
+| 章の数だけHTMLを書き出す | `build <モデル> [出力先フォルダ] --chapters` |
+| その場でシナリオを選んで1つ書き出す | `build <モデル> --only race` |
+| 1つのHTMLを、章ごとにリンクや埋め込みで使う | URLの末尾に `?chapter=cache` か `?only=race` を付ける |
+
+検査は、どの方法でもモデル全体に対して行います。
+選ばなかったシナリオも、HTMLのソースには残ります。見せてはいけない内容があるときは、モデルを分けてください。
+
 ## 言語
 
 図は日本語と英語に対応しています。
@@ -52,10 +77,8 @@ node scripts/walkthrough.mjs build examples/price-cache.model.mjs
 
 ## 例
 
-`examples/` のHTMLは、ダウンロードしてブラウザで開くと動きます。
-
-- [order-status](examples/order-status.html)：注文の状態遷移図
-- [price-cache](examples/price-cache.html)：構成図とシーケンス図。競合と待ち合わせ
+- [order-status](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/order-status.html?lang=ja)（[モデル](examples/order-status.model.mjs)）：注文の状態遷移図
+- [price-cache](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/price-cache.html?lang=ja)（[モデル](examples/price-cache.model.mjs)）：構成図とシーケンス図。競合と待ち合わせ
 
 どちらも、画面の右上で日本語と英語を切り替えられます。
 
@@ -70,7 +93,8 @@ node scripts/walkthrough.mjs build examples/price-cache.model.mjs
 | `references/model.d.ts` | モデルの書式 |
 | `scripts/walkthrough.mjs` | 検査とHTMLの書き出し |
 | `assets/` | 描画のプログラムとテンプレート |
-| `examples/` | モデルと、書き出したHTMLの例 |
+| `examples/` | モデルの例 |
+| `docs/` | デモページ（GitHub Pages）と、例から書き出したHTML |
 
 ## 確かめられること、確かめられないこと
 

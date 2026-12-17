@@ -1,6 +1,6 @@
 ---
 name: scenario-walkthrough-diagram
-description: 状態遷移図、システム構成図、シーケンス図を、シナリオとステップを選んで該当箇所だけを強調できる1枚のHTMLにする。並行する処理は流れごとに別々に進められ、待ち合わせの抜けと、結果が壊れる実行順序を全列挙で見つける。「状態遷移図を描いて」「構成図で処理の流れを見せて」「シーケンス図にして」「この仕様やコードの動きを図で説明して」「キャッシュ、キュー、排他、競合(race condition)、再試行、障害時の動きをレビューしたい」と言われたときに使う。HTMLや操作できる図と指定されていなくても、経路が2つ以上ある動きを説明するなら使う。1枚の静止画、経路が1本の手順、組織図、ER図、数値のグラフには使わない。Also use it for requests in English. Turns a state, architecture, or sequence diagram into one HTML page that highlights each step of a chosen scenario, and lists every order of concurrent flows to find races and missing waits. Typical requests are "draw a state diagram", "show how this system works", "sequence diagram", "what if Redis goes down", "is there a race condition here".
+description: 状態遷移図、システム構成図、シーケンス図を、シナリオとステップを選んで該当箇所だけを強調できる1枚のHTMLにする。並行する処理は流れごとに別々に進められ、待ち合わせの抜けと、結果が壊れる実行順序を全列挙で見つける。「状態遷移図を描いて」「構成図で処理の流れを見せて」「シーケンス図にして」「この仕様やコードの動きを図で説明して」「同じ構成図を章ごとに違うシナリオで見せたい」「キャッシュ、キュー、排他、競合(race condition)、再試行、障害時の動きをレビューしたい」と言われたときに使う。HTMLや操作できる図と指定されていなくても、経路が2つ以上ある動きを説明するなら使う。1枚の静止画、経路が1本の手順、組織図、ER図、数値のグラフには使わない。Also use it for requests in English. Turns a state, architecture, or sequence diagram into one HTML page that highlights each step of a chosen scenario, and lists every order of concurrent flows to find races and missing waits. Typical requests are "draw a state diagram", "show how this system works", "sequence diagram", "what if Redis goes down", "is there a race condition here".
 ---
 
 # シナリオ駆動ウォークスルー図
@@ -67,6 +67,18 @@ node <このスキルの場所>/scripts/walkthrough.mjs build <題材>.model.mjs
 - `[確認]`：どのシナリオも通らない線、文言の重なり、英語の訳の漏れなど。重なりは、文言を短くするか、座標、`shift`、`route` を変えて直す。通らない線は、シナリオの漏れか不要な線かを判断し、判断できなければ報告する。
 - `×` の付いた結果：結果が壊れる順序。`例` の直前までを `presets` と `startAt` に入れ、開いてすぐ再生できるようにする。
 - `この2区間を同時に動かさなければ防げる`：不整合をなくす、最も短い区間の組。効果を見せるときは、`exclusive` を足したシナリオを並べる。
+
+#### 1つの図を、章ごとに違う観点で使うとき
+
+資料の各章が同じ構成図をもとに別の論点を扱うなら、モデルを章の数だけ作らない。図がずれていき、直す場所も増えるためである。
+1つのモデルに全シナリオを書き、それぞれに `id` を付け、`chapters` で章ごとのシナリオ、`title`、`lead` を決める。`lead` には、その章で答える問いを1文で書く。
+
+- 章の数だけHTMLを書き出す：`build <題材>.model.mjs [出力先フォルダ] --chapters`
+- その場で選んで1つ書き出す：`build <題材>.model.mjs --only race,worker`
+- 1つのHTMLをWebの資料に埋め込む：`?chapter=cache` や `?only=race` をURLに付ける
+
+検査はモデル全体に対して行われ、どの章にも入っていないシナリオは `[確認]` に出る。
+選ばなかったシナリオもHTMLのソースには残る。渡す相手に見せられない内容があるときは、モデルを分ける。
 
 ### 4. 開いて見る
 

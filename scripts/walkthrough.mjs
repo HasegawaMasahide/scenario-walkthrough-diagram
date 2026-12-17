@@ -1,14 +1,15 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as C from '../assets/core.mjs';
 import { UI } from '../assets/i18n.mjs';
 import { MSG, USAGE } from './messages.mjs';
 
 const assets = join(dirname(fileURLToPath(import.meta.url)), '..', 'assets'), argv = process.argv.slice(2);
-const at = argv.indexOf('--lang'), asked = at >= 0 ? argv.splice(at, 2)[1] : null, [cmd, file, out] = argv;
-if (!['check', 'build'].includes(cmd) || !file || (at >= 0 && !MSG[asked])) { console.error(USAGE); process.exit(2); }
+const take = (name, size) => { const i = argv.indexOf(name); return i < 0 ? null : argv.splice(i, size)[size - 1] ?? ''; };
+const asked = take('--lang', 2), only = take('--only', 2), byChapter = take('--chapters', 1) !== null, [cmd, file, out, ...rest] = argv;
+if (!['check', 'build'].includes(cmd) || !file || rest.length || argv.some(a => a.startsWith('--')) || (asked !== null && !MSG[asked]) || only === '' || (only !== null && byChapter)) { console.error(USAGE); process.exit(2); }
 
 const path = resolve(file), model = (await import(pathToFileURL(path).href)).default;
 const langs = C.langsOf(model ?? {}), printLang = asked ?? (MSG[langs[0]] ? langs[0] : 'ja'), M = MSG[printLang], T = C.tr;
@@ -46,6 +47,15 @@ function structure() {
     attempt(() => { C.exclusives(sc); for (const w of sc.watch ?? []) [w.from, w.to, w.when].forEach(r => C.parseRef(sc, r)); });
     for (const n of sc.down ?? []) if (!model.nodes[n]) say(errors, M.downNode(name, n));
   }
+}
+
+function chapters() {
+  const ids = model.scenarios.map(C.idOf), list = model.chapters ?? [];
+  for (const group of [ids, list.map(c => c.id)]) group.forEach((id, i) => { if (!/^[A-Za-z0-9_-]+$/.test(id ?? '')) say(errors, M.badId(id)); else if (group.indexOf(id) !== i) say(errors, M.sameId(id)); });
+  for (const c of list) c.scenarios?.length ? attempt(() => C.select(model, { chapter: c.id })) : say(errors, M.emptyChapter(c.id));
+  if (list.length) model.scenarios.forEach((s, i) => { if (!list.some(c => c.scenarios?.includes(ids[i]))) say(warns, M.leftOut(T(s.name))); });
+  if (byChapter && !list.length) say(errors, M.noChapters);
+  if (only) attempt(() => C.select(model, { only: only.split(',') }));
 }
 
 function coverage() {
@@ -87,7 +97,7 @@ function layout() {
     }
   }
   const ja = /[ぁ-んァ-ヶ一-龠]/, seen = t => { if (C.getLang() === 'en' && ja.test(String(t ?? ''))) say(warns, M.untranslated(t)); };
-  [model.title, model.lead, ...names.map(k => model.nodes[k].label), ...(model.groups ?? []).map(g => g.label)].forEach(t => seen(T(t)));
+  [model.title, model.lead, ...(model.chapters ?? []).flatMap(c => [c.title, c.lead]), ...names.map(k => model.nodes[k].label), ...(model.groups ?? []).map(g => g.label)].forEach(t => seen(T(t)));
   for (const sc of model.scenarios) {
     const r = C.explore(sc), labels = [], title = T(sc.name);
     [sc.name, ...sc.flows.map(f => f.name), ...(sc.presets ?? []).map(p => p.name), ...(sc.watch ?? []).map(w => w.text), ...(sc.participants ?? []).map(p => p.label)].forEach(t => seen(T(t)));
@@ -102,6 +112,7 @@ function layout() {
 }
 
 structure();
+if (!errors.length) chapters();
 if (!errors.length) { coverage(); attempt(() => { orders(); for (const l of langs) { C.setLang(l); layout(); } }); C.setLang(printLang); }
 console.log('');
 errors.forEach(e => console.log(`[${M.error}] ${e}`)); warns.forEach(w => console.log(`[${M.check}] ${w}`));
@@ -113,9 +124,15 @@ if (cmd === 'build') {
   if (!/^export default /m.test(src) || /^import /m.test(src)) { console.error(M.format); process.exit(1); }
   C.setLang(langs[0]);
   const safe = s => s.replace(/<\/script/gi, '<\\/script'), esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]), plain = s => safe(s.replace(/^import .*$/gm, '').replace(/^export /gm, ''));
-  const parts = { '/*__CORE__*/': plain(read('i18n.mjs')) + plain(read('core.mjs')), '/*__MODEL__*/': safe(src.replace(/^export default /m, 'const MODEL = ')), '/*__VIEW__*/': safe(read('view.js')), __TITLE__: esc(T(model.title)), __LANG__: langs[0] };
-  let html = read('template.html');
-  for (const [k, v] of Object.entries(parts)) html = html.replace(k, () => v);
-  const target = resolve(out ?? path.replace(/(\.model)?\.m?js$/, '') + '.html');
-  writeFileSync(target, html); console.log(`\n${M.wrote(target)}`);
+  // モデルの中の変数名が描画のプログラムと重ならないよう、関数で包む
+  const body = `const SOURCE = (() => {\n${src.replace(/^export default /m, 'return ')}\n})();`, base = path.replace(/(\.model)?\.m?js$/, '');
+  const write = (target, pick) => {
+    const parts = { '/*__CORE__*/': plain(read('i18n.mjs')) + plain(read('core.mjs')), '/*__MODEL__*/': safe(body), '/*__PICK__*/': `const PICK = ${JSON.stringify(pick)};`, '/*__VIEW__*/': safe(read('view.js')), __TITLE__: esc(T(C.select(model, pick).title)), __LANG__: langs[0] };
+    let html = read('template.html');
+    for (const [k, v] of Object.entries(parts)) html = html.replace(k, () => v);
+    mkdirSync(dirname(target), { recursive: true }); writeFileSync(target, html); console.log(M.wrote(target));
+  };
+  console.log('');
+  if (byChapter) { const dir = out ? resolve(out) : dirname(base); for (const c of model.chapters) write(join(dir, `${basename(base)}.${c.id}.html`), { chapter: c.id }); }
+  else { const ids = only?.split(','); write(resolve(out ?? `${base}${ids ? '.' + ids.join('-') : ''}.html`), ids ? { only: ids } : {}); }
 }
