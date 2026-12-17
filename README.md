@@ -7,7 +7,7 @@
 並行する処理は流れごとに別々に進められます。
 実行順序を全列挙して、結果が壊れる順序と、それを防ぐための排他区間も探します。
 
-**[動くデモを見る](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=ja)**
+**[動くデモを見る](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=ja)** | **[ブラウザで書いてみる](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=ja#editor)**
 
 ![構成図で、閲覧と更新の競合を再生しているところ](docs/system.png)
 
@@ -44,6 +44,14 @@ node scripts/walkthrough.mjs build examples/price-cache.model.mjs
      例: A1 → A2 → A3 → B1 → B2 → B3 → A4 → A5 → B4
   この2区間を同時に動かさなければ防げる: A3-A4 と B2 / A3-A4 と B3
 ```
+
+## ブラウザで書いて試す
+
+[デモページ](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=ja#editor)は、モデルのライブエディターを兼ねています。
+書き換えると、図と検査の結果がその場で変わります。見つかった順序は、ボタンを押すと図で再生できます。
+書いたモデルと、できあがったHTMLは保存できます。保存したモデルは、そのままスクリプトでも使えます。
+
+書いた内容はサーバーに送られません。コードは、デモページの情報に触れられない隔離した枠の中で動きます。
 
 ## 章ごとに出し分ける
 
@@ -94,7 +102,8 @@ chapters: [
 | `scripts/walkthrough.mjs` | 検査とHTMLの書き出し |
 | `assets/` | 描画のプログラムとテンプレート |
 | `examples/` | モデルの例 |
-| `docs/` | デモページ（GitHub Pages）と、例から書き出したHTML |
+| `docs/` | デモページとライブエディター（GitHub Pages） |
+| `scripts/site.mjs` | `docs/` を作り直す。`assets/` か `examples/` を変えたら実行する |
 
 ## 確かめられること、確かめられないこと
 

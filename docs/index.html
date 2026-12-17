@@ -6,17 +6,33 @@
 <title>シナリオ駆動ウォークスルー図</title>
 <meta name="description" content="状態遷移図、構成図、シーケンス図を、シナリオとステップごとに強調して見せる図のデモ / Demo of state, architecture, and sequence diagrams that highlight one step at a time">
 <style>
-:root{color-scheme:light dark;--bg:#fff;--ink:#1a1a1a;--sub:#5f5f5f;--line:#8a8a8a;--rule:#d9d9d9;--accent:#1a62b7}
-@media(prefers-color-scheme:dark){:root{--bg:#161616;--ink:#ececec;--sub:#a8a8a8;--line:#8c8c8c;--rule:#3a3a3a;--accent:#7fb4f5}}
+:root{color-scheme:light dark;--bg:#fff;--ink:#1a1a1a;--sub:#5f5f5f;--line:#8a8a8a;--rule:#d9d9d9;--accent:#1a62b7;--danger:#b3261e;--warn:#8a5a00;--pane:#f7f7f7;--c:#6b6b6b;--s:#0f6e56;--k:#7a3fb0;--n:#b0500c;--p:#1a62b7}
+@media(prefers-color-scheme:dark){:root{--bg:#161616;--ink:#ececec;--sub:#a8a8a8;--line:#8c8c8c;--rule:#3a3a3a;--accent:#7fb4f5;--danger:#ff9a90;--warn:#e6b450;--pane:#1d1d1d;--c:#969696;--s:#5dcaa5;--k:#c79bf0;--n:#f0a066;--p:#7fb4f5}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.8 system-ui,"Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif}
-main{max-width:1020px;margin:0 auto;padding:40px 20px 72px}
+main{max-width:1020px;margin:0 auto;padding:40px 20px 72px}body{overflow-x:clip}
 header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 24px}
 h1{font-size:26px;line-height:1.4;margin:0}h2{font-size:20px;margin:56px 0 4px}
 p{margin:8px 0 16px;max-width:46em}a{color:var(--accent)}
 iframe{display:block;width:100%;height:880px;border:1px solid var(--rule);border-radius:12px;background:var(--bg)}
-button{font:inherit;font-size:14px;display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:2px;border:1px solid var(--line);border-radius:999px;background:none;color:var(--sub);cursor:pointer}
-button span{padding:2px 12px;border-radius:999px}button .on{background:var(--accent);color:var(--bg);font-weight:600}
+.stage{position:relative;min-width:0}iframe.loading{position:absolute;inset:0 0 auto;visibility:hidden}
+button{font:inherit;font-size:14px;color:var(--ink);background:none;border:1px solid var(--line);border-radius:8px;padding:4px 12px;cursor:pointer}
+button:hover{border-color:var(--ink)}button:disabled{color:var(--sub);border-style:dashed;cursor:default}
+#lang{display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:2px;border-radius:999px;color:var(--sub)}
+.bar{display:flex;justify-content:flex-end;margin:0 0 8px}.bar:has(.edit[hidden]){display:none}
+.figure.editing{width:min(1720px,calc(100vw - 48px));margin-left:calc(50% - min(1720px,calc(100vw - 48px))/2)}
+.editing .split{display:grid;gap:16px}@media(min-width:1080px){.editing .split{grid-template-columns:minmax(0,9fr) minmax(0,11fr);align-items:start}}
+.pane{min-width:0}.code{--lh:20px;display:flex;height:min(560px,70vh);overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--pane)}
+.code:focus-within{outline:3px solid var(--accent);outline-offset:1px}
+.code pre,.code textarea{margin:0;padding:10px 12px;border:0;font:13px/var(--lh) ui-monospace,"Cascadia Mono",Consolas,Menlo,"BIZ UDGothic","Noto Sans Mono CJK JP",monospace;font-variant-ligatures:none;letter-spacing:0;tab-size:2;white-space:pre}
+.code .gutter{position:sticky;left:0;z-index:2;flex:none;height:max-content;min-height:100%;text-align:right;color:var(--sub);background:var(--pane);border-right:1px solid var(--rule);user-select:none}
+.sheet{position:relative;display:grid;flex:1 0 auto;height:max-content;min-height:100%}.sheet>*{grid-area:1/1}
+.sheet pre{position:relative;min-width:100%;pointer-events:none}.sheet textarea{position:relative;width:100%;height:100%;overflow:hidden;resize:none;outline:0;background:none;color:transparent;caret-color:var(--ink)}
+.mark{position:absolute;left:0;right:0;height:var(--lh);background:var(--danger);opacity:.18}
+.code i{font-style:normal}.code .c{color:var(--c)}.code .s{color:var(--s)}.code .k{color:var(--k)}.code .n{color:var(--n)}.code .p{color:var(--p)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.report{font-size:14px;line-height:1.7;overflow-wrap:anywhere}.report h3{font-size:15px;margin:16px 0 4px}.report h4{font-size:14px;margin:14px 0 0}.report p{margin:2px 0}.report ul{list-style:none;margin:4px 0;padding:0}
+.jump{border:0;padding:0;color:inherit;text-align:left;text-decoration:underline;text-underline-offset:3px}.errors li,.outcomes .bad span{color:var(--danger)}.warns li{color:var(--warn)}.sub{color:var(--sub)}.outcomes li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:4px 0}.outcomes button{flex:none;font-size:13px;padding:2px 10px}
+#lang span{padding:2px 12px;border-radius:999px}#lang .on{background:var(--accent);color:var(--bg);font-weight:600}
 button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 html[lang=ja] [data-l=en],html[lang=en] [data-l=ja]{display:none}
 </style>
@@ -27,38 +43,51 @@ html[lang=ja] [data-l=en],html[lang=en] [data-l=ja]{display:none}
 <h1><span data-l="ja">シナリオ駆動ウォークスルー図</span><span data-l="en">Scenario-driven walkthrough diagrams</span></h1>
 <button type="button" id="lang"><span lang="ja">日本語</span><span lang="en">English</span></button>
 </header>
-<p data-l="ja">全体図の配置を固定したまま、選んだシナリオの現在のステップだけを強調する図です。<a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram">Claude Code向けのスキル</a>で作りました。考え方は<a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/concept.md">コンセプト</a>にまとめています。</p>
-<p data-l="en">The layout of the whole diagram stays fixed, and only the current step of the chosen scenario is highlighted. These were made with a <a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram">skill for Claude Code</a>. The thinking behind them is in the <a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/concept.en.md">concept</a>.</p>
+<p data-l="ja">全体図の配置を固定したまま、選んだシナリオの現在のステップだけを強調する図です。<a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram">Claude Code向けのスキル</a>で作りました。考え方は<a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/concept.md">コンセプト</a>にまとめています。どの図も、モデルを書き換えるとその場で変わります。</p>
+<p data-l="en">The layout of the whole diagram stays fixed, and only the current step of the chosen scenario is highlighted. These were made with a <a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram">skill for Claude Code</a>. The thinking behind them is in the <a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/concept.en.md">concept</a>. You can edit the model of any diagram here and see it change.</p>
 
 <h2><span data-l="ja">1つの構成図を、章ごとに違う観点で見せる</span><span data-l="en">One architecture diagram, a different question in each chapter</span></h2>
 <p data-l="ja">次の2つは、同じ構成図です。章ごとに、論点に合うシナリオだけを出しています。1章では、Aを進めてみてください。古い価格がRedisに残ります。</p>
 <p data-l="en">The next two use the same architecture diagram. Each chapter shows only the scenario that fits its question. In chapter 1, advance A and the old price ends up in Redis.</p>
-<iframe data-src="price-cache.html?chapter=cache" title="1章 古い価格がキャッシュに残る / Chapter 1: A stale price in the cache"></iframe>
+<div class="figure" data-model="price-cache" data-page="price-cache.html" data-chapter="cache" data-title="1章 古い価格がキャッシュに残る / Chapter 1: A stale price in the cache"></div>
 <p data-l="ja" style="margin-top:32px">2章では、Bが待ち合わせをしています。Aがジョブをキューに積むと、Bを進められるようになります。</p>
 <p data-l="en" style="margin-top:32px">In chapter 2, B has to wait. It can move once A has put a job in the queue.</p>
-<iframe data-src="price-cache.html?chapter=email" title="2章 注文の受付とメール送信 / Chapter 2: Accepting an order and sending the email"></iframe>
-<p data-l="ja"><a href="price-cache.html">両方のシナリオが入った版を開く</a></p>
-<p data-l="en"><a href="price-cache.html">Open the version with both scenarios</a></p>
+<div class="figure" data-model="price-cache" data-page="price-cache.html" data-chapter="email" data-title="2章 注文の受付とメール送信 / Chapter 2: Accepting an order and sending the email"></div>
+<p data-l="ja">2つの章は、1つのモデルから出しています。どちらかで構成図を書き換えると、もう一方にも反映されます。<a href="price-cache.html">両方のシナリオが入った版</a>もあります。</p>
+<p data-l="en">Both chapters come from one model, so a change to the diagram in one also shows up in the other. There is also <a href="price-cache.html">a version with both scenarios</a>.</p>
 
 <h2><span data-l="ja">状態遷移図</span><span data-l="en">State diagram</span></h2>
 <p data-l="ja">シナリオを選び、「次へ」か右矢印キーで進めます。</p>
 <p data-l="en">Pick a scenario, then press Next or the right arrow key.</p>
-<iframe data-src="order-status.html" title="注文の状態遷移 / Order status"></iframe>
+<div class="figure" data-model="order-status" data-page="order-status.html" data-title="注文の状態遷移 / Order status"></div>
+
+<h2 id="editor"><span data-l="ja">自分で書いてみる</span><span data-l="en">Write your own</span></h2>
+<p data-l="ja">小さなモデルから始められます。書き換えると、図と検査の結果が変わります。まず、<code>exclusive</code>の行の先頭にある<code>//</code>を消してみてください。不整合が0通りになります。書式は<a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/model.d.ts">model.d.ts</a>にあります。</p>
+<p data-l="en">Start from a small model. The diagram and the check results follow your changes. First, remove the <code>//</code> in front of <code>exclusive</code>, and the number of inconsistent orders drops to 0. The format is in <a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/model.d.ts">model.d.ts</a>.</p>
+<p data-l="ja">書いた内容はサーバーに送られず、このブラウザに保存されます。</p>
+<p data-l="en">What you write is not sent to a server. It is kept in this browser.</p>
+<div class="figure" data-model="stock" data-title="自分で書いてみる / Write your own"></div>
 </main>
+<script src="kit.js"></script>
+<script src="editor.js"></script>
 <script>
-const root = document.documentElement, button = document.getElementById('lang'), frames = [...document.querySelectorAll('iframe')];
-const asked = new URLSearchParams(location.search).get('lang');
+const root = document.documentElement, button = document.getElementById('lang'), asked = new URLSearchParams(location.search).get('lang');
 let lang = ['ja', 'en'].includes(asked) ? asked : (navigator.languages ?? []).some(l => l.startsWith('ja')) ? 'ja' : 'en';
-function show() {
+function words() {
   root.lang = lang; document.title = document.querySelector(`h1 [data-l=${lang}]`).textContent;
   [...button.children].forEach(s => s.classList.toggle('on', s.lang === lang));
   button.setAttribute('aria-label', lang === 'ja' ? '言語：日本語。押すとEnglishに切り替わる' : 'Language: English. Press to switch to 日本語');
-  frames.forEach(f => { f.src = f.dataset.src + (f.dataset.src.includes('?') ? '&' : '?') + 'lang=' + lang; });
 }
-button.onclick = () => { lang = lang === 'ja' ? 'en' : 'ja'; show(); };
-// 中身の高さに合わせる。できない環境では、CSSの高さのままにする / Fit the height of the content
-frames.forEach(f => f.addEventListener('load', () => { try { const d = f.contentDocument, m = d.querySelector('main'); d.documentElement.style.overflowY = 'hidden'; new ResizeObserver(() => { f.style.height = Math.ceil(m.getBoundingClientRect().height) + 2 + 'px'; }).observe(m); } catch {} }));
-show();
+words();
+const cache = new Map(), model = name => cache.get(name) ?? cache.set(name, new Model(name)).get(name);
+const figures = [...document.querySelectorAll('.figure')].map(el => { if (el.dataset.model === 'stock' && lang === 'en') el.dataset.model = 'stock.en'; return new Figure(el, model, lang); });
+button.onclick = () => {
+  lang = lang === 'ja' ? 'en' : 'ja'; words();
+  for (const f of figures) {
+    // ひな形は言語ごとに別のモデル。書き換えていなければ、言語に合わせて替える
+    if (f.model.name.startsWith('stock') && f.model.src === f.model.original) { const m = model(lang === 'en' ? 'stock.en' : 'stock'); f.model.figures = f.model.figures.filter(x => x !== f); m.figures.push(f); f.model = m; f.at = null; f.lang = lang; f.open(true); } else f.setLang(lang);
+  }
+};
 </script>
 </body>
 </html>

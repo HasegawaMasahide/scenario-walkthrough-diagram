@@ -1,12 +1,4 @@
 // 検査の出力の文言 / Messages printed by the checker
-export const USAGE = `使い方 / Usage:
-  node walkthrough.mjs check <model.mjs> [--lang ja|en]
-  node walkthrough.mjs build <model.mjs> [output.html] [--only id,id] [--lang ja|en]
-  node walkthrough.mjs build <model.mjs> [output-folder] --chapters [--lang ja|en]
-
-  --only      選んだシナリオだけを出す / Include only these scenarios
-  --chapters  モデルの chapters ごとに1つずつ書き出す / Write one file per chapter in the model`;
-
 export const MSG = {
   ja: {
     error: '誤り', check: '確認', clean: '誤りも確認事項もない', wrote: f => `書き出し: ${f}`, example: '例: ', join: ' と ',
@@ -23,6 +15,8 @@ export const MSG = {
     overNode: (s, r, t, n) => `「${s}」${r} の文言「${t}」が「${n}」に重なる。文言を短くするか、間隔を広げる`, overText: (s, a, b) => `「${s}」${a} と ${b} の文言が重なりうる`,
     badId: id => `id「${id}」は使えない。半角の英数字、- 、_ で書く`, sameId: id => `id が重複している: ${id}`, emptyChapter: id => `章 ${id} に scenarios がない`, noChapters: 'モデルに chapters がない',
     leftOut: s => `どの章にも入っていないシナリオ: ${s}`,
+    badNode: k => `要素 ${k} に label、x、y のどれかがない`, noFlows: s => `「${s}」に flows がない`, noSteps: (s, f) => `「${s}」の流れ ${f} に、id か steps がない`, startNode: (s, f, n) => `「${s}」の流れ ${f} の start が、存在しない要素 ${n} を指している`,
+    valueNode: (s, k, n) => `「${s}」の ${k} が、存在しない要素 ${n} を指している`, threw: (s, k, e) => `「${s}」の ${k} でエラーが起きた: ${e}`,
     untranslated: t => `英語の訳がない: ${t}`, format: 'モデルは import を使わず、export default で1つのオブジェクトを書く',
   },
   en: {
@@ -40,6 +34,8 @@ export const MSG = {
     overNode: (s, r, t, n) => `"${s}" ${r}: the text "${t}" overlaps "${n}". Shorten it or add space`, overText: (s, a, b) => `"${s}": the texts of ${a} and ${b} can overlap`,
     badId: id => `Invalid id "${id}". Use letters, digits, - and _`, sameId: id => `Duplicate id: ${id}`, emptyChapter: id => `Chapter ${id} has no scenarios`, noChapters: 'The model has no chapters',
     leftOut: s => `Scenario not used in any chapter: ${s}`,
+    badNode: k => `Node ${k} needs label, x, and y`, noFlows: s => `"${s}" has no flows`, noSteps: (s, f) => `"${s}": flow ${f} needs an id and steps`, startNode: (s, f, n) => `"${s}": flow ${f} starts at a missing node: ${n}`,
+    valueNode: (s, k, n) => `"${s}": ${k} refers to a missing node: ${n}`, threw: (s, k, e) => `"${s}": ${k} failed: ${e}`,
     untranslated: t => `No English text for: ${t}`, format: 'A model must not use import. Write one object with export default',
   },
 };

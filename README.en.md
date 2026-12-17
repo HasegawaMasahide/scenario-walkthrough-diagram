@@ -6,7 +6,7 @@ A skill for Claude Code that turns a state, architecture, or sequence diagram in
 
 Concurrent work is split into flows that you advance separately. The skill also runs through every possible order, finds the ones that give a wrong result, and tells you which ranges to make exclusive.
 
-**[Try the live demo](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=en)**
+**[Try the live demo](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=en)** | **[Write one in your browser](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=en#editor)**
 
 ![Replaying a race between a read and an update on the architecture diagram](docs/system.en.png)
 
@@ -42,6 +42,12 @@ node scripts/walkthrough.mjs build examples/price-cache.model.mjs --lang en
      e.g. A1 → A2 → A3 → B1 → B2 → B3 → A4 → A5 → B4
   Fixed if these two ranges never overlap: A3-A4 with B2 / A3-A4 with B3
 ```
+
+## Try it in your browser
+
+The [demo page](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=en#editor) is also a live editor. The diagram and the check results follow your changes, and a button replays any order that was found. You can save the model and the finished HTML. A saved model also works with the script.
+
+What you write is not sent to a server. The code runs in a sandboxed frame that cannot reach the demo page.
 
 ## One diagram, several chapters
 
@@ -87,7 +93,8 @@ Switch the language at the top right.
 | `scripts/walkthrough.mjs` | Checks a model and writes the HTML |
 | `assets/` | Drawing code and template |
 | `examples/` | Example models |
-| `docs/` | Demo page (GitHub Pages) and the HTML built from the examples |
+| `docs/` | Demo page and live editor (GitHub Pages) |
+| `scripts/site.mjs` | Rebuilds `docs/`. Run it after changing `assets/` or `examples/` |
 
 ## What it can and cannot tell you
 

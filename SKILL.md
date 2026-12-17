@@ -40,7 +40,7 @@ When the user writes in English, write the model, the report, and any questions 
 書き始める前に、近い例を1つ読む。
 
 - 状態遷移図：`examples/order-status.model.mjs`
-- 構成図とシーケンス図、並行する流れ：`examples/price-cache.model.mjs`
+- 構成図とシーケンス図、並行する流れ：`examples/price-cache.model.mjs`（小さい例は `examples/stock.model.mjs`）
 
 シナリオは、正常系だけで終わらせない。境界ケース、障害、禁止操作のうち、問いに関係するものを入れる。
 
@@ -89,6 +89,7 @@ node <このスキルの場所>/scripts/walkthrough.mjs build <題材>.model.mjs
 
 HTMLとモデルの両方を渡す。モデルがあれば、仕様が変わったときに作り直せる。
 成果物を公開する手段（Artifactなど）がある環境では、HTMLをそこに載せる。
+渡した相手が自分で直したいときは、モデルの中身を[ライブエディター](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/#editor)に貼れば、ブラウザだけで書き換えられることを伝える。
 
 報告には次を短く書く。
 

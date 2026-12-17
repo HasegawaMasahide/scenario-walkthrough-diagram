@@ -67,6 +67,11 @@ export function replay(sc, history) {
   }
   return { state, counts, log };
 }
+/** 実行できるところまでの順序。書き換えたあとに、前の位置へ戻すのにも使う */
+export function playable(sc, history) {
+  const c = sc.flows.map(() => 0), stop = history.findIndex(f => f < 0 || !sc.flows[f].steps[c[f]] || blockers(sc, c, f).length > 0 || (c[f]++, false));
+  return stop < 0 ? history : history.slice(0, stop);
+}
 /** 進められる流れから順に、最後まで進めた記録。文言の長さを見積もるのに使う */
 export function sampleRun(sc) {
   const h = [], c = sc.flows.map(() => 0);

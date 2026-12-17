@@ -130,13 +130,21 @@ function draw() {
   const res = sc.result?.(r.state, end); if (res && (end || res.text)) info(ui('result'), tr(res.text), res.bad);
   $('live').textContent = last ? ui('live', ...ends(MODEL, last.step).map(n => tr(MODEL.nodes[n].label)), last.text) : ui('notStarted');
   if (at >= 0) host.querySelectorAll('button')[at]?.focus();
+  report();
+}
+// 埋め込まれたときは、親のページに高さと今の位置を伝える / When embedded, tell the parent page the height and position
+function report() {
+  if (parent !== window) parent.postMessage({ walkthrough: { height: Math.ceil(document.querySelector('main').getBoundingClientRect().height), scenario: SOURCE.scenarios.indexOf(sc), order: label(sc, hist), view, lang: getLang() } }, '*');
 }
 function pick(x) { sc = x; hist = x.startAt ? toHistory(x, x.startAt) : []; }
 // 言語は ?lang= の指定、ブラウザの設定、英語、モデルの先頭の順に決める / Language: ?lang=, the browser, English, then the first in the model
-setLang([params.get('lang'), ...(navigator.languages ?? []).map(l => l.slice(0, 2)), 'en', LANGS[0]].find(l => LANGS.includes(l)));
+setLang([params.get('lang'), PICK.lang, ...(navigator.languages ?? []).map(l => l.slice(0, 2)), 'en', LANGS[0]].find(l => LANGS.includes(l)));
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const i = sc.flows.length > 1 ? sc.flows.findIndex(f => f.id.toLowerCase() === e.key.toLowerCase()) : e.key === 'ArrowRight' ? 0 : -1, c = replay(sc, hist).counts;
   if (i >= 0 && sc.flows[i].steps[c[i]] && !blockers(sc, c, i).length) { hist.push(i); draw(); } else if (e.key === 'ArrowLeft' && hist.length) { hist.pop(); draw(); }
 });
-pick(MODEL.scenarios[0]); draw();
+pick(MODEL.scenarios[0]);
+const open = PICK.at, first = open && SOURCE.scenarios[open.scenario];
+if (MODEL.scenarios.includes(first)) { sc = first; hist = playable(sc, toHistory(sc, open.order)); if (views.includes(open.view)) view = open.view; }
+draw(); new ResizeObserver(report).observe(document.querySelector('main'));
