@@ -11,7 +11,7 @@
 
 ![構成図で、閲覧と更新の競合を再生しているところ](docs/system.png)
 
-考え方は [references/concept.md](references/concept.md) にまとめました。
+考え方は [references/concept.md](references/concept.md) に、要素、線、流れなどの呼び方は [references/terms.md](references/terms.md) にまとめました。
 
 ## 入れ方
 
@@ -59,13 +59,13 @@ node scripts/walkthrough.mjs build examples/price-cache.model.mjs
 
 | 表示 | 見えるもの | 向いている場面 |
 |---|---|---|
-| ステップごと | 今のステップ | 動きを順に追う |
+| ステップごと | 現在のステップ | 動きを順に追う |
 | 全部 | シナリオの全ステップ | 流れの全体をつかむ、印刷や画像にする |
 | 選択 | 一覧で選んだステップ | 離れたステップの関係を1枚で説明する |
 
-「全部」と「選択」では、矢印に`A3`のような番号が付きます。文言が箱などに重なるところは番号だけになり、内容は下の一覧で分かります。
+「全部」と「選択」では、線に`A3`のような番号が付きます。文言が箱などに重なるところは番号だけになり、内容は下の一覧で分かります。
 箱の中の値は、`100円 → 120円`のように、表示中のステップによる変化になります。
-値や文言は実行順で変わるので、「ステップごと」で進めた順序を使い、残りは上の流れから順に補います。
+値や文言は順序によって変わるので、「ステップごと」で進めた順序を使い、残りは上の流れから順に補います。
 
 最初から特定の表示で開くには、シナリオに`display`を書くか、URLで指定します。
 
@@ -74,6 +74,7 @@ display: ['A3-A4', 'B2'], // 全部なら 'all'
 ```
 
 URLでは `?display=all` や `?display=A3-A4,B2` のように書きます。
+たとえば[この図](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/price-cache.html?lang=ja&display=A3-A4,B2-B3)は、古い価格がキャッシュに残る原因の4ステップを選んで開きます。
 
 ## 箱の中に役割を書く
 
@@ -96,8 +97,12 @@ edges: {
 
 ## 今ある図の色や枠に合わせる
 
-`styles`に見た目の種類を名前付きで定義し、要素、線、枠、箱の中の行の`style`から指します。
-色、塗り、太さ、破線、太字を変えられます。`legend`を書いた種類は、図の下に凡例として並びます。
+![線の種類、役割、入れ子の枠を、元の構成図に合わせた例](docs/photo-share.png)
+
+この図は[ブラウザで動かせます](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/photo-share.html?lang=ja)（[モデル](examples/photo-share.model.mjs)）。
+
+`styles`にスタイルを名前付きで定義し、要素、線、枠、箱の中の行の`style`から指します。
+色、塗り、太さ、破線、太字を変えられます。`legend`を書いたスタイルは、図の下に凡例として並びます。
 
 ```js
 styles: {
@@ -118,7 +123,7 @@ groups: [
 ```
 
 色は`ink`、`gray`、`blue`、`orange`、`green`、`purple`、`red`の名前か、CSSの値で書きます。
-種類の色は、進めても変わりません。今のステップは、線と箱の外側に付く色の帯で示します。「全部」と「選択」では、表示中のステップの線に帯が付きます。
+スタイルの色は、進めても変わりません。現在のステップは、線と箱の外側に付く色の帯で示します。「全部」と「選択」では、表示中のステップの線に帯が付きます。
 
 `groups`の枠は入れ子にできます。ある枠の要素が別の枠にすべて含まれていれば、その内側に描きます。
 
@@ -156,8 +161,9 @@ chapters: [
 
 - [order-status](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/order-status.html?lang=ja)（[モデル](examples/order-status.model.mjs)）：注文の状態遷移図
 - [price-cache](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/price-cache.html?lang=ja)（[モデル](examples/price-cache.model.mjs)）：構成図とシーケンス図。競合と待ち合わせ
+- [photo-share](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/photo-share.html?lang=ja)（[モデル](examples/photo-share.model.mjs)）：今ある構成図に合わせる書き方。役割、経由、スタイル、入れ子の枠、停止中の要素
 
-どちらも、画面の右上で日本語と英語を切り替えられます。
+どれも、画面の右上で日本語と英語を切り替えられます。
 
 ![注文の状態遷移図](docs/state.png)
 
@@ -167,6 +173,7 @@ chapters: [
 |---|---|
 | `SKILL.md` | Claudeへの手順 |
 | `references/concept.md` | この表現方法の考え方（英語版は `concept.en.md`） |
+| `references/terms.md` | 用語（英語版は `terms.en.md`） |
 | `references/model.d.ts` | モデルの書式 |
 | `scripts/walkthrough.mjs` | 検査とHTMLの書き出し |
 | `assets/` | 描画のプログラムとテンプレート |

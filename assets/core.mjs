@@ -30,7 +30,7 @@ export const stepName = step => tr(step.name) ?? (typeof step.text === 'function
 export const W = 120, H = 52;
 const FLOW_GAP = 11;
 
-/** 箱の中に常に出す記述。sub は名前の下の行、roles は役割の行 */
+/** 箱の中に常に出す行。sub は添え書き、roles は役割 */
 const row = v => v && typeof v === 'object' && 'text' in v ? { text: String(tr(v.text)), style: v.style } : { text: String(tr(v)) };
 export const detail = n => ({ sub: n.sub == null ? [] : Array.isArray(n.sub) ? n.sub.map(row) : String(tr(n.sub)).split('\n').map(text => ({ text })), roles: Object.entries(n.roles ?? {}).map(([key, v]) => ({ key, ...row(v) })) });
 const autoH = n => { const { sub, roles } = detail(n); return sub.length + roles.length ? 46 + sub.length * 16 + (roles.length ? roles.length * 20 + 14 : 0) : H; };
@@ -75,7 +75,7 @@ export function blockers(sc, counts, f, excl = exclusives(sc)) {
   return [...new Set(out)];
 }
 
-/** 実行順（流れの番号の配列）を最初から再生する */
+/** 順序（流れの番号の配列）を最初から再生する */
 export function replay(sc, history) {
   const state = sc.init ? sc.init() : {}, counts = sc.flows.map(() => 0), log = [];
   for (const f of history) {

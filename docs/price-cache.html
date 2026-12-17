@@ -62,7 +62,7 @@ const UI = {
     langName: '日本語', state: '状態遷移図', system: '構成図', sequence: 'シーケンス図', views: '図の種類', language: '言語', toggle: (g, now, next) => `${g}：${now}。押すと${next}に切り替わる`,
     titled: (t, v) => `${t}の${v}`, and: 'と', down: '停止中', waiting: w => `${w}を待機中`, done: '完了', advance: id => `${id}を進める`,
     flow: (id, n) => `${id}：${n}`, after: w => `（${w}の後）`, undo: '1つ戻す', prev: '前へ', next: '次へ', reset: '最初から',
-    step: (i, n) => `ステップ ${i} / ${n}`, notStartedOf: n => `開始前（全${n}ステップ）`, notStarted: '開始前', order: '実行順', result: '結果',
+    step: (i, n) => `ステップ ${i} / ${n}`, notStartedOf: n => `開始前（全${n}ステップ）`, notStarted: '開始前', order: '順序', result: '結果',
     display: '表示', modeStep: 'ステップごと', modeAll: '全部', modePick: '選択', pickAll: 'すべて選ぶ', pickNone: '選択を外す', detail: t => `（${t}）`, sep: '／', liveAll: n => `${n}個のステップを重ねて表示`,
     live: (a, b, t) => `${a}から${b}へ、${t}`,
     legendMulti: '太い線が、それぞれの流れの現在のステップ。', legendSingle: '太い線が現在のステップ。', legendMultiBand: '色の帯が付いた太い線が、それぞれの流れの現在のステップ。', legendBand: '色の帯が付いた太い線が現在のステップ。', legendWait: '点線の丸は待ち合わせ中。', legendAsync: '破線は非同期。', legendUnused: '薄い部分は、このシナリオでは使わない。', legendRoles: '背景に色の付いた行は、いま使っている役割。',
@@ -115,7 +115,7 @@ const stepName = step => tr(step.name) ?? (typeof step.text === 'function' ? '' 
 const W = 120, H = 52;
 const FLOW_GAP = 11;
 
-/** 箱の中に常に出す記述。sub は名前の下の行、roles は役割の行 */
+/** 箱の中に常に出す行。sub は添え書き、roles は役割 */
 const row = v => v && typeof v === 'object' && 'text' in v ? { text: String(tr(v.text)), style: v.style } : { text: String(tr(v)) };
 const detail = n => ({ sub: n.sub == null ? [] : Array.isArray(n.sub) ? n.sub.map(row) : String(tr(n.sub)).split('\n').map(text => ({ text })), roles: Object.entries(n.roles ?? {}).map(([key, v]) => ({ key, ...row(v) })) });
 const autoH = n => { const { sub, roles } = detail(n); return sub.length + roles.length ? 46 + sub.length * 16 + (roles.length ? roles.length * 20 + 14 : 0) : H; };
@@ -160,7 +160,7 @@ function blockers(sc, counts, f, excl = exclusives(sc)) {
   return [...new Set(out)];
 }
 
-/** 実行順（流れの番号の配列）を最初から再生する */
+/** 順序（流れの番号の配列）を最初から再生する */
 function replay(sc, history) {
   const state = sc.init ? sc.init() : {}, counts = sc.flows.map(() => 0), log = [];
   for (const f of history) {

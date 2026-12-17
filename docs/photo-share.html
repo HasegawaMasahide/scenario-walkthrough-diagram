@@ -1,0 +1,750 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>写真投稿サイトの構成</title>
+<style>
+:root{color-scheme:light dark}:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{--bg:#fff;--card:#fff;--ink:#1a1a1a;--sub:#5f5f5f;--line:#8a8a8a;--rule:#d9d9d9;--danger:#b3261e;--danger-bg:#fdeceb;--f0:#1a62b7;--f1:#b0500c;--f2:#0f6e56;--f3:#7a3fb0;--f0-bg:#e5effb}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#161616;--card:#1f1f1f;--ink:#ececec;--sub:#a8a8a8;--line:#8c8c8c;--rule:#3a3a3a;--danger:#ff9a90;--danger-bg:#3a1c1a;--f0:#7fb4f5;--f1:#f0a066;--f2:#5dcaa5;--f3:#c79bf0;--f0-bg:#17304d}}
+:root[data-theme=dark]{--bg:#161616;--card:#1f1f1f;--ink:#ececec;--sub:#a8a8a8;--line:#8c8c8c;--rule:#3a3a3a;--danger:#ff9a90;--danger-bg:#3a1c1a;--f0:#7fb4f5;--f1:#f0a066;--f2:#5dcaa5;--f3:#c79bf0;--f0-bg:#17304d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.7 system-ui,"Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif}
+main{max-width:980px;margin:0 auto;padding:24px 20px 48px}
+main.wide{max-width:1240px}
+.keys{display:flex;flex-wrap:wrap;gap:4px 20px;list-style:none;margin:0 0 6px;padding:0;font-size:13px;color:var(--sub)}.keys:empty{display:none}.keys li{display:flex;align-items:center;gap:6px}.keys svg{width:28px;min-width:0;height:14px;flex:none}
+h1{font-size:20px;font-weight:600;margin:0 0 4px}
+.lead,.note{color:var(--sub);margin:0 0 14px}.note{font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bar{justify-content:space-between;gap:8px 24px;margin:0 0 12px}.top{margin:0 0 4px}.lead:empty,#views:empty{display:none}
+button{font:inherit;font-size:14px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px 13px;cursor:pointer}
+button:hover{border-color:var(--ink)}button:focus-visible{outline:3px solid var(--f0);outline-offset:2px}
+button[aria-pressed=true]{background:var(--f0-bg);color:var(--f0);border-color:var(--f0)}
+button.toggle{display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:3px;border-radius:999px;color:var(--sub);text-align:center}
+.toggle span{padding:3px 14px;border-radius:999px}.toggle .on{background:var(--f0);color:var(--bg);font-weight:600}
+#langs .toggle{font-size:13px;padding:2px}#langs .toggle span{padding:2px 11px}
+.seg{display:inline-flex;padding:3px;border:1px solid var(--line);border-radius:999px}
+.seg button{border:0;border-radius:999px;padding:3px 12px;background:none;color:var(--sub)}.seg button:hover{color:var(--ink)}.seg button[aria-pressed=true]{background:var(--f0);color:var(--bg)}
+button:disabled{color:var(--sub);border-style:dashed;cursor:default}
+#stage{overflow-x:auto}
+svg{display:block;width:100%;min-width:560px;height:auto}
+svg text{font-size:14px;fill:var(--ink)}svg .s{font-size:12px;fill:var(--sub)}svg .b{font-weight:600}
+.lanes{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:0 0 12px}
+.lane{border:1px solid var(--rule);border-radius:12px;padding:12px 14px}
+.lane header{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:600}
+.lane ol{list-style:none;margin:8px 0 0;padding:0;font-size:14px;color:var(--sub)}
+.lane li{padding-left:1.4em;position:relative}.lane li.did::before{content:"✓";position:absolute;left:0}
+.lane label{display:block;margin-left:-1.4em;padding-left:1.4em;cursor:pointer}.lane input{position:absolute;left:0;top:.42em;margin:0;accent-color:var(--f0)}.lane li.on{color:var(--ink)}
+.lane li.cur{color:var(--ink);font-weight:600}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 20px;margin:14px 0 0;padding:12px 0 0;border-top:1px solid var(--rule)}
+dt{color:var(--sub)}dd{margin:0}.bad{color:var(--danger)}
+.live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media print{button{display:none}}
+</style>
+</head>
+<body>
+<main>
+<div class="row bar top"><h1 id="title"></h1><div class="row" id="langs"></div></div><p class="lead" id="lead"></p>
+<div class="row bar"><div class="row" id="scenarios"></div><div class="row"><div id="modes"></div><div id="views"></div></div></div>
+<div id="stage"></div>
+<ul class="keys" id="keys"></ul>
+<p class="note" id="legend"></p>
+<div id="panel"></div>
+<div class="row" id="tools"></div>
+<dl id="info"></dl>
+<p class="live" id="live" aria-live="polite"></p>
+</main>
+<script>
+// 図に出す決まり文句 / Fixed strings shown in the diagram
+const UI = {
+  ja: {
+    langName: '日本語', state: '状態遷移図', system: '構成図', sequence: 'シーケンス図', views: '図の種類', language: '言語', toggle: (g, now, next) => `${g}：${now}。押すと${next}に切り替わる`,
+    titled: (t, v) => `${t}の${v}`, and: 'と', down: '停止中', waiting: w => `${w}を待機中`, done: '完了', advance: id => `${id}を進める`,
+    flow: (id, n) => `${id}：${n}`, after: w => `（${w}の後）`, undo: '1つ戻す', prev: '前へ', next: '次へ', reset: '最初から',
+    step: (i, n) => `ステップ ${i} / ${n}`, notStartedOf: n => `開始前（全${n}ステップ）`, notStarted: '開始前', order: '順序', result: '結果',
+    display: '表示', modeStep: 'ステップごと', modeAll: '全部', modePick: '選択', pickAll: 'すべて選ぶ', pickNone: '選択を外す', detail: t => `（${t}）`, sep: '／', liveAll: n => `${n}個のステップを重ねて表示`,
+    live: (a, b, t) => `${a}から${b}へ、${t}`,
+    legendMulti: '太い線が、それぞれの流れの現在のステップ。', legendSingle: '太い線が現在のステップ。', legendMultiBand: '色の帯が付いた太い線が、それぞれの流れの現在のステップ。', legendBand: '色の帯が付いた太い線が現在のステップ。', legendWait: '点線の丸は待ち合わせ中。', legendAsync: '破線は非同期。', legendUnused: '薄い部分は、このシナリオでは使わない。', legendRoles: '背景に色の付いた行は、いま使っている役割。',
+    legendAll: '全ステップを重ねて表示。', legendPick: '一覧で選んだステップを重ねて表示。', legendRolesShown: '背景に色の付いた行は、表示中のステップが使う役割。', legendChange: '箱の中の矢印は、表示中のステップによる値の変化。', legendCompact: '番号だけの線は、内容を下の一覧で示す。', legendFill: '「ステップごと」で進めていない分の順序は、上の流れから順に補っている。',
+    noScenario: (id, all) => `シナリオ ${id} はない。使えるのは ${all}`, noChapter: (id, all) => `章 ${id} はない。使えるのは ${all || '（chapters が未定義）'}`,
+    deadlock: '互いに待ち続けて進めない', noStep: (s, r) => `「${s}」に ${r} というステップはない`, tooMany: n => `状態が${n}を超えた。流れかステップを減らす`, badRoute: (k, r) => `線 ${k} の route「${r}」は使えない`,
+  },
+  en: {
+    langName: 'English', state: 'State diagram', system: 'Architecture', sequence: 'Sequence', views: 'Diagram type', language: 'Language', toggle: (g, now, next) => `${g}: ${now}. Press to switch to ${next}`,
+    titled: (t, v) => `${t}: ${v}`, and: ' and ', down: 'down', waiting: w => `Waiting for ${w}`, done: 'Done', advance: id => `Advance ${id}`,
+    flow: (id, n) => `${id}: ${n}`, after: w => ` (after ${w})`, undo: 'Undo', prev: 'Back', next: 'Next', reset: 'Restart',
+    step: (i, n) => `Step ${i} of ${n}`, notStartedOf: n => `Not started (${n} steps)`, notStarted: 'Not started', order: 'Order', result: 'Result',
+    display: 'Show', modeStep: 'Step by step', modeAll: 'All', modePick: 'Selected', pickAll: 'Select all', pickNone: 'Clear', detail: t => ` (${t})`, sep: '; ', liveAll: n => `Showing ${n} steps together`,
+    live: (a, b, t) => `${a} to ${b}: ${t}`,
+    legendMulti: 'Thick lines show the current step of each flow.', legendSingle: 'The thick line shows the current step.', legendMultiBand: 'Thick lines with a colored band show the current step of each flow.', legendBand: 'The thick line with a colored band shows the current step.', legendWait: 'A dotted circle is a flow that is waiting.', legendAsync: 'Dashed lines are asynchronous.', legendUnused: 'Faded parts are not used in this scenario.', legendRoles: 'Rows with a colored background are the roles in use.',
+    legendAll: 'All steps are shown together.', legendPick: 'The steps selected in the list are shown together.', legendRolesShown: 'Rows with a colored background are the roles used by the steps shown.', legendChange: 'Arrows inside boxes are changes made by the steps shown.', legendCompact: 'Where an edge has only numbers, see the list below.', legendFill: 'Steps you have not advanced yet are added in order from the first flow.',
+    noScenario: (id, all) => `No scenario ${id}. Available: ${all}`, noChapter: (id, all) => `No chapter ${id}. Available: ${all || '(no chapters defined)'}`,
+    deadlock: 'Stuck: the flows wait for each other forever', noStep: (s, r) => `"${s}" has no step ${r}`, tooMany: n => `More than ${n} states. Use fewer flows or steps`, badRoute: (k, r) => `Edge ${k}: route "${r}" is not supported`,
+  },
+};
+// 図と検査で共有する計算部分。DOMに依存しない。 / Logic shared by the diagram and the checker. No DOM.
+
+
+let LANG = 'ja';
+const setLang = l => { if (UI[l]) LANG = l; };
+const getLang = () => LANG;
+/** 決まり文句を今の言語で返す */
+const ui = (key, ...args) => { const v = UI[LANG][key]; return typeof v === 'function' ? v(...args) : v; };
+const isText = v => v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length > 0 && Object.keys(v).every(k => k in UI);
+/** { ja, en } の形なら今の言語を選ぶ。それ以外はそのまま返す */
+const tr = v => isText(v) ? v[LANG] ?? Object.values(v)[0] : v;
+/** シナリオの id。なければ、上から数えた番号 */
+const idOf = (sc, i) => sc.id ?? String(i + 1);
+/** 図は共通のまま、出すシナリオだけを絞る。pick は { only: [id…] } か { chapter: id } */
+function select(model, pick = {}) {
+  const chapters = model.chapters ?? [], ch = pick.chapter ? chapters.find(c => c.id === pick.chapter) : null;
+  if (pick.chapter && !ch) throw new Error(ui('noChapter', pick.chapter, chapters.map(c => c.id).join(', ')));
+  const ids = ch ? ch.scenarios : pick.only;
+  if (!ids?.length) return model;
+  const all = model.scenarios.map(idOf), scenarios = ids.map(id => {
+    if (!all.includes(id)) throw new Error(ui('noScenario', id, all.join(', ')));
+    return model.scenarios[all.indexOf(id)];
+  });
+  return { ...model, title: ch?.title ?? model.title, lead: ch?.lead ?? model.lead, scenarios };
+}
+const langsOf = model => model.langs?.length ? model.langs : ['ja'];
+/** ステップの文言。値を含む文言は、値の更新後に作る */
+const stepText = (step, state) => tr(typeof step.text === 'function' ? step.text(state) : step.text);
+const stepName = step => tr(step.name) ?? (typeof step.text === 'function' ? '' : tr(step.text));
+const W = 120, H = 52;
+const FLOW_GAP = 11;
+
+/** 箱の中に常に出す行。sub は添え書き、roles は役割 */
+const row = v => v && typeof v === 'object' && 'text' in v ? { text: String(tr(v.text)), style: v.style } : { text: String(tr(v)) };
+const detail = n => ({ sub: n.sub == null ? [] : Array.isArray(n.sub) ? n.sub.map(row) : String(tr(n.sub)).split('\n').map(text => ({ text })), roles: Object.entries(n.roles ?? {}).map(([key, v]) => ({ key, ...row(v) })) });
+const autoH = n => { const { sub, roles } = detail(n); return sub.length + roles.length ? 46 + sub.length * 16 + (roles.length ? roles.length * 20 + 14 : 0) : H; };
+const box = n => { const w = n.w ?? W, h = n.h ?? autoH(n); return { x: n.x - w / 2, y: n.y - h / 2, w, h }; };
+/** スタイルの色に使える名前。明暗の両方で読める色にしてある */
+const PALETTE = { ink: 'var(--ink)', gray: 'var(--line)', blue: 'var(--f0)', orange: 'var(--f1)', green: 'var(--f2)', purple: 'var(--f3)', red: 'var(--danger)' };
+/** 枠の位置。要素がすべて別の枠に含まれる枠は、その内側に描く。外側の枠から順に返す */
+function frames(model) {
+  const list = (model.groups ?? []).map(g => ({ ...g, set: new Set(g.nodes) })), within = (a, b) => a !== b && a.set.size < b.set.size && [...a.set].every(n => b.set.has(n)), done = new Map();
+  const frame = g => {
+    if (done.has(g)) return done.get(g);
+    const inner = list.filter(x => within(x, g)), depth = list.filter(x => within(g, x)).length, [side, top, bottom] = depth ? [10, 31, 10] : [22, 34, 26];
+    const bs = [...g.nodes.map(n => box(model.nodes[n])), ...inner.map(frame)], x = Math.min(...bs.map(b => b.x)) - side, y = Math.min(...bs.map(b => b.y)) - top;
+    const f = { ...g, depth, x, y, w: Math.max(...bs.map(b => b.x + b.w)) + side - x, h: Math.max(...bs.map(b => b.y + b.h)) + bottom - y };
+    done.set(g, f); return f;
+  };
+  return list.map(frame).sort((a, b) => a.depth - b.depth);
+}
+const textWidth = (s, size = 14) => [...String(s)].reduce((a, c) => a + (c.charCodeAt(0) < 0x2000 ? 0.58 : 1), 0) * size;
+
+/** "A3" を { flow: 流れの番号, step: ステップの添字 } に直す */
+function parseRef(sc, ref) {
+  const m = /^(.+?)(\d+)$/.exec(ref);
+  const flow = m ? sc.flows.findIndex(f => f.id === m[1]) : -1;
+  const step = m ? +m[2] - 1 : -1;
+  if (flow < 0 || !sc.flows[flow].steps[step]) throw new Error(ui('noStep', tr(sc.name), ref));
+  return { flow, step };
+}
+const parseRange = (sc, s) => { const [a, b = a] = s.split('-'); const p = parseRef(sc, a), q = parseRef(sc, b); return { flow: p.flow, from: p.step, to: q.step }; };
+const exclusives = sc => (sc.exclusive ?? []).map(([a, b]) => [parseRange(sc, a), parseRange(sc, b)]);
+
+/** 流れ f の次のステップを止めている理由。空なら進められる */
+function blockers(sc, counts, f, excl = exclusives(sc)) {
+  const i = counts[f], step = sc.flows[f].steps[i], out = [];
+  if (!step) return out;
+  for (const ref of [step.after ?? []].flat()) { const p = parseRef(sc, ref); if (counts[p.flow] <= p.step) out.push(ref); }
+  for (const pair of excl) for (const [me, other] of [pair, [pair[1], pair[0]]]) {
+    if (me.flow !== f || i < me.from || i > me.to) continue;
+    const c = counts[other.flow];
+    if (c > other.from && c <= other.to) out.push(`${sc.flows[other.flow].id}${other.to + 1}`);
+  }
+  return [...new Set(out)];
+}
+
+/** 順序（流れの番号の配列）を最初から再生する */
+function replay(sc, history) {
+  const state = sc.init ? sc.init() : {}, counts = sc.flows.map(() => 0), log = [];
+  for (const f of history) {
+    const i = counts[f]++, step = sc.flows[f].steps[i];
+    step.do?.(state);
+    log.push({ f, i, step, text: stepText(step, state) });
+  }
+  return { state, counts, log };
+}
+/** 実行できるところまでの順序。書き換えたあとに、前の位置へ戻すのにも使う */
+function playable(sc, history) {
+  const c = sc.flows.map(() => 0), stop = history.findIndex(f => f < 0 || !sc.flows[f].steps[c[f]] || blockers(sc, c, f).length > 0 || (c[f]++, false));
+  return stop < 0 ? history : history.slice(0, stop);
+}
+/** 途中までの順序に、進められる流れから順に補って、最後まで進める。待ち合わせで止まるときは、そこまで */
+function complete(sc, history) {
+  const h = [...history], c = sc.flows.map((_, i) => h.filter(f => f === i).length);
+  for (let f; (f = sc.flows.findIndex((x, i) => x.steps[c[i]] && !blockers(sc, c, i).length)) >= 0; c[f]++) h.push(f);
+  return h;
+}
+/** 最後まで進めた記録。文言の長さを見積もるのに使う */
+const sampleRun = sc => replay(sc, complete(sc, [])).log;
+const toHistory = (sc, order) => order.trim().split(/[\s→,]+/).filter(Boolean).map(r => r.replace(/\d+$/, '')).map(id => sc.flows.findIndex(f => f.id === id));
+const label = (sc, history) => { const c = {}; return history.map(f => { const id = sc.flows[f].id; return id + (c[id] = (c[id] ?? 0) + 1); }).join(' → '); };
+const ends = (model, step) => { const e = model.edges[step.edge]; return step.back ? [e.to, e.from] : [e.from, e.to]; };
+
+/** ステップが要素 n のどの役割を使うか。ステップ、流れ、線の順に探す。関数なら今の値で決める */
+const roleAt = (model, flow, step, n, state) => { const r = [step.roles, flow.roles, model.edges[step.edge].roles].find(r => r && n in r)?.[n]; return (typeof r === 'function' ? r(state) : r) ?? null; };
+/** いま使っている役割。「要素 役割」→ 流れの番号の一覧。呼ばれてから応答を返すまでを、使っている間とみなす */
+function inUse(model, sc, { log, counts, state }) {
+  const out = {};
+  sc.flows.forEach((flow, f) => {
+    const keys = step => ends(model, step).map(n => [n, roleAt(model, flow, step, n, state)]).filter(x => x[1]).map(x => x.join(' ')), mine = log.filter(l => l.f === f), last = {};
+    mine.forEach((l, i) => { const from = ends(model, l.step)[0]; keys(l.step).forEach(k => { last[k] = { now: i === mine.length - 1, closed: l.step.back && k.startsWith(from + ' ') }; }); });
+    const later = new Set(flow.steps.slice(counts[f]).flatMap(keys));
+    for (const k in last) if (last[k].now || (!last[k].closed && later.has(k))) (out[k] ??= []).push(f);
+  });
+  return out;
+}
+
+/** ステップの呼び名。流れが1本なら番号だけ */
+const refOf = (sc, f, i) => (sc.flows.length > 1 ? sc.flows[f].id : '') + (i + 1);
+/** 表示の指定を読む。'step'、'all'、または ['A3-A4', 'B2'] のような一覧（文字列なら , で区切る） */
+function parseDisplay(sc, spec) {
+  const list = (Array.isArray(spec) ? spec : String(spec ?? 'step').split(',')).map(s => s.trim()).filter(Boolean);
+  if (list.length === 1 && ['step', 'all', 'pick'].includes(list[0])) return { mode: list[0], picks: new Set() };
+  return { mode: 'pick', picks: new Set(list.flatMap(s => {
+    const [a, b = a] = s.split('-').map(r => parseRef(sc, r.trim()));
+    if (a.flow !== b.flow || a.step > b.step) throw new Error(ui('noStep', tr(sc.name), s));
+    return Array.from({ length: b.step - a.step + 1 }, (_, k) => `${a.flow}:${a.step + k}`);
+  })) };
+}
+/** 重ねて表示する材料を集める。picked は「流れ:ステップ」の集まりで、省くと全部。値は、表示するステップが変えた前後を並べる */
+function overlay(model, sc, history, picked) {
+  const items = [], chain = {}, roles = {}, at = state => Object.fromEntries(Object.entries(sc.show?.(state) ?? {}).map(([k, v]) => [k, tr(v) ?? '']));
+  let { state } = replay(sc, []);
+  history.forEach((_, k) => {
+    const now = replay(sc, history.slice(0, k + 1)), l = now.log[k];
+    if (picked && !picked.has(`${l.f}:${l.i}`)) return;
+    const a = at(replay(sc, history.slice(0, k)).state), b = at(now.state); state = now.state; items.push({ ...l, k, ref: refOf(sc, l.f, l.i) });
+    for (const n of new Set([...Object.keys(a), ...Object.keys(b)])) if (a[n] !== b[n]) { const c = chain[n] ??= []; if (c.at(-1) !== a[n]) c.push(a[n]); c.push(b[n]); }
+    for (const n of ends(model, l.step)) { const r = roleAt(model, sc.flows[l.f], l.step, n, now.state); if (r) { const u = roles[`${n} ${r}`] ??= []; if (!u.includes(l.f)) u.push(l.f); } }
+  });
+  const values = at(state); for (const n in values) values[n] = [values[n]]; for (const n in chain) values[n] = chain[n].filter(Boolean);
+  return { items, values, roles, state };
+}
+/** 全順序を数える。同じ状態は1度だけ調べるので、通り数が多くても速い */
+function explore(sc, excl = exclusives(sc), limit = 200000) {
+  const memo = new Map(), texts = new Map(); let visited = 0;
+  const walk = (state, counts) => {
+    const key = counts.join() + JSON.stringify(state);
+    if (memo.has(key)) return memo.get(key);
+    if (++visited > limit) throw new Error(ui('tooMany', limit));
+    const out = new Map(), add = (k, v) => { const o = out.get(k); o ? (o.count += v.count) : out.set(k, v); };
+    let moved = false;
+    sc.flows.forEach((flow, f) => {
+      const step = flow.steps[counts[f]];
+      if (!step || blockers(sc, counts, f, excl).length) return;
+      moved = true;
+      const s = structuredClone(state), c = [...counts]; step.do?.(s);
+      const ref = flow.id + (c[f] + 1), t = stepText(step, s);
+      if (!texts.has(ref)) texts.set(ref, new Set()); texts.get(ref).add(t);
+      c[f]++;
+      for (const [k, v] of walk(s, c)) add(k, { ...v, example: [f, ...v.example] });
+    });
+    if (!moved) {
+      const done = sc.flows.every((fl, i) => counts[i] === fl.steps.length);
+      const r = done ? { ...(sc.result?.(state, true) ?? { text: ui('done') }) } : { text: ui('deadlock'), bad: true, deadlock: true };
+      r.text = tr(r.text); out.set((r.bad ? '!' : '') + r.text, { ...r, count: 1, example: [] });
+    }
+    memo.set(key, out); return out;
+  };
+  const outcomes = [...walk(sc.init ? sc.init() : {}, sc.flows.map(() => 0)).values()];
+  const sum = f => outcomes.filter(f).reduce((a, o) => a + o.count, 0);
+  return { total: sum(() => true), bad: sum(o => o.bad), outcomes, texts };
+}
+
+/** 不整合をなくす最小の排他区間を探す */
+function suggest(sc) {
+  const found = [], base = exclusives(sc), F = sc.flows;
+  for (let a = 0; a < F.length; a++) for (let b = a + 1; b < F.length; b++)
+    for (let i = 0; i < F[a].steps.length; i++) for (let j = i; j < F[a].steps.length; j++)
+      for (let k = 0; k < F[b].steps.length; k++) for (let l = k; l < F[b].steps.length; l++) {
+        const size = j - i + l - k; if (!size) continue;
+        found.push({ size, pair: [{ flow: a, from: i, to: j }, { flow: b, from: k, to: l }] });
+      }
+  found.sort((x, y) => x.size - y.size);
+  const r = p => F[p.flow].id + (p.from + 1) + (p.to > p.from ? '-' + F[p.flow].id + (p.to + 1) : '');
+  const hits = []; let best = Infinity;
+  for (const c of found) { if (c.size > best) break; if (!explore(sc, [...base, c.pair]).bad) { best = c.size; hits.push(c.pair.map(r)); } }
+  return hits;
+}
+
+/** 線の通り道とラベル位置。i番目の流れの線は平行にずらす。i を省くと土台の線 */
+function route(model, key, i = null, n = 1) {
+  const e = model.edges[key], a = model.nodes[e.from], b = model.nodes[e.to], A = box(a), B = box(b);
+  const [sa, sb] = e.shift ?? [0, 0], off = i === null || n === 1 ? 0 : (i - (n - 1) / 2) * FLOW_GAP;
+  let p;
+  if (e.from === e.to) p = [[a.x - 20, A.y], [a.x - 20, A.y - 30], [a.x + 20, A.y - 30], [a.x + 20, A.y]];
+  else {
+    const kind = e.route ?? (Math.abs(a.y - b.y) < Math.min(A.h, B.h) / 2 ? 'h' : Math.abs(a.x - b.x) < Math.min(A.w, B.w) / 2 ? 'v' : 'hv');
+    const r = b.x > a.x, d = b.y > a.y, ax = r ? A.x + A.w : A.x, bx = r ? B.x : B.x + B.w, ay = d ? A.y + A.h : A.y, by = d ? B.y : B.y + B.h;
+    if (kind === 'h') { const y = a.y + sa; p = [[ax, y], [bx, y]]; }
+    else if (kind === 'v') { const x = a.x + sa; p = [[x, ay], [x, by]]; }
+    else if (kind === 'hv') p = [[ax, a.y + sa], [b.x + sb, a.y + sa], [b.x + sb, by]];
+    else if (kind === 'vh') p = [[a.x + sa, ay], [a.x + sa, b.y + sb], [bx, b.y + sb]];
+    else if (kind === 'hvh') { const m = e.at ?? (ax + bx) / 2; p = [[ax, a.y + sa], [m, a.y + sa], [m, b.y + sb], [bx, b.y + sb]]; }
+    else if (kind === 'vhv') { const m = e.at ?? (ay + by) / 2; p = [[a.x + sa, ay], [a.x + sa, m], [b.x + sb, m], [b.x + sb, by]]; }
+    else throw new Error(ui('badRoute', key, kind));
+  }
+  const seg = p.slice(1).map((q, k) => ({ h: q[1] === p[k][1], len: Math.abs(q[0] - p[k][0]) + Math.abs(q[1] - p[k][1]), k }));
+  const pts = p.map(q => [...q]);
+  seg.forEach(s => { for (const k of [s.k, s.k + 1]) pts[k][s.h ? 1 : 0] += off; });
+  const gap = 4, trim = (u, v) => { const L = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1; return [u[0] + (v[0] - u[0]) / L * gap, u[1] + (v[1] - u[1]) / L * gap]; };
+  const N = pts.length, first = trim(pts[0], pts[1]), last = trim(pts[N - 1], pts[N - 2]); pts[0] = first; pts[N - 1] = last;
+  const s = seg[e.labelOn ?? seg.reduce((m, x) => (x.h && !seg[m].h) || (x.h === seg[m].h && x.len > seg[m].len) ? x.k : m, 0)];
+  const u = pts[s.k], v = pts[s.k + 1], k = i ?? 0, below = e.labelSide ? e.labelSide === 'below' || e.labelSide === 'right' : k % 2 === 1, lv = Math.floor(k / 2);
+  const [dx, dy] = e.labelShift ?? [0, 0];
+  const at = s.h ? { x: (u[0] + v[0]) / 2 + dx, y: u[1] + (below ? 19 + lv * 17 : -9 - lv * 17) + dy, anchor: 'middle' }
+    : { x: u[0] + (below ? 10 : -10) + dx, y: (u[1] + v[1]) / 2 + 5 + lv * 17 + dy, anchor: below ? 'start' : 'end' };
+  return { d: 'M' + pts.map(q => q.map(x => Math.round(x * 10) / 10).join(' ')).join('L'), pts, label: at, line: { h: s.h, at: s.h ? u[1] : u[0], mid: s.h ? (u[0] + v[0]) / 2 + dx : (u[1] + v[1]) / 2 + 5 + dy }, below };
+}
+const labelBox = (at, text) => { const w = textWidth(text); return { x: at.anchor === 'middle' ? at.x - w / 2 : at.anchor === 'end' ? at.x - w : at.x, y: at.y - 12, w, h: 15 }; };
+
+/** 重ねて表示するときの文言。線ごと、側ごとに積み、箱や線や枠の外に当たるときは番号だけにする */
+function bundle(model, sc, items, frame) {
+  const n = sc.flows.length, groups = new Map(), solid = [...Object.values(model.nodes).map(box), ...frames(model).map(f => ({ x: f.x + 12, y: f.y + 6, w: textWidth(tr(f.label), 12), h: 15 }))], placed = [];
+  const hits = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  const wires = Object.keys(model.edges).map(k => [k, route(model, k).pts.slice(1).map((q, i, all) => { const p = route(model, k).pts[i]; return { x: Math.min(p[0], q[0]), y: Math.min(p[1], q[1]), w: Math.abs(p[0] - q[0]), h: Math.abs(p[1] - q[1]) }; })]);
+  for (const it of items) {
+    const r = route(model, it.step.edge, it.f, n), key = `${it.step.edge} ${r.below}`;
+    if (!groups.has(key)) groups.set(key, { edge: it.step.edge, below: r.below, h: r.line.h, mid: r.line.mid, rows: [] });
+    groups.get(key).rows.push(it);
+  }
+  return [...groups.values()].map(g => {
+    const at = items.filter(i => i.step.edge === g.edge).map(i => route(model, g.edge, i.f, n).line.at), [dx, dy] = model.edges[g.edge].labelShift ?? [0, 0];
+    const lay = texts => texts.map((t, k) => g.h
+      ? { x: g.mid, y: (g.below ? Math.max(...at) + 19 + k * 17 : Math.min(...at) - 9 - (texts.length - 1 - k) * 17) + dy, anchor: 'middle', ...t }
+      : { x: (g.below ? Math.max(...at) + 10 : Math.min(...at) - 10) + dx, y: g.mid + (k - (texts.length - 1) / 2) * 17, anchor: g.below ? 'start' : 'end', ...t });
+    const full = lay(g.rows.map(i => ({ text: `${i.ref} ${i.text}`, f: i.f, fail: i.step.fail }))), rects = full.map(l => labelBox(l, l.text));
+    const bad = rects.some(b => b.x < frame.x || b.y < frame.y || b.x + b.w > frame.x + frame.w || b.y + b.h > frame.y + frame.h || [...solid, ...placed].some(o => hits(b, o)) || wires.some(([k, segs]) => k !== g.edge && segs.some(o => hits(b, o))));
+    // 番号だけにするときも、流れごとに色を分ける
+    const rows = bad ? lay([...new Set(g.rows.map(i => i.f))].map(f => ({ text: g.rows.filter(i => i.f === f).map(i => i.ref).join(', '), f, fail: g.rows.some(i => i.f === f && i.step.fail) }))) : full;
+    placed.push(...rows.map(l => labelBox(l, l.text)));
+    return { edge: g.edge, compact: bad, rows };
+  });
+}
+
+/** シーケンス図の列。指定がなければ、流れの出現順に並べる */
+function participants(model, sc) {
+  if (sc.participants) return sc.participants.map(p => typeof p === 'string' ? { node: p } : p);
+  const seen = [];
+  sc.flows.forEach(f => f.steps.forEach(s => ends(model, s).forEach(n => seen.includes(n) || seen.push(n))));
+  return seen.map(node => ({ node }));
+}
+const column = (cols, node, flowId) => { const i = cols.findIndex(c => c.node === node && c.flow === flowId); return i >= 0 ? i : cols.findIndex(c => c.node === node && !c.flow); };
+
+const SOURCE = (() => { 'use strict';
+/** @type {import('../references/model').Model} */
+return {
+  type: 'system',
+  langs: ['ja', 'en'],
+  title: { ja: '写真投稿サイトの構成', en: 'Architecture of a photo sharing site' },
+  lead: { ja: 'ワーカーは1台しかない。止まると、投稿はどうなるか。', en: 'There is only one worker. What happens to a post when it stops?' },
+  // 見た目の種類。今ある構成図の色、破線、太さを写す。legend を書いた種類は凡例に並ぶ
+  // Kinds of looks, copied from an existing diagram. Those with a legend are listed under the diagram
+  styles: {
+    plain: { color: { light: '#1d2530', dark: '#e3e8ef' }, width: 1.6 },
+    store: { color: 'purple', fill: { light: '#f5f0fc', dark: '#2a2339' } },
+    http: { color: { light: '#4a5563', dark: '#b4bfcc' }, width: 1.4, legend: 'HTTP' },
+    sql: { color: 'purple', text: 'purple', width: 1.4, legend: 'SQL' },
+    queue: { color: 'green', text: 'green', width: 2, legend: { ja: 'キュー', en: 'Queue' } },
+    scaling: { color: 'gray', dash: true, bold: true },
+    note: { color: { light: '#a3327a', dark: '#f2a3d0' }, bold: true },
+  },
+  nodes: {
+    browser: { label: { ja: 'ブラウザ', en: 'Browser' }, style: 'plain', x: 70, y: 150, w: 96 },
+    lb: { label: 'LB', style: 'plain', x: 286, y: 150, w: 56 },
+    web: {
+      label: { ja: 'Webサーバー', en: 'Web server' }, style: 'plain', sub: 'nginx', x: 420, y: 150, w: 160,
+      roles: { post: { ja: '投稿画面', en: 'Posting page' }, list: { ja: '一覧画面', en: 'List page' } },
+    },
+    api: {
+      label: { ja: 'APIサーバー', en: 'API server' }, style: 'plain', sub: 'PHP', x: 740, y: 150, w: 160,
+      roles: { post: { ja: '投稿API', en: 'Post API' }, list: { ja: '一覧API', en: 'List API' } },
+    },
+    queue: { label: { ja: 'キュー', en: 'Queue' }, style: 'store', sub: 'Redis', x: 420, y: 310 },
+    worker: {
+      label: { ja: 'ワーカー', en: 'Worker' }, style: 'plain', x: 420, y: 470, w: 160,
+      sub: ['Python', { text: { ja: '1台のみ', en: 'Only one' }, style: 'note' }],
+      roles: { resize: { ja: '縮小版を作る', en: 'Make thumbnails' } },
+    },
+    db: { label: 'DB', style: 'store', sub: 'MySQL', x: 740, y: 470 },
+    files: { label: { ja: '写真の保存先', en: 'Photo storage' }, style: 'store', x: 70, y: 470 },
+  },
+  // 2つ目の枠の要素は、1つ目の枠にすべて含まれるので、内側に描かれる
+  // The second frame is drawn inside the first, because the first contains all of its nodes
+  groups: [
+    { label: { ja: '自社環境', en: 'Our network' }, nodes: ['lb', 'web', 'api', 'queue', 'worker', 'db'] },
+    { label: { ja: '自動で増減（各2〜6台）', en: 'Auto scaling (2-6 each)' }, nodes: ['web', 'api'], style: 'scaling' },
+  ],
+  edges: {
+    // 線が通り抜ける要素は via に書く。roles は、両端で使う役割 / via: what the line passes through. roles: used at the two ends
+    bw: { from: 'browser', to: 'web', via: ['lb'], style: 'http', roles: { web: 'post' }, labelShift: [-42, 0] },
+    wa: { from: 'web', to: 'api', style: 'http', roles: { web: 'post', api: 'post' } },
+    ad: { from: 'api', to: 'db', style: 'sql', roles: { api: 'post' }, shift: [20, 20] },
+    aq: { from: 'api', to: 'queue', style: 'queue', async: true, roles: { api: 'post' }, route: 'vh', shift: [-40, 0], labelOn: 1 },
+    qw: { from: 'queue', to: 'worker', style: 'queue', async: true, roles: { worker: 'resize' } },
+    wd: { from: 'worker', to: 'db', style: 'sql', roles: { worker: 'resize' } },
+    wf: { from: 'worker', to: 'files', style: 'http', roles: { worker: 'resize' } },
+    bf: { from: 'browser', to: 'files', style: 'http' },
+  },
+  scenarios: [
+    {
+      id: 'post',
+      name: { ja: '写真を投稿する', en: 'Post a photo' },
+      init: () => ({ posts: 0, jobs: 0, photo: false, thumb: false, seen: null }),
+      flows: [
+        { id: 'A', name: { ja: '投稿の受付', en: 'Accept the post' }, steps: [
+          { edge: 'bf', text: { ja: '写真を置く', en: 'Upload photo' }, do: s => { s.photo = true; } },
+          { edge: 'bw', text: { ja: '投稿を送る', en: 'Send the post' } },
+          { edge: 'wa', text: { ja: '投稿を登録する', en: 'Register the post' } },
+          { edge: 'ad', text: { ja: '投稿を書く', en: 'Save it' }, do: s => { s.posts = 1; } },
+          { edge: 'aq', text: { ja: '縮小を頼む', en: 'Ask for a thumbnail' }, do: s => { s.jobs = 1; } },
+          { edge: 'wa', back: true, text: { ja: '受付を返す', en: 'Accepted' } },
+          { edge: 'bw', back: true, text: { ja: '完了画面を返す', en: 'Show "Posted"' }, do: s => { s.seen = s.thumb; } },
+        ] },
+        { id: 'B', name: { ja: '縮小版の作成', en: 'Make the thumbnail' }, steps: [
+          { edge: 'qw', text: { ja: '仕事を取り出す', en: 'Take the job' }, after: 'A5', do: s => { s.jobs = 0; } },
+          { edge: 'wf', back: true, text: { ja: '元の写真を読む', en: 'Read the photo' } },
+          { edge: 'wf', text: { ja: '縮小版を置く', en: 'Save thumbnail' }, do: s => { s.thumb = true; } },
+          { edge: 'wd', text: { ja: '完了を書く', en: 'Mark as done' } },
+        ] },
+      ],
+      show: s => ({
+        db: { ja: `投稿${s.posts}件`, en: `${s.posts} ${s.posts === 1 ? 'post' : 'posts'}` },
+        queue: { ja: `${s.jobs}件`, en: `${s.jobs} ${s.jobs === 1 ? 'job' : 'jobs'}` },
+        files: s.thumb ? { ja: '元と縮小版', en: 'photo, thumb' } : s.photo ? { ja: '元の写真だけ', en: 'photo only' } : { ja: '空', en: 'empty' },
+      }),
+      result: (s, end) => !end ? { text: { ja: '進行中', en: 'In progress' } }
+        : s.seen ? { text: { ja: '完了画面が出たとき、縮小版はもうある', en: 'The thumbnail is ready when "Posted" appears' } }
+        : { text: { ja: '完了画面が出たとき、縮小版はまだない。少し後にできる', en: 'The thumbnail is not ready when "Posted" appears. It follows shortly' } },
+    },
+    {
+      id: 'down',
+      name: { ja: 'ワーカーが止まっている', en: 'The worker is down' },
+      init: () => ({ posts: 0, jobs: 0, photo: false }),
+      down: ['worker'],
+      flows: [{ id: 'A', name: { ja: '投稿の受付', en: 'Accept the post' }, steps: [
+        { edge: 'bf', text: { ja: '写真を置く', en: 'Upload photo' }, do: s => { s.photo = true; } },
+        { edge: 'bw', text: { ja: '投稿を送る', en: 'Send the post' } },
+        { edge: 'wa', text: { ja: '投稿を登録する', en: 'Register the post' } },
+        { edge: 'ad', text: { ja: '投稿を書く', en: 'Save it' }, do: s => { s.posts = 1; } },
+        { edge: 'aq', text: { ja: '縮小を頼む', en: 'Ask for a thumbnail' }, do: s => { s.jobs = 1; } },
+        { edge: 'wa', back: true, text: { ja: '受付を返す', en: 'Accepted' } },
+        { edge: 'bw', back: true, text: { ja: '完了画面を返す', en: 'Show "Posted"' } },
+      ] }],
+      show: s => ({
+        db: { ja: `投稿${s.posts}件`, en: `${s.posts} ${s.posts === 1 ? 'post' : 'posts'}` },
+        queue: { ja: `${s.jobs}件`, en: `${s.jobs} ${s.jobs === 1 ? 'job' : 'jobs'}` },
+        files: s.photo ? { ja: '元の写真だけ', en: 'photo only' } : { ja: '空', en: 'empty' },
+      }),
+      warn: s => s.jobs ? ['queue'] : [],
+      result: (s, end) => ({ text: end
+        ? { ja: '投稿はできる。縮小の仕事はキューに残り、ワーカーが戻るまで縮小版はできない', en: 'Posting works. The job stays in the queue, and there is no thumbnail until the worker is back' }
+        : { ja: '進行中', en: 'In progress' } }),
+    },
+    {
+      id: 'list',
+      name: { ja: '一覧を見る', en: 'View the list' },
+      // 同じ線を通るが、使う役割が違う。流れの roles で上書きする / Same lines, different roles. The flow overrides them
+      flows: [{ id: 'A', name: { ja: '一覧の表示', en: 'Show the list' }, roles: { web: 'list', api: 'list' }, steps: [
+        { edge: 'bw', text: { ja: '一覧を開く', en: 'Open the list' } },
+        { edge: 'wa', text: { ja: '一覧を求める', en: 'Get the list' } },
+        { edge: 'ad', back: true, text: { ja: '投稿を読む', en: 'Read posts' } },
+        { edge: 'wa', back: true, text: { ja: '一覧を返す', en: 'Return the list' } },
+        { edge: 'bw', back: true, text: { ja: '画面を返す', en: 'Return the page' } },
+        { edge: 'bf', back: true, text: { ja: '縮小版を読む', en: 'Read thumbnails' } },
+      ] }],
+    },
+  ],
+};
+
+})();
+const PICK = {};
+// 画面の描画と操作。計算は core.mjs の関数を使う。 / Rendering and controls. Calculations live in core.mjs.
+const params = new URLSearchParams(location.search);
+// 出すシナリオは ?chapter=、?only=、書き出し時の指定の順に決める。図は常に全体を描く / Scenarios: ?chapter=, ?only=, then the build option. The diagram is always complete
+const MODEL = (() => {
+  const asked = params.get('chapter') ? { chapter: params.get('chapter') } : params.get('only') ? { only: params.get('only').split(',') } : PICK;
+  try { return select(SOURCE, asked); } catch { return select(SOURCE, PICK); }
+})();
+const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg', viewName = v => ui(v === 'graph' ? MODEL.type : 'sequence'), LANGS = langsOf(MODEL);
+const views = MODEL.views ?? (MODEL.type === 'state' ? ['graph'] : ['graph', 'sequence']);
+const detailed = Object.values(MODEL.nodes).some(n => n.sub || n.roles), hasRoles = Object.values(MODEL.nodes).some(n => n.roles);
+if (detailed) document.querySelector('main').classList.add('wide');
+let sc, hist = [], view = views[0], mode = 'step', chosen = false; const picks = new Map();
+// モデルの styles を、描画に使う色に直す。明暗で違う色は CSS の変数にする / Resolve the styles of the model. Light and dark pairs become CSS variables
+const duo = [], paint = c => c == null ? undefined : typeof c === 'string' ? PALETTE[c] ?? c : `var(--duo${duo.push(c) - 1})`;
+const STYLES = Object.fromEntries(Object.entries(MODEL.styles ?? {}).map(([k, v]) => [k, { ...v, color: paint(v.color), fill: paint(v.fill), text: paint(v.text) }])), styleOf = x => STYLES[x?.style];
+if (duo.length) { const css = k => duo.map((c, i) => `--duo${i}:${c[k]}`).join(';'), tag = document.createElement('style'); tag.textContent = `:root{${css('light')}}@media(prefers-color-scheme:dark){:root:not([data-theme=light]){${css('dark')}}}:root[data-theme=dark]{${css('dark')}}`; document.head.append(tag); }
+/** 文字の行の見た目 */
+const ink = (st, bold = st?.bold) => (st?.text ?? st?.color ? `;fill:${st.text ?? st.color}` : '') + (bold ? ';font-weight:600' : '');
+/** 種類ごとの色がある線は、色を変えずに、流れの色の帯で今のステップを示す */
+const stroke = (parent, d, st, { now, done, tone, dash, opacity, ...rest }) => {
+  if (now) el(parent, 'path', { d, fill: 'none', stroke: tone, 'stroke-width': 12, 'stroke-opacity': .24, 'stroke-linejoin': 'round' });
+  const w = st.width ?? 1.4; el(parent, 'path', { d, fill: 'none', stroke: rest.fail ? 'var(--danger)' : st.color ?? 'var(--line)', 'stroke-width': now ? Math.max(3, w + 1) : done ? w + .6 : w, 'stroke-dasharray': dash || st.dash ? '5 4' : null, 'marker-start': rest.start, 'marker-end': rest.end, opacity });
+};
+const color = f => `var(--f${f % 4})`;
+const el = (parent, tag, attrs = {}, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) if (attrs[k] != null) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; parent.appendChild(e); return e; };
+const btn = (parent, text, on, pressed) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.onclick = on; if (pressed != null) b.setAttribute('aria-pressed', pressed); parent.appendChild(b); return b; };
+// 2択の切り替え。どこを押しても反対側になるので、同じ位置を押すだけで見比べられる / Two-way toggle: pressing anywhere flips it
+const toggle = (parent, group, options, now, set) => {
+  const next = options.find(o => o.value !== now), cur = options.find(o => o.value === now), b = btn(parent, '', () => { set(next.value); draw(); });
+  b.className = 'toggle'; b.setAttribute('aria-label', ui('toggle', group, cur.text, next.text));
+  options.forEach(o => { const s = document.createElement('span'); s.textContent = o.text; if (o.lang) s.lang = o.lang; if (o === cur) s.className = 'on'; b.appendChild(s); });
+};
+// 3つ以上から選ぶ切り替え / Choice among three or more
+const segmented = (parent, group, options, now, set) => { const d = document.createElement('div'); d.className = 'seg'; d.setAttribute('role', 'group'); d.setAttribute('aria-label', group); parent.appendChild(d); options.forEach(o => btn(d, o.text, () => { set(o.value); draw(); }, o.value === now)); };
+/** 値の変化を、箱の幅に収まる形で書く。長ければ最初と最後、それでも長いか、最初と最後が同じなら、最後だけ */
+const change = (chain, w) => { const c = (chain ?? []).filter((x, i, all) => !i || x !== all[i - 1]), arrow = x => x.join(' → '); return [c, ...c[0] === c.at(-1) ? [] : [[c[0], c.at(-1)]], [c.at(-1)]].map(arrow).find(t => textWidth(t, 12) <= w - 10) ?? c.at(-1); };
+const canvas = (w, h, title, x = 0, y = 0) => { const s = el($('stage'), 'svg', { viewBox: `${x} ${y} ${w} ${h}`, role: 'img', 'aria-label': title }); s.style.maxWidth = w * 1.35 + 'px'; if (detailed) s.style.minWidth = Math.max(560, Math.min(960, Math.round(w))) + 'px'; const d = el(s, 'defs'); const m = el(d, 'marker', { id: 'arw', viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 12, markerHeight: 12, markerUnits: 'userSpaceOnUse', orient: 'auto-start-reverse' }); el(m, 'path', { d: 'M2 1L8 5L2 9', fill: 'none', stroke: 'context-stroke', 'stroke-width': 1.6 }); return s; };
+const halo = t => { t.setAttribute('style', (t.getAttribute('style') ?? '') + ';paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round'); return t; };
+
+/** o があるときは、その中のステップを重ねて表示する。ないときは、今のステップだけを強調する */
+function drawGraph(r, o) {
+  const N = MODEL.nodes, multi = sc.flows.length > 1, pos = sc.flows.map((f, i) => { const l = r.log.findLast(x => x.f === i); return l ? ends(MODEL, l.step)[1] : f.start ?? ends(MODEL, f.steps[0])[0]; });
+  const used = new Set(pos), usedE = new Set(), doneE = new Set(), doneN = new Set(sc.flows.map(f => f.start ?? ends(MODEL, f.steps[0])[0]));
+  sc.flows.forEach(f => f.steps.forEach(s => { usedE.add(s.edge); [...ends(MODEL, s), ...MODEL.edges[s.edge].via ?? []].forEach(n => used.add(n)); }));
+  r.log.forEach(l => { doneE.add(l.step.edge); ends(MODEL, l.step).forEach(n => doneN.add(n)); });
+  const cur = o ? [] : sc.flows.map((f, i) => r.log.findLast(x => x.f === i)), show = sc.show?.(r.state) ?? {}, warn = new Set(sc.warn?.((o ?? r).state) ?? []), down = new Set(sc.down ?? []);
+  const hotE = new Set(o?.items.map(l => l.step.edge)), touched = new Set(o ? o.items.flatMap(l => ends(MODEL, l.step)) : pos);
+  if (o) { doneE.clear(); doneN.clear(); touched.forEach(n => doneN.add(n)); }
+  // 箱の中に記述があるときは、進める前は全体を見せ、進めたら使わない部分を薄くする
+  const all0 = detailed && !(o ? o.items : hist).length, faded = detailed ? .45 : .3, using = o ? o.roles : inUse(MODEL, sc, r);
+  const groups = frames(MODEL);
+  const all = [...Object.values(N).map(box), ...groups, ...Object.keys(MODEL.edges).flatMap(k => route(MODEL, k).pts.map(p => ({ x: p[0], y: p[1], w: 0, h: 0 })))];
+  const x0 = Math.min(...all.map(b => b.x)) - 24, y0 = Math.min(...all.map(b => b.y)) - 30, x1 = Math.max(...all.map(b => b.x + b.w)) + 24, y1 = Math.max(...all.map(b => b.y + b.h)) + 34;
+  const s = canvas(x1 - x0, y1 - y0, ui('titled', tr(MODEL.title), viewName('graph')), x0, y0);
+  groups.forEach(g => {
+    const st = styleOf(g), into = g.depth && !all0 && !g.nodes.some(n => used.has(n) || down.has(n)) ? el(s, 'g', { opacity: faded }) : s;
+    el(into, 'rect', { x: g.x, y: g.y, width: g.w, height: g.h, rx: g.depth ? 10 : 12, fill: st?.fill ?? 'none', stroke: st?.color ?? 'var(--line)', 'stroke-dasharray': !st || st.dash ? '6 4' : null, 'stroke-width': st ? st.width ?? 1.2 : .8 });
+    el(into, 'text', { class: 's', x: g.x + 12, y: g.y + 18, style: st && (st.text || st.bold) ? ink({ text: st.text, bold: st.bold }) : null }, tr(g.label));
+  });
+  const drawNow = (c, i) => styleOf(MODEL.edges[c.step.edge]) ? stroke(s, route(MODEL, c.step.edge, i, sc.flows.length).d, styleOf(MODEL.edges[c.step.edge]), { now: true, tone: c.step.fail ? 'var(--danger)' : color(i), fail: c.step.fail, dash: MODEL.edges[c.step.edge].async, [c.step.back ? 'start' : 'end']: 'url(#arw)' }) : el(s, 'path', { d: route(MODEL, c.step.edge, i, sc.flows.length).d, fill: 'none', stroke: c.step.fail ? 'var(--danger)' : color(i), 'stroke-width': 3, 'stroke-dasharray': MODEL.edges[c.step.edge].async ? '6 4' : null, [c.step.back ? 'marker-start' : 'marker-end']: 'url(#arw)' });
+  for (const k in MODEL.edges) {
+    const e = MODEL.edges[k], now = cur.some(c => c?.step.edge === k);
+    if (now && (!multi || styleOf(e)) || hotE.has(k)) continue;
+    const did = doneE.has(k), c = did && !multi ? color(0) : 'var(--line)', st = styleOf(e);
+    if (st) { stroke(s, route(MODEL, k).d, st, { done: did, dash: e.async, end: now ? null : 'url(#arw)', opacity: all0 || did ? null : usedE.has(k) ? .55 : .2 }); continue; }
+    el(s, 'path', { d: route(MODEL, k).d, fill: 'none', stroke: c, 'stroke-width': did ? 1.8 : 1, 'stroke-dasharray': e.async ? '5 4' : null, 'marker-end': now ? null : 'url(#arw)', opacity: usedE.has(k) || all0 ? null : .25 });
+  }
+  // 途中に箱がある線は、箱の下に現在の線を引く
+  sc.flows.forEach((f, i) => { const c = cur[i]; if (c && MODEL.edges[c.step.edge].via) drawNow(c, i); });
+  // 重ねて表示する線。同じ流れが行きと帰りに使う線は、両端に矢印を付ける
+  const drawAll = via => hotE.forEach(k => !!MODEL.edges[k].via === via && sc.flows.forEach((f, i) => {
+    const mine = o.items.filter(l => l.f === i && l.step.edge === k); if (!mine.length) return;
+    const d = route(MODEL, k, i, sc.flows.length).d, st = styleOf(MODEL.edges[k]), fail = mine.some(l => l.step.fail), tone = fail ? 'var(--danger)' : color(i), end = mine.some(l => !l.step.back) ? 'url(#arw)' : null, start = mine.some(l => l.step.back) ? 'url(#arw)' : null;
+    if (st) stroke(s, d, st, { now: true, tone, fail, dash: MODEL.edges[k].async, start, end });
+    else el(s, 'path', { d, fill: 'none', stroke: tone, 'stroke-width': 2.4, 'stroke-dasharray': MODEL.edges[k].async ? '6 4' : null, 'marker-end': end, 'marker-start': start });
+  }));
+  drawAll(true);
+  for (const k in N) {
+    const n = N[k], b = box(n), here = touched.has(k), v = o ? change(o.values[k], b.w) : tr(show[k]), st = styleOf(n), hot = here && !multi && !st && !o, rx = n.shape === 'end' ? b.h / 2 : 8;
+    const g = el(s, 'g', { opacity: used.has(k) || down.has(k) || all0 ? null : faded });
+    if (detailed) el(s, 'rect', { x: b.x, y: b.y, width: b.w, height: b.h, rx: 8, fill: 'var(--bg)' }).after(g);
+    // 種類ごとの枠線がある箱は、枠線を変えずに、外側の帯で今の位置を示す
+    if (st && !o) sc.flows.map((f, i) => i).filter(i => pos[i] === k).forEach((i, j) => { const o = 4 + j * 6; el(g, 'rect', { x: b.x - o, y: b.y - o, width: b.w + o * 2, height: b.h + o * 2, rx: rx + o, fill: 'none', stroke: color(i), 'stroke-width': 6, 'stroke-opacity': .3 }); });
+    el(g, 'rect', { x: b.x, y: b.y, width: b.w, height: b.h, rx, fill: down.has(k) ? 'var(--danger-bg)' : hot ? 'var(--f0-bg)' : st?.fill ?? 'var(--card)', stroke: down.has(k) ? 'var(--danger)' : st?.color ?? (hot || (!multi && doneN.has(k)) ? color(0) : here ? 'var(--ink)' : 'var(--line)'), 'stroke-width': st ? (st.width ?? 1.5) + (o && here ? 1 : 0) : here ? 2.2 : 1, 'stroke-dasharray': down.has(k) || st?.dash ? '4 3' : null });
+    const name = st?.text ? `fill:${st.text}` : null;
+    const bands = st && !o ? pos.filter(p => p === k).length : 0, stopped = () => { const t = el(g, 'text', { class: 's', x: n.x, y: b.y + b.h + (bands ? 12 + bands * 6 : 16), 'text-anchor': 'middle', style: 'fill:var(--danger)' }, ui('down')); if (st) halo(t); };
+    const two = v != null && v !== '', { sub, roles } = detail(n), red = warn.has(k) ? 'fill:var(--danger);font-weight:600' : null;
+    if (sub.length + roles.length) {
+      const top = roles.length ? b.y + 21 : n.y - (sub.length * 16 + (two ? 18 : 0)) / 2 + 5, y0 = top + sub.length * 16 + 9;
+      el(g, 'text', { class: 'b', x: n.x, y: top, 'text-anchor': 'middle', style: name }, tr(n.label));
+      sub.forEach((t, i) => el(g, 'text', { class: 's', x: n.x, y: top + (i + 1) * 16, 'text-anchor': 'middle', style: ink(styleOf(t)) || null }, t.text));
+      if (roles.length) for (const y of [y0, y0 + roles.length * 20 + 4]) el(g, 'path', { d: `M${b.x + 8} ${y}H${b.x + b.w - 8}`, stroke: 'var(--rule)' });
+      roles.forEach(({ key, text, style }, i) => {
+        const on = down.has(k) ? [] : using[`${k} ${key}`] ?? [], y = y0 + 2 + i * 20, w = (b.w - 12) / (on.length || 1);
+        on.forEach((f, j) => el(g, 'rect', { x: b.x + 6 + j * w, y: y + 1, width: w, height: 18, fill: color(f), 'fill-opacity': .16 }));
+        on.forEach((f, j) => el(g, 'text', { class: 's', x: b.x + 10 + j * 8, y: y + 14, style: `fill:${color(f)};font-weight:600` }, multi ? sc.flows[f].id : '▶'));
+        el(g, 'text', { x: b.x + 28, y: y + 14, style: 'font-size:12px' + ink(STYLES[style], on.length > 0 || STYLES[style]?.bold) }, text);
+      });
+      if (two) el(g, 'text', { class: 's', x: n.x, y: roles.length ? y0 + roles.length * 20 + 19 : top + sub.length * 16 + 18, 'text-anchor': 'middle', style: red ?? 'fill:var(--ink)' }, v);
+      if (down.has(k)) stopped();
+      continue;
+    }
+    el(g, 'text', { class: 'b', x: n.x, y: n.y + (two ? -4 : 5), 'text-anchor': 'middle', style: name }, tr(n.label));
+    if (two) el(g, 'text', { class: 's', x: n.x, y: n.y + 15, 'text-anchor': 'middle', style: warn.has(k) ? 'fill:var(--danger);font-weight:600' : null }, v);
+    if (down.has(k)) stopped();
+  }
+  if (o) {
+    drawAll(false);
+    const labels = bundle(MODEL, sc, o.items, { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }); o.compact = labels.some(g => g.compact);
+    labels.forEach(g => { const st = styleOf(MODEL.edges[g.edge]); g.rows.forEach(l => halo(el(s, 'text', { class: 'b', x: l.x, y: l.y, 'text-anchor': l.anchor, style: `fill:${l.fail ? 'var(--danger)' : st && !multi ? st.text ?? 'var(--ink)' : color(l.f)}` }, l.text))); });
+    return;
+  }
+  sc.flows.forEach((f, i) => {
+    const c = cur[i], next = f.steps[r.counts[i]], wait = blockers(sc, r.counts, i), tone = c?.step.fail ? 'var(--danger)' : color(i);
+    if (c) {
+      const g = route(MODEL, c.step.edge, i, sc.flows.length);
+      if (!MODEL.edges[c.step.edge].via) drawNow(c, i);
+      const st = styleOf(MODEL.edges[c.step.edge]);
+      halo(el(s, 'text', { class: 'b', x: g.label.x, y: g.label.y, 'text-anchor': g.label.anchor, style: `fill:${st && !multi && !c.step.fail ? st.text ?? 'var(--ink)' : tone}` }, c.text));
+    }
+    if (next && wait.length && next.edge !== c?.step.edge) { const g = route(MODEL, next.edge, i, sc.flows.length).label; halo(el(s, 'text', { x: g.x, y: g.y, 'text-anchor': g.anchor, style: 'fill:var(--sub)' }, ui('waiting', wait.join(ui('and'))))); }
+    if (multi) {
+      const b = box(N[pos[i]]), x = i % 4 < 2 ? b.x : b.x + b.w, y = i % 2 ? b.y + b.h : b.y;
+      el(s, 'circle', { cx: x, cy: y, r: 10, fill: 'var(--card)', stroke: color(i), 'stroke-width': 2, 'stroke-dasharray': next && wait.length ? '3 3' : null });
+      el(s, 'text', { class: 's', x, y: y + 4, 'text-anchor': 'middle', style: `fill:${color(i)};font-weight:600` }, f.id);
+    }
+  });
+}
+
+function drawSequence(r, o) {
+  const shown = new Set(o?.items.map(l => l.k));
+  const cols = participants(MODEL, sc), total = sc.flows.reduce((a, f) => a + f.steps.length, 0), col = (n, f) => column(cols, n, sc.flows[f].id);
+  const head = Math.max(108, ...cols.map(c => Math.ceil(textWidth(tr(c.label ?? MODEL.nodes[c.node].label)) + 14)));
+  let gap = head + 10;
+  const fit = (t, a, b) => { if (a !== b) gap = Math.max(gap, (textWidth(t) + 22) / Math.abs(a - b)); };
+  [...sampleRun(sc), ...r.log].forEach(l => { const [p, q] = ends(MODEL, l.step); fit(l.text, col(p, l.f), col(q, l.f)); });
+  const X = i => head / 2 + 10 + i * gap, Y = k => 88 + k * 32, at = ref => { const p = parseRef(sc, ref); return r.log.findIndex(l => l.f === p.flow && l.i === p.step); };
+  const right = X(cols.length - 1) + head / 2 + 6, w = right + (sc.watch ? 120 : 10), h = Y(total) + 4, s = canvas(w, h, ui('titled', tr(MODEL.title), viewName('sequence'))), last = r.log.length - 1;
+  for (const b of sc.watch ?? []) {
+    const a = at(b.from), z = at(b.to), m = at(b.when); if (a < 0 || m < a || (z >= 0 && m > z) || (o && ![a, z, m].every(k => shown.has(k)))) continue;
+    const y1 = Y(a) + 4, y2 = z < 0 ? Y(last) + 12 : Y(z) - 4;
+    el(s, 'rect', { x: 8, y: y1, width: w - 16, height: y2 - y1, rx: 4, fill: 'var(--danger)', 'fill-opacity': .09 });
+    tr(b.text).split('\n').forEach((t, i, all) => el(s, 'text', { class: 's', x: w - 16, y: (y1 + y2) / 2 + 4 + (i - (all.length - 1) / 2) * 15, 'text-anchor': 'end', style: 'fill:var(--danger);font-weight:600' }, t));
+  }
+  const show = sc.show?.(r.state) ?? {}, warn = new Set(sc.warn?.(r.state) ?? []), down = new Set(sc.down ?? []);
+  cols.forEach((c, i) => {
+    const users = sc.flows.map((f, k) => f.steps.some(x => ends(MODEL, x).some(n => col(n, k) === i)) ? k : -1).filter(k => k >= 0), own = users.length === 1 ? users[0] : null, st = styleOf(MODEL.nodes[c.node]);
+    el(s, 'line', { x1: X(i), x2: X(i), y1: 52, y2: h - 6, stroke: 'var(--line)', 'stroke-dasharray': '3 4' });
+    el(s, 'rect', { x: X(i) - head / 2, y: 6, width: head, height: 46, rx: 8, fill: down.has(c.node) ? 'var(--danger-bg)' : st?.fill ?? 'var(--card)', stroke: down.has(c.node) ? 'var(--danger)' : st?.color ?? (own != null && sc.flows.length > 1 ? color(own) : 'var(--line)'), 'stroke-width': st ? st.width ?? 1.5 : null, 'stroke-dasharray': st?.dash ? '4 3' : null });
+    const key = c.node + (c.flow ? ':' + c.flow : ''), v = down.has(c.node) ? ui('down') : o ? change(o.values[key] ?? (c.flow ? [''] : o.values[c.node]), head) : tr(show[c.node + (c.flow ? ':' + c.flow : '')] ?? (c.flow ? '' : show[c.node]));
+    el(s, 'text', { class: 'b', x: X(i), y: v ? 25 : 34, 'text-anchor': 'middle', style: st?.text ? `fill:${st.text}` : null }, tr(c.label ?? MODEL.nodes[c.node].label));
+    if (v) el(s, 'text', { class: 's', x: X(i), y: 43, 'text-anchor': 'middle', style: warn.has(c.node) || down.has(c.node) ? 'fill:var(--danger);font-weight:600' : null }, v);
+    if (own == null) return;
+    const hit = r.log.map((l, k) => l.f === own && ends(MODEL, l.step).some(n => col(n, own) === i) ? k : -1).filter(k => k >= 0); if (!hit.length) return;
+    const more = sc.flows[own].steps.slice(r.counts[own]).some(x => ends(MODEL, x).some(n => col(n, own) === i)), y = Y(hit[0]) - 4;
+    el(s, 'rect', { x: X(i) - 4, y, width: 8, height: (more ? Y(last) + 12 : Y(hit.at(-1)) + 4) - y, rx: 2, fill: 'var(--card)', stroke: color(own) });
+  });
+  r.log.forEach((l, k) => {
+    const [p, q] = ends(MODEL, l.step).map(n => X(col(n, l.f))), now = o ? shown.has(k) : l.i === r.counts[l.f] - 1, pale = o && !now ? .4 : null, d = Math.sign(q - p), tone = l.step.fail ? 'var(--danger)' : color(l.f), st = styleOf(MODEL.edges[l.step.edge]), multi = sc.flows.length > 1;
+    if (st) stroke(s, `M${p + d * 6} ${Y(k)}H${q - d * 6}`, st, { now, tone, fail: l.step.fail, dash: MODEL.edges[l.step.edge].async, end: 'url(#arw)', opacity: pale });
+    else el(s, 'path', { d: `M${p + d * 6} ${Y(k)}H${q - d * 6}`, fill: 'none', stroke: tone, 'stroke-width': now ? 3 : 1.2, 'stroke-dasharray': MODEL.edges[l.step.edge].async ? '5 4' : null, 'marker-end': 'url(#arw)', opacity: pale });
+    halo(el(s, 'text', { class: now ? 'b' : 's', x: (p + q) / 2, y: Y(k) - (now ? 8 : 6), 'text-anchor': 'middle', opacity: pale, style: st && !multi && !l.step.fail ? now ? `fill:${st.text ?? 'var(--ink)'}` : '' : now || (st && multi) ? `fill:${tone}` : '' }, l.text));
+  });
+}
+
+const multiFlow = () => sc.flows.length > 1, node = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
+function draw() {
+  const focus = document.activeElement, host = focus?.closest?.('#scenarios,#modes,#views,#langs,#panel,#tools'), at = host ? [...host.querySelectorAll('button,input')].indexOf(focus) : -1;
+  ['stage', 'scenarios', 'modes', 'views', 'langs', 'panel', 'tools', 'info'].forEach(i => $(i).replaceChildren());
+  document.documentElement.lang = getLang(); document.title = $('title').textContent = tr(MODEL.title); $('lead').textContent = tr(MODEL.lead) ?? '';
+  if (LANGS.length > 1) toggle($('langs'), ui('language'), LANGS.map(l => ({ value: l, text: UI[l].langName, lang: l })), getLang(), setLang);
+  if (MODEL.scenarios.length > 1) MODEL.scenarios.forEach(x => btn($('scenarios'), tr(x.name), () => { pick(x); draw(); }, x === sc));
+  else $('scenarios').append(node('strong', '', tr(sc.name)));
+  segmented($('modes'), ui('display'), [['step', 'modeStep'], ['all', 'modeAll'], ['pick', 'modePick']].map(([value, key]) => ({ value, text: ui(key) })), mode, setMode);
+  if (views.length > 1) toggle($('views'), ui('views'), views.map(v => ({ value: v, text: viewName(v) })), view, v => { view = v; });
+  (mode === 'step' ? drawSteps : drawTogether)();
+  keys();
+  if (at >= 0) host.querySelectorAll('button,input')[at]?.focus();
+  report();
+}
+const say = keys => { $('legend').textContent = keys.filter(Boolean).map(k => ui(k)).join(getLang() === 'ja' ? '' : ' '); };
+const info = (k, v, bad) => { if (v == null || v === '') return; $('info').append(node('dt', '', k), node('dd', bad ? 'bad' : '', ...[v].flat())); };
+const asynchronous = () => Object.values(MODEL.edges).some(e => e.async);
+const afterText = x => { const after = [x.after ?? []].flat(); return after.length ? ui('after', after.join(ui('and'))) : ''; };
+function lane(f, i) {
+  const d = node('section', 'lane'), hd = node('header'), nm = node('span', '', multiFlow() ? ui('flow', f.id, tr(f.name)) : tr(f.name)), ol = node('ol');
+  if (multiFlow()) nm.style.color = color(i);
+  hd.append(nm); d.append(hd, ol); return { d, hd, ol };
+}
+
+/** ステップごとの表示。今のステップだけを強調し、1つずつ進める */
+function drawSteps() {
+  const r = replay(sc, hist), multi = multiFlow(), last = r.log.at(-1), end = sc.flows.every((f, i) => r.counts[i] === f.steps.length);
+  (view === 'graph' ? drawGraph : drawSequence)(r);
+  const waits = sc.exclusive || sc.flows.some(f => f.steps.some(x => x.after));
+  say([Object.values(MODEL.edges).some(styleOf) ? multi ? 'legendMultiBand' : 'legendBand' : multi ? 'legendMulti' : 'legendSingle', multi && view === 'graph' && waits && 'legendWait', asynchronous() && 'legendAsync', view === 'graph' && hasRoles && 'legendRoles', view === 'graph' && 'legendUnused']);
+  const go = i => { hist.push(i); draw(); }, undo = () => { hist.pop(); draw(); };
+  if (multi) {
+    const lanes = node('div', 'lanes'); $('panel').append(lanes);
+    sc.flows.forEach((f, i) => {
+      const { d, hd, ol } = lane(f, i), wait = blockers(sc, r.counts, i), next = f.steps[r.counts[i]]; lanes.append(d);
+      const b = btn(hd, !next ? ui('done') : wait.length ? ui('waiting', wait.join(ui('and'))) : ui('advance', f.id), () => go(i)); b.disabled = !next || wait.length > 0; b.dataset.flow = f.id;
+      f.steps.forEach((x, k) => ol.append(node('li', k === r.counts[i] - 1 ? 'did cur' : k < r.counts[i] ? 'did' : '', `${f.id}${k + 1} ${stepName(x)}${afterText(x)}`)));
+    });
+  }
+  const T = $('tools');
+  const back = btn(T, ui(multi ? 'undo' : 'prev'), undo); back.disabled = !hist.length;
+  if (!multi) { const n = btn(T, ui('next'), () => go(0)); n.disabled = end; n.id = 'next'; }
+  btn(T, ui('reset'), () => { hist = []; draw(); });
+  (sc.presets ?? []).forEach(p => btn(T, tr(p.name), () => { hist = toHistory(sc, p.order); draw(); }));
+  if (!multi) { const c = node('span', '', hist.length ? ui('step', hist.length, sc.flows[0].steps.length) : ui('notStartedOf', sc.flows[0].steps.length)); c.style.color = 'var(--sub)'; T.append(c); }
+  if (multi) info(ui('order'), hist.length ? label(sc, hist) : ui('notStarted'));
+  for (const [k, v] of Object.entries(tr(last?.step.info) ?? {})) info(k, tr(v));
+  const res = sc.result?.(r.state, end); if (res && (end || res.text)) info(ui('result'), tr(res.text), res.bad);
+  $('live').textContent = last ? ui('live', ...ends(MODEL, last.step).map(n => tr(MODEL.nodes[n].label)), last.text) : ui('notStarted');
+}
+
+/** 全部、または選んだステップを重ねた表示。順序は、ステップごとで進めた分に残りを補ったもの */
+function drawTogether() {
+  const full = complete(sc, hist), r = replay(sc, full), mine = mode === 'pick' ? picks.get(sc) : null, o = overlay(MODEL, sc, full, mine), multi = multiFlow(), end = full.length === sc.flows.reduce((a, f) => a + f.steps.length, 0);
+  (view === 'graph' ? drawGraph : drawSequence)(r, o);
+  const graph = view === 'graph', changed = Object.values(o.values).some(c => c.length > 1);
+  say([mode === 'all' ? 'legendAll' : 'legendPick', asynchronous() && 'legendAsync', graph && hasRoles && 'legendRolesShown', changed && 'legendChange', o.compact && 'legendCompact', graph && 'legendUnused', multi && hist.length < full.length && 'legendFill']);
+  const lanes = node('div', 'lanes'), texts = new Map(r.log.map(l => [`${l.f}:${l.i}`, l.text])); $('panel').append(lanes);
+  sc.flows.forEach((f, i) => {
+    const { d, ol } = lane(f, i); lanes.append(d);
+    f.steps.forEach((x, k) => {
+      const key = `${i}:${k}`, name = stepName(x), t = texts.get(key), line = `${refOf(sc, i, k)} ${name}${t && t !== name ? ui('detail', t) : ''}${afterText(x)}`;
+      if (!mine) return ol.append(node('li', 'on', line));
+      const box = node('input'); box.type = 'checkbox'; box.checked = mine.has(key); box.onchange = () => { box.checked ? mine.add(key) : mine.delete(key); draw(); };
+      ol.append(node('li', box.checked ? 'on' : '', node('label', '', box, line)));
+    });
+  });
+  if (mine) {
+    const every = sc.flows.flatMap((f, i) => f.steps.map((_, k) => `${i}:${k}`));
+    btn($('tools'), ui('pickAll'), () => { every.forEach(k => mine.add(k)); draw(); }).disabled = every.every(k => mine.has(k));
+    btn($('tools'), ui('pickNone'), () => { mine.clear(); draw(); }).disabled = !mine.size;
+  }
+  const on = new Set(o.items.map(l => l.k));
+  if (multi) info(ui('order'), r.log.flatMap((l, k) => [k ? ' → ' : '', mine && on.has(k) ? node('strong', '', refOf(sc, l.f, l.i)) : refOf(sc, l.f, l.i)]));
+  o.items.forEach(l => info(l.ref, Object.entries(tr(l.step.info) ?? {}).map(([k, v]) => ui('flow', k, tr(v))).join(ui('sep'))));
+  const res = sc.result?.(r.state, end); if (res && end) info(ui('result'), tr(res.text), res.bad);
+  $('live').textContent = ui('liveAll', o.items.length);
+}
+/** 選択の初期値は、ステップごとの表示で強調していたステップ */
+function setMode(m) {
+  mode = m; chosen = true;
+  if (m === 'pick' && !picks.has(sc)) { const { counts } = replay(sc, hist); picks.set(sc, new Set(counts.flatMap((c, f) => c ? [`${f}:${c - 1}`] : []))); }
+}
+const display = () => mode !== 'pick' ? mode : [...picks.get(sc)].map(k => k.split(':').map(Number)).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([f, i]) => sc.flows[f].id + (i + 1)).join(',') || 'pick';
+function showAs(spec) { try { const d = parseDisplay(sc, spec); if (d.mode === 'pick') picks.set(sc, d.picks); mode = d.mode; return true; } catch { return false; } }
+// 埋め込まれたときは、親のページに高さと今の位置を伝える / When embedded, tell the parent page the height and position
+function report() {
+  if (parent !== window) parent.postMessage({ walkthrough: { height: Math.ceil(document.querySelector('main').getBoundingClientRect().height), scenario: SOURCE.scenarios.indexOf(sc), order: label(sc, hist), view, display: display(), lang: getLang() } }, '*');
+}
+// 凡例。legend を書いたスタイルだけを出す / Legend for the styles that have one
+function keys() {
+  const lines = Object.values(MODEL.edges), edges = new Set(lines.map(e => e.style));
+  $('keys').replaceChildren(...Object.entries(STYLES).filter(([, st]) => st.legend).map(([k, st]) => {
+    const li = document.createElement('li'), s = el(li, 'svg', { viewBox: '0 0 28 14', 'aria-hidden': 'true' }), look = { fill: edges.has(k) ? 'none' : st.fill ?? 'var(--card)', stroke: st.color ?? 'var(--line)', 'stroke-width': Math.max(1.5, st.width ?? 1.5), 'stroke-dasharray': st.dash || (edges.has(k) && lines.every(e => e.style !== k || e.async)) ? '4 3' : null };
+    edges.has(k) ? el(s, 'path', { d: 'M0 7H28', ...look }) : el(s, 'rect', { x: 1, y: 1, width: 26, height: 12, rx: 3, ...look });
+    li.append(tr(st.legend)); return li;
+  }));
+}
+// 表示は、読み手が選んだものを優先し、選んでいなければシナリオの指定に従う
+function pick(x) { sc = x; hist = x.startAt ? toHistory(x, x.startAt) : []; chosen ? setMode(mode) : showAs(x.display) || showAs('step'); }
+// 言語は ?lang= の指定、ブラウザの設定、英語、モデルの先頭の順に決める / Language: ?lang=, the browser, English, then the first in the model
+setLang([params.get('lang'), PICK.lang, ...(navigator.languages ?? []).map(l => l.slice(0, 2)), 'en', LANGS[0]].find(l => LANGS.includes(l)));
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || mode !== 'step') return;
+  const i = sc.flows.length > 1 ? sc.flows.findIndex(f => f.id.toLowerCase() === e.key.toLowerCase()) : e.key === 'ArrowRight' ? 0 : -1, c = replay(sc, hist).counts;
+  if (i >= 0 && sc.flows[i].steps[c[i]] && !blockers(sc, c, i).length) { hist.push(i); draw(); } else if (e.key === 'ArrowLeft' && hist.length) { hist.pop(); draw(); }
+});
+pick(MODEL.scenarios[0]);
+const open = PICK.at, first = open && SOURCE.scenarios[open.scenario];
+if (MODEL.scenarios.includes(first)) { sc = first; hist = playable(sc, toHistory(sc, open.order)); if (views.includes(open.view)) view = open.view; }
+const asked = open?.display ?? params.get('display'); if (asked && showAs(asked)) chosen = true;
+draw(); new ResizeObserver(report).observe(document.querySelector('main'));
+
+</script>
+</body>
+</html>

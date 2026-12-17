@@ -14,7 +14,7 @@ export const MSG = {
     noRole: (w, n, r) => `${w}：要素 ${n} に役割「${r}」はない`, unusedRole: (n, t) => `「${n}」の役割「${t}」を、どのステップも使っていない`, rowWide: (n, t) => `「${n}」の箱の幅より「${t}」が長い`,
     noStyle: (w, s) => `${w} の style「${s}」が styles にない`, badColor: (s, k, all) => `スタイル「${s}」の ${k} は、${all} のどれか、#1f6fb2 のような値、または { light, dark } で書く`, unusedStyle: s => `どこにも使っていないスタイル: ${s}`,
     frameLabel: g => `枠の幅より見出しが長い: ${g}`, frameOver: (g, n) => `枠「${g}」に、入れていない要素「${n}」が重なる。位置をずらすか、枠に入れる`, frameCross: (a, b) => `枠「${a}」と「${b}」が途中で重なる。片方の要素をもう片方にすべて含めるか、離す`,
-    nodeWide: n => `要素名が枠からはみ出す: ${n}。w を広げる`, nodeNear: (a, b) => `要素が近すぎる: ${a} と ${b}`, crosses: (k, n) => `線 ${k} が「${n}」を横切る。route か shift を変える`,
+    nodeWide: n => `要素名が箱からはみ出す: ${n}。w を広げる`, nodeNear: (a, b) => `要素が近すぎる: ${a} と ${b}`, crosses: (k, n) => `線 ${k} が「${n}」を横切る。route か shift を変える`,
     overNode: (s, r, t, n) => `「${s}」${r} の文言「${t}」が「${n}」に重なる。文言を短くするか、間隔を広げる`, overText: (s, a, b) => `「${s}」${a} と ${b} の文言が重なりうる`,
     badId: id => `id「${id}」は使えない。半角の英数字、- 、_ で書く`, sameId: id => `id が重複している: ${id}`, emptyChapter: id => `章 ${id} に scenarios がない`, noChapters: 'モデルに chapters がない',
     leftOut: s => `どの章にも入っていないシナリオ: ${s}`,

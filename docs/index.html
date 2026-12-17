@@ -43,8 +43,8 @@ html[lang=ja] [data-l=en],html[lang=en] [data-l=ja]{display:none}
 <h1><span data-l="ja">シナリオ駆動ウォークスルー図</span><span data-l="en">Scenario-driven walkthrough diagrams</span></h1>
 <button type="button" id="lang"><span lang="ja">日本語</span><span lang="en">English</span></button>
 </header>
-<p data-l="ja">全体図の配置を固定したまま、選んだシナリオの現在のステップだけを強調する図です。<a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram">Claude Code向けのスキル</a>で作りました。考え方は<a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/concept.md">コンセプト</a>にまとめています。どの図も、モデルを書き換えるとその場で変わります。</p>
-<p data-l="en">The layout of the whole diagram stays fixed, and only the current step of the chosen scenario is highlighted. These were made with a <a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram">skill for Claude Code</a>. The thinking behind them is in the <a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/concept.en.md">concept</a>. You can edit the model of any diagram here and see it change.</p>
+<p data-l="ja">全体図の配置を固定したまま、選んだシナリオの現在のステップを強調する図です。<a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram">Claude Code向けのスキル</a>で作りました。考え方は<a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/concept.md">コンセプト</a>にまとめています。どの図も、モデルを書き換えるとその場で変わります。</p>
+<p data-l="en">The layout of the whole diagram stays fixed, and the current step of the chosen scenario is highlighted. These were made with a <a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram">skill for Claude Code</a>. The thinking behind them is in the <a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/concept.en.md">concept</a>. You can edit the model of any diagram here and see it change.</p>
 
 <h2><span data-l="ja">1つの構成図を、章ごとに違う観点で見せる</span><span data-l="en">One architecture diagram, a different question in each chapter</span></h2>
 <p data-l="ja">次の2つは、同じ構成図です。章ごとに、論点に合うシナリオだけを出しています。1章では、Aを進めてみてください。古い価格がRedisに残ります。</p>
@@ -53,8 +53,22 @@ html[lang=ja] [data-l=en],html[lang=en] [data-l=ja]{display:none}
 <p data-l="ja" style="margin-top:32px">2章では、Bが待ち合わせをしています。Aがジョブをキューに積むと、Bを進められるようになります。</p>
 <p data-l="en" style="margin-top:32px">In chapter 2, B has to wait. It can move once A has put a job in the queue.</p>
 <div class="figure" data-model="price-cache" data-page="price-cache.html" data-chapter="email" data-title="2章 注文の受付とメール送信 / Chapter 2: Accepting an order and sending the email"></div>
-<p data-l="ja">2つの章は、1つのモデルから出しています。どちらかで構成図を書き換えると、もう一方にも反映されます。<a href="price-cache.html">両方のシナリオが入った版</a>もあります。</p>
-<p data-l="en">Both chapters come from one model, so a change to the diagram in one also shows up in the other. There is also <a href="price-cache.html">a version with both scenarios</a>.</p>
+<p data-l="ja">2つの章は、1つのモデルから出しています。どちらかで構成図を書き換えると、もう一方にも反映されます。</p>
+<p data-l="en">Both chapters come from one model, so a change to the diagram in one also shows up in the other.</p>
+
+<h2 id="together"><span data-l="ja">離れたステップをまとめて見せる</span><span data-l="en">Separate steps in one picture</span></h2>
+<p data-l="ja">同じ図で、古い価格が残る原因になった4つのステップだけを選びました。Aが100円を読んでから（A3）保存するまで（A4）の間に、Bが価格を書き換えて（B2）キャッシュを消しています（B3）。箱の中の値は、選んだステップによる変化です。</p>
+<p data-l="en">The same diagram, with only the four steps that leave the old price behind. Between A reading ¥100 (A3) and caching it (A4), B changes the price (B2) and clears the cache (B3). The values inside the boxes show what the selected steps change.</p>
+<p data-l="ja">下の一覧で、重ねるステップを選べます。図の上の切り替えで、「全部」や「ステップごと」にもできます。</p>
+<p data-l="en">Pick the steps in the list below the diagram, or switch to All or Step by step above it.</p>
+<div class="figure" data-model="price-cache" data-page="price-cache.html" data-display="A3-A4,B2-B3" data-title="離れたステップをまとめて見せる / Separate steps in one picture"></div>
+
+<h2 id="existing"><span data-l="ja">今ある構成図に合わせる</span><span data-l="en">Match a diagram you already have</span></h2>
+<p data-l="ja">線の種類ごとの色、台数やミドルウェアの添え書き、箱の中の役割、入れ子の枠を、今ある構成図に合わせて描けます。進める前は、ふつうの構成図として読めます。AとBを進めると、通った線と箱に色の帯が付き、使っている役割の行に色が付きます。</p>
+<p data-l="en">The colors of each kind of edge, the captions, the roles inside the boxes, and the nested frames can follow a diagram you already have. Before the first step, it reads like an ordinary diagram. Advance A and B, and bands appear around the current edges and boxes, and the roles in use are colored.</p>
+<p data-l="ja">この構成では、ワーカーが1台しかありません。「ワーカーが止まっている」を選ぶと、そのとき投稿がどうなるかを確かめられます。</p>
+<p data-l="en">This system has only one worker. Choose "The worker is down" to see what happens to a post then.</p>
+<div class="figure" data-model="photo-share" data-page="photo-share.html" data-title="今ある構成図に合わせる / Match a diagram you already have"></div>
 
 <h2><span data-l="ja">状態遷移図</span><span data-l="en">State diagram</span></h2>
 <p data-l="ja">シナリオを選び、「次へ」か右矢印キーで進めます。</p>
@@ -62,14 +76,14 @@ html[lang=ja] [data-l=en],html[lang=en] [data-l=ja]{display:none}
 <div class="figure" data-model="order-status" data-page="order-status.html" data-title="注文の状態遷移 / Order status"></div>
 
 <h2 id="editor"><span data-l="ja">自分で書いてみる</span><span data-l="en">Write your own</span></h2>
-<p data-l="ja">小さなモデルから始められます。書き換えると、図と検査の結果が変わります。まず、<code>exclusive</code>の行の先頭にある<code>//</code>を消してみてください。不整合が0通りになります。書式は<a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/model.d.ts">model.d.ts</a>にあります。</p>
-<p data-l="en">Start from a small model. The diagram and the check results follow your changes. First, remove the <code>//</code> in front of <code>exclusive</code>, and the number of inconsistent orders drops to 0. The format is in <a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/model.d.ts">model.d.ts</a>.</p>
+<p data-l="ja">小さなモデルから始められます。書き換えると、図と検査の結果が変わります。まず、<code>exclusive</code>の行の先頭にある<code>//</code>を消してみてください。不整合が0通りになります。書式は<a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/model.d.ts">model.d.ts</a>に、要素や流れなどの呼び方は<a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/terms.md">用語</a>にあります。</p>
+<p data-l="en">Start from a small model. The diagram and the check results follow your changes. First, remove the <code>//</code> in front of <code>exclusive</code>, and the number of inconsistent orders drops to 0. The format is in <a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/model.d.ts">model.d.ts</a>, and words such as node and flow are defined in the <a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/terms.en.md">terms</a>.</p>
 <p data-l="ja">書いた内容はサーバーに送られず、このブラウザに保存されます。</p>
 <p data-l="en">What you write is not sent to a server. It is kept in this browser.</p>
 <div class="figure" data-model="stock" data-title="自分で書いてみる / Write your own"></div>
 </main>
-<script src="kit.js?v=ede96c70"></script>
-<script src="editor.js?v=87aaed2a"></script>
+<script src="kit.js?v=ace49377"></script>
+<script src="editor.js?v=35bdadc2"></script>
 <script>
 const root = document.documentElement, button = document.getElementById('lang'), asked = new URLSearchParams(location.search).get('lang');
 let lang = ['ja', 'en'].includes(asked) ? asked : (navigator.languages ?? []).some(l => l.startsWith('ja')) ? 'ja' : 'en';

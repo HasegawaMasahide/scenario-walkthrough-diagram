@@ -10,7 +10,7 @@ Concurrent work is split into flows that you advance separately. The skill also 
 
 ![Replaying a race between a read and an update on the architecture diagram](docs/system.en.png)
 
-The thinking behind it is in [references/concept.en.md](references/concept.en.md).
+The thinking behind it is in [references/concept.en.md](references/concept.en.md). Words such as node, edge, and flow are defined in [references/terms.en.md](references/terms.en.md).
 
 ## Install
 
@@ -59,7 +59,7 @@ The switch above the diagram changes how much you see. It works in architecture,
 | All | Every step of the scenario | Seeing the whole flow, printing, or taking a screenshot |
 | Selected | The steps you pick in the list | Explaining how separate steps relate in one picture |
 
-With All and Selected, each arrow carries a number such as `A3`. Where the text would overlap a box, only the number is shown, and the list below has the content. Values inside boxes become the change made by the steps shown, such as `¥100 → ¥120`. Values and texts depend on the order of execution, so the order you advanced in Step by step is used, and the remaining steps are added from the first flow.
+With All and Selected, each edge carries a number such as `A3`. Where the text would overlap a box, only the number is shown, and the list below has the text. Values inside boxes become the change made by the steps shown, such as `¥100 → ¥120`. Values and texts depend on the order of execution, so the order you advanced in Step by step is used, and the remaining steps are added from the first flow.
 
 To open a scenario this way, set `display` on it or use the URL.
 
@@ -67,7 +67,7 @@ To open a scenario this way, set `display` on it or use the URL.
 display: ['A3-A4', 'B2'], // or 'all'
 ```
 
-In a URL, write `?display=all` or `?display=A3-A4,B2`.
+In a URL, write `?display=all` or `?display=A3-A4,B2`. For example, [this diagram](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/price-cache.html?lang=en&display=A3-A4,B2-B3) opens with the four steps that leave a stale price in the cache.
 
 ## Roles inside the boxes
 
@@ -83,11 +83,15 @@ edges: {
 },
 ```
 
-When the same edge uses different roles, override them with `roles` on a flow or a step. For something the line only passes through, such as a load balancer, use `via` on the edge.
+When the same edge uses different roles, override them with `roles` on a flow or a step. For a node that the edge only passes through, such as a load balancer, use `via` on the edge.
 
 ## Match the colors and frames of an existing diagram
 
-Define named looks in `styles`, and refer to them with `style` on nodes, edges, frames, and rows in a box. You can set the color, the background, the width, dashes, and bold text. Styles with a `legend` are listed under the diagram.
+![Edge kinds, roles, and nested frames that follow an existing diagram](docs/photo-share.en.png)
+
+You can [try this one in your browser](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/photo-share.html?lang=en) ([model](examples/photo-share.model.mjs)).
+
+Define named styles in `styles`, and refer to them with `style` on nodes, edges, frames, and rows in a box. You can set the color, the background, the width, dashes, and bold text. Styles with a `legend` are listed under the diagram.
 
 ```js
 styles: {
@@ -107,7 +111,7 @@ groups: [
 ],
 ```
 
-A color is a name (`ink`, `gray`, `blue`, `orange`, `green`, `purple`, `red`) or a CSS value. These colors stay the same as you step through. A colored band around the line and the box shows the current step. In the All and Selected views, the bands mark the lines of the steps shown.
+A color is a name (`ink`, `gray`, `blue`, `orange`, `green`, `purple`, `red`) or a CSS value. The colors of styles stay the same as you step through. A colored band around the edge and the box shows the current step. With All and Selected, the bands mark the edges of the steps shown.
 
 Frames in `groups` can be nested. A frame whose nodes are all in another frame is drawn inside it.
 
@@ -142,6 +146,7 @@ Switch the language at the top right.
 
 - [order-status](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/order-status.html?lang=en) ([model](examples/order-status.model.mjs)): state diagram of an order
 - [price-cache](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/price-cache.html?lang=en) ([model](examples/price-cache.model.mjs)): architecture and sequence diagrams, with a race and a wait
+- [photo-share](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/photo-share.html?lang=en) ([model](examples/photo-share.model.mjs)): following an existing diagram, with roles, via, styles, nested frames, and a node that is down
 
 ![State diagram of an order](docs/state.en.png)
 
@@ -151,6 +156,7 @@ Switch the language at the top right.
 |---|---|
 | `SKILL.md` | Instructions for Claude |
 | `references/concept.en.md` | Why the diagrams work this way |
+| `references/terms.en.md` | Terms |
 | `references/model.d.ts` | Format of a model |
 | `scripts/walkthrough.mjs` | Checks a model and writes the HTML |
 | `assets/` | Drawing code and template |

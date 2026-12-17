@@ -1,6 +1,7 @@
 /**
  * モデルの書式。モデルファイルは import を使わず、export default で Model を1つ書く。
  * Format of a model. A model file has no import and writes one Model with export default.
+ * 要素、線、流れなどの呼び方は terms.md にある / The terms are defined in terms.en.md
  */
 
 /** 文言。1言語なら文字列、日英なら { ja, en } / Text. A string for one language, or { ja, en } for both */
@@ -27,8 +28,8 @@ export interface Model {
    */
   groups?: { label: Text; nodes: string[]; style?: string }[];
   /**
-   * 見た目の種類。名前を付けて定義し、要素、線、枠、箱の中の行の style から指す。色は種類の区別だけに使い、今のステップは太い帯で示す
-   * Named looks. Nodes, edges, frames, and rows in a box refer to them by name. Colors tell kinds apart; the current step is shown with a wide band
+   * スタイル。名前を付けて定義し、要素、線、枠、箱の中の行の style から指す。色は種類の区別だけに使い、現在のステップは帯で示す
+   * Named styles. Nodes, edges, frames, and rows in a box refer to them by name. Colors tell kinds apart; a band shows the current step
    */
   styles?: Record<string, Style>;
   edges: Record<string, Edge>;
@@ -91,7 +92,7 @@ export interface Node {
   /** 既定は 120 × 52。sub か roles があると、高さは行数から決まる / Default: 120 x 52. With sub or roles, the height follows the number of rows */
   w?: number;
   h?: number;
-  /** 名前の下に常に出す行。台数やミドルウェアなど。\n で改行できる。行ごとに見た目を変えるときは配列にする / Rows always shown under the name, such as the number of servers. Break lines with \n, or use an array to style each row */
+  /** 添え書き。名前の下に常に出す。台数やミドルウェアなど。\n で改行できる。行ごとに見た目を変えるときは配列にする / Caption, always shown under the name, such as the number of servers. Break lines with \n, or use an array to style each row */
   sub?: Text | Row[];
   /**
    * 箱の中に常に出す役割。キーは、線・流れ・ステップの roles から指す。使っている間は色が付く
@@ -157,8 +158,8 @@ export interface Scenario<State = any> {
   /** 値を赤字にする要素 / Nodes whose value is shown in red */
   warn?: (s: State) => string[];
   /**
-   * シーケンス図で、from と to の間に when が割り込んだときに出す帯。text は \n で改行できる
-   * A band in the sequence diagram, shown when `when` runs between `from` and `to`. Break lines with \n
+   * シーケンス図で、from と to の間に when が割り込んだときに付ける網かけ。text は \n で改行できる
+   * Shading in the sequence diagram, shown when `when` runs between `from` and `to`. Break lines with \n
    */
   watch?: { from: string; to: string; when: string; text: Text }[];
   /**
@@ -200,8 +201,8 @@ export interface Step<State = any> {
   /** 応答のように、線を逆向きに通る。状態遷移図では使えない / Follows the edge backwards, like a response. Not for state diagrams */
   back?: boolean;
   /**
-   * 矢印のそばに出す文言。日本語は10字、英語は18字までが目安。値を含めるときは関数にする（do の後に呼ばれる）
-   * Text next to the arrow, up to about 18 letters. Use a function to include values; it runs after do
+   * 線のそばに出す文言。日本語は10字、英語は18字までが目安。値を含めるときは関数にする（do の後に呼ばれる）
+   * Text next to the edge, up to about 18 letters. Use a function to include values; it runs after do
    */
   text: Text | ((s: State) => Text);
   /** 一覧に出す名前。text が関数なら必須 / Name in the list. Required if text is a function */

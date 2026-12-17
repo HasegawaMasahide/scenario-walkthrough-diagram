@@ -16,9 +16,9 @@ The page has three layers.
 - **Scenario**: one story on the diagram. Choose edge cases, outages, and forbidden actions as well as the normal case.
 - **Step**: one move in the story. That is one transition in a state diagram, and one message in an architecture diagram.
 
-The diagram and the scenarios come from the same data. If they were written separately, a scenario could follow a line that the diagram does not have, and nobody would notice. With shared data, a program can catch it.
+The diagram and the scenarios come from the same data. If they were written separately, a scenario could use an edge that the diagram does not have, and nobody would notice. With shared data, a program can catch it.
 
-The check works the other way too. If no scenario uses a line, either a scenario is missing or the line is not needed.
+The check works the other way too. If no scenario uses an edge, either a scenario is missing or the edge is not needed.
 
 ## Four levels of emphasis
 
@@ -33,11 +33,19 @@ The emphasis shows where you are, where you came from, and where you are going.
 
 Unrelated parts stay visible so that the reader keeps a sense of place. If they disappeared, each scenario would feel like a separate diagram.
 
+## Matching an existing diagram
+
+If there is already an architecture diagram, follow it. That means the layout, and also the captions such as server counts and middleware, the colors and dashes of the edges, and the frames. When a familiar diagram looks different, readers have to work out again which box is which. Before the first step, everything is shown at the same strength, so it reads like an ordinary diagram.
+
+There is one conflict. If the original uses color for the kind of edge, such as HTTP or SQL, that color competes with the highlight. Painting the current edge in another color would hide its kind. So the colors of styles never change, and a band in the color of the flow goes around the edge and the box of the current step. The color of the edge tells you the kind, and the band tells you the current step.
+
 ## What goes inside the diagram
 
-The content of the current step (the event of a transition, or the content of a message) goes next to the highlighted arrow. In a table outside the diagram, it would send the reader's eyes back and forth. When you move step by step, only the current one is shown, because a request and its response often use the same arrow.
+The content of the current step (the event of a transition, or the content of a message) goes next to the highlighted edge. In a table outside the diagram, it would send the reader's eyes back and forth. When you move step by step, only the current one is shown, because a request and its response often use the same edge.
 
 Conditions, points to look at, and elapsed time go outside the diagram. Values that belong to a node, such as a row in the DB or the number of queued jobs, go inside that node and change with the steps.
+
+The roles of a node go inside its box too. An API server, for example, might list "Post API" and "List API". Roles are always visible, and a row is colored only while it is in use. Two scenarios that go through the same server can then be told apart by the role that is at work.
 
 ## Showing steps together
 
@@ -46,7 +54,7 @@ Moving one step at a time is good for following what happens. The price is that 
 - **All**: every step of the scenario. Use it to see the whole flow, or for paper and images.
 - **Selected**: only the steps you pick. Use it to explain a relation between separate steps in one picture, such as another write that slips in between a read and a write.
 
-Once steps are overlaid, there is no current position. Instead, each arrow carries a number and its content, and the values inside boxes show a change such as `¥100 → ¥120`. Values depend on the order of execution, so the page always states which order it used.
+Once steps are overlaid, there is no current position. Instead, each edge carries a number and its text, and the values inside boxes show a change such as `¥100 → ¥120`. Values depend on the order of execution, so the page always states which order it used.
 
 The more steps you overlay, the closer the picture gets to a static diagram, and the harder it is to read. A good sequence is to look at everything first, then pick the steps that matter, and finally go through them one at a time.
 
@@ -69,7 +77,7 @@ There are two kinds of wait.
 - **Dependency**: cannot continue until a particular step of another flow is done. Example: the worker cannot take a job before it is queued.
 - **Exclusion**: cannot continue while another flow is inside a particular range. Example: the update cannot write the DB between the moment the view reads the price and the moment it caches it.
 
-A waiting flow looks different in the diagram, and the next arrow says what it is waiting for.
+A waiting flow looks different in the diagram, and the next edge says what it is waiting for.
 
 The price example can be described as a missing exclusion. Make the range in the view and the DB write in the update exclusive, and all 12 inconsistent orders disappear. In a review, then, the question to ask is whether the diagram needs another wait. A lock is not the only way to implement one. The diagram shows which order has to be protected, and how to protect it is a separate decision.
 

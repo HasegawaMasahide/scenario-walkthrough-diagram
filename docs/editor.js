@@ -61,7 +61,7 @@ class Figure {
     if (root.dataset.page) this.show(make('iframe', { src: this.page() })); else this.open(true);
   }
   get t() { return TEXT[this.lang]; }
-  page() { const q = new URLSearchParams(this.pick); q.set('lang', this.lang); return `${this.root.dataset.page}?${q}`; }
+  page() { const q = new URLSearchParams(this.pick); q.set('lang', this.lang); if (this.root.dataset.display) q.set('display', this.root.dataset.display); return `${this.root.dataset.page}?${q}`; }
 
   // ---- 編集欄
   buildPane() {
