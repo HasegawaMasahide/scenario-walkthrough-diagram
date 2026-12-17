@@ -1,6 +1,8 @@
 ---
 name: scenario-walkthrough-diagram
 description: 状態遷移図、システム構成図、シーケンス図を、シナリオとステップを選んで該当箇所だけを強調できる1枚のHTMLにする。並行する処理はタスクごとに別々に進められ、待ち合わせの抜けと、結果が壊れる実行順序を全列挙で見つける。「状態遷移図を描いて」「構成図で処理の流れを見せて」「シーケンス図にして」「この仕様やコードの動きを図で説明して」「同じ構成図を章ごとに違うシナリオで見せたい」「キャッシュ、キュー、排他、競合(race condition)、再試行、障害時の動きをレビューしたい」と言われたときに使う。HTMLや操作できる図と指定されていなくても、経路が2つ以上ある動きを説明するなら使う。1枚の静止画、経路が1本の手順、組織図、ER図、数値のグラフには使わない。Also use it for requests in English. Turns a state, architecture, or sequence diagram into one HTML page that highlights each step of a chosen scenario, and lists every order of concurrent tasks to find races and missing waits. Typical requests are "draw a state diagram", "show how this system works", "sequence diagram", "what if Redis goes down", "is there a race condition here".
+license: MIT
+compatibility: Requires Node.js (tested on v22). No other packages or network access needed.
 ---
 
 # シナリオ駆動ウォークスルー図

@@ -35,11 +35,27 @@ The thinking behind it is in [references/concept.en.md](references/concept.en.md
 
 You need Node.js (tested on v22). There are no other dependencies.
 
+You can hand the URL to Claude Code and let it do the rest. The steps it follows are in [AGENTS.md](AGENTS.md).
+
+> Install https://github.com/HasegawaMasahide/scenario-walkthrough-diagram as a skill
+
+To install it yourself, choose one of these.
+
+**As a plugin** (run inside Claude Code 2.1.275 or later)
+
+```
+/plugin install scenario-walkthrough-diagram --marketplace HasegawaMasahide/scenario-walkthrough-diagram
+```
+
+**As a folder of skills**
+
 ```sh
 git clone https://github.com/HasegawaMasahide/scenario-walkthrough-diagram ~/.claude/skills/scenario-walkthrough-diagram
 ```
 
 To use it in one project only, put it under `.claude/skills/` in that project.
+
+The skill follows the [Agent Skills](https://agentskills.io/specification) format, but it has not been tried with agents other than Claude Code.
 
 ## Use
 
@@ -192,6 +208,8 @@ Switch the language at the top right.
 | Path | Contents |
 |---|---|
 | `SKILL.md` | Instructions for Claude |
+| `AGENTS.md` | For agents: how to install the skill, and the rules for changing this repository |
+| `.claude-plugin/` | Lets Claude Code install the skill as a plugin |
 | `references/concept.en.md` | Why the diagrams work this way |
 | `references/terms.en.md` | Terms |
 | `references/model.d.ts` | Format of a model |

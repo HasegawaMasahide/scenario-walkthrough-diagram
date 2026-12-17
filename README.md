@@ -37,11 +37,27 @@
 
 Node.jsが必要です（動作を確かめたのはv22です）。外部パッケージは使いません。
 
+Claude Codeに頼むなら、URLを渡すだけです。手順は [AGENTS.md](AGENTS.md) に書いてあります。
+
+> https://github.com/HasegawaMasahide/scenario-walkthrough-diagram をスキルとして入れて
+
+自分で入れるなら、次のどちらかにします。
+
+**プラグインとして入れる**（Claude Codeの中で実行。2.1.275以降）
+
+```
+/plugin install scenario-walkthrough-diagram --marketplace HasegawaMasahide/scenario-walkthrough-diagram
+```
+
+**スキルのフォルダに置く**
+
 ```sh
 git clone https://github.com/HasegawaMasahide/scenario-walkthrough-diagram ~/.claude/skills/scenario-walkthrough-diagram
 ```
 
 特定のプロジェクトだけで使うなら、プロジェクトの `.claude/skills/` の下に置きます。
+
+[Agent Skills](https://agentskills.io/specification) の形式に沿っていますが、Claude Code以外のエージェントでは試していません。
 
 ## 使い方
 
@@ -211,6 +227,8 @@ chapters: [
 | 場所 | 内容 |
 |---|---|
 | `SKILL.md` | Claudeへの手順 |
+| `AGENTS.md` | エージェント向けの、導入の手順とリポジトリを直すときの決まり |
+| `.claude-plugin/` | プラグインとして入れるための定義 |
 | `references/concept.md` | この表現方法の考え方（英語版は `concept.en.md`） |
 | `references/terms.md` | 用語（英語版は `terms.en.md`） |
 | `references/model.d.ts` | モデルの書式 |
