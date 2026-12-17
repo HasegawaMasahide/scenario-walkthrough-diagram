@@ -7,6 +7,8 @@ const MODEL = (() => {
 })();
 const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg', viewName = v => ui(v === 'graph' ? MODEL.type : 'sequence'), LANGS = langsOf(MODEL);
 const views = MODEL.views ?? (MODEL.type === 'state' ? ['graph'] : ['graph', 'sequence']);
+const detailed = Object.values(MODEL.nodes).some(n => n.sub || n.roles), hasRoles = Object.values(MODEL.nodes).some(n => n.roles);
+if (detailed) document.querySelector('main').classList.add('wide');
 let sc, hist = [], view = views[0];
 const color = f => `var(--f${f % 4})`;
 const el = (parent, tag, attrs = {}, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) if (attrs[k] != null) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; parent.appendChild(e); return e; };
@@ -23,25 +25,46 @@ const halo = t => { t.setAttribute('style', (t.getAttribute('style') ?? '') + ';
 function drawGraph(r) {
   const N = MODEL.nodes, multi = sc.flows.length > 1, pos = sc.flows.map((f, i) => { const l = r.log.findLast(x => x.f === i); return l ? ends(MODEL, l.step)[1] : f.start ?? ends(MODEL, f.steps[0])[0]; });
   const used = new Set(pos), usedE = new Set(), doneE = new Set(), doneN = new Set(sc.flows.map(f => f.start ?? ends(MODEL, f.steps[0])[0]));
-  sc.flows.forEach(f => f.steps.forEach(s => { usedE.add(s.edge); ends(MODEL, s).forEach(n => used.add(n)); }));
+  sc.flows.forEach(f => f.steps.forEach(s => { usedE.add(s.edge); [...ends(MODEL, s), ...MODEL.edges[s.edge].via ?? []].forEach(n => used.add(n)); }));
   r.log.forEach(l => { doneE.add(l.step.edge); ends(MODEL, l.step).forEach(n => doneN.add(n)); });
   const cur = sc.flows.map((f, i) => r.log.findLast(x => x.f === i)), show = sc.show?.(r.state) ?? {}, warn = new Set(sc.warn?.(r.state) ?? []), down = new Set(sc.down ?? []);
+  // 箱の中に記述があるときは、進める前は全体を見せ、進めたら使わない部分を薄くする
+  const all0 = detailed && !hist.length, faded = detailed ? .45 : .3, using = inUse(MODEL, sc, r);
   const groups = (MODEL.groups ?? []).map(g => { const bs = g.nodes.map(n => box(N[n])), x = Math.min(...bs.map(b => b.x)) - 22, y = Math.min(...bs.map(b => b.y)) - 34; return { ...g, x, y, w: Math.max(...bs.map(b => b.x + b.w)) + 22 - x, h: Math.max(...bs.map(b => b.y + b.h)) + 26 - y }; });
   const all = [...Object.values(N).map(box), ...groups, ...Object.keys(MODEL.edges).flatMap(k => route(MODEL, k).pts.map(p => ({ x: p[0], y: p[1], w: 0, h: 0 })))];
   const x0 = Math.min(...all.map(b => b.x)) - 24, y0 = Math.min(...all.map(b => b.y)) - 30, x1 = Math.max(...all.map(b => b.x + b.w)) + 24, y1 = Math.max(...all.map(b => b.y + b.h)) + 34;
   const s = canvas(x1 - x0, y1 - y0, ui('titled', tr(MODEL.title), viewName('graph')), x0, y0);
   groups.forEach(g => { el(s, 'rect', { x: g.x, y: g.y, width: g.w, height: g.h, rx: 12, fill: 'none', stroke: 'var(--line)', 'stroke-dasharray': '6 4', 'stroke-width': .8 }); el(s, 'text', { class: 's', x: g.x + 12, y: g.y + 18 }, tr(g.label)); });
+  const drawNow = (c, i) => el(s, 'path', { d: route(MODEL, c.step.edge, i, sc.flows.length).d, fill: 'none', stroke: c.step.fail ? 'var(--danger)' : color(i), 'stroke-width': 3, 'stroke-dasharray': MODEL.edges[c.step.edge].async ? '6 4' : null, [c.step.back ? 'marker-start' : 'marker-end']: 'url(#arw)' });
   for (const k in MODEL.edges) {
     const e = MODEL.edges[k], now = cur.some(c => c?.step.edge === k);
     if (now && !multi) continue;
     const did = doneE.has(k), c = did && !multi ? color(0) : 'var(--line)';
-    el(s, 'path', { d: route(MODEL, k).d, fill: 'none', stroke: c, 'stroke-width': did ? 1.8 : 1, 'stroke-dasharray': e.async ? '5 4' : null, 'marker-end': now ? null : 'url(#arw)', opacity: usedE.has(k) ? null : .25 });
+    el(s, 'path', { d: route(MODEL, k).d, fill: 'none', stroke: c, 'stroke-width': did ? 1.8 : 1, 'stroke-dasharray': e.async ? '5 4' : null, 'marker-end': now ? null : 'url(#arw)', opacity: usedE.has(k) || all0 ? null : .25 });
   }
+  // 途中に箱がある線は、箱の下に現在の線を引く
+  sc.flows.forEach((f, i) => { const c = cur[i]; if (c && MODEL.edges[c.step.edge].via) drawNow(c, i); });
   for (const k in N) {
     const n = N[k], b = box(n), here = pos.includes(k), v = tr(show[k]), hot = here && !multi;
-    const g = el(s, 'g', { opacity: used.has(k) || down.has(k) ? null : .3 });
+    const g = el(s, 'g', { opacity: used.has(k) || down.has(k) || all0 ? null : faded });
+    if (detailed) el(s, 'rect', { x: b.x, y: b.y, width: b.w, height: b.h, rx: 8, fill: 'var(--bg)' }).after(g);
     el(g, 'rect', { x: b.x, y: b.y, width: b.w, height: b.h, rx: n.shape === 'end' ? b.h / 2 : 8, fill: down.has(k) ? 'var(--danger-bg)' : hot ? 'var(--f0-bg)' : 'var(--card)', stroke: down.has(k) ? 'var(--danger)' : hot || (!multi && doneN.has(k)) ? color(0) : here ? 'var(--ink)' : 'var(--line)', 'stroke-width': here ? 2.2 : 1, 'stroke-dasharray': down.has(k) ? '4 3' : null });
-    const two = v != null && v !== '';
+    const two = v != null && v !== '', { sub, roles } = detail(n), red = warn.has(k) ? 'fill:var(--danger);font-weight:600' : null;
+    if (sub.length + roles.length) {
+      const top = roles.length ? b.y + 21 : n.y - (sub.length * 16 + (two ? 18 : 0)) / 2 + 5, y0 = top + sub.length * 16 + 9;
+      el(g, 'text', { class: 'b', x: n.x, y: top, 'text-anchor': 'middle' }, tr(n.label));
+      sub.forEach((t, i) => el(g, 'text', { class: 's', x: n.x, y: top + (i + 1) * 16, 'text-anchor': 'middle' }, t));
+      if (roles.length) for (const y of [y0, y0 + roles.length * 20 + 4]) el(g, 'path', { d: `M${b.x + 8} ${y}H${b.x + b.w - 8}`, stroke: 'var(--rule)' });
+      roles.forEach(([key, text], i) => {
+        const on = down.has(k) ? [] : using[`${k} ${key}`] ?? [], y = y0 + 2 + i * 20, w = (b.w - 12) / (on.length || 1);
+        on.forEach((f, j) => el(g, 'rect', { x: b.x + 6 + j * w, y: y + 1, width: w, height: 18, fill: color(f), 'fill-opacity': .16 }));
+        on.forEach((f, j) => el(g, 'text', { class: 's', x: b.x + 10 + j * 8, y: y + 14, style: `fill:${color(f)};font-weight:600` }, multi ? sc.flows[f].id : '▶'));
+        el(g, 'text', { x: b.x + 28, y: y + 14, style: 'font-size:12px' + (on.length ? ';font-weight:600' : '') }, tr(text));
+      });
+      if (two) el(g, 'text', { class: 's', x: n.x, y: roles.length ? y0 + roles.length * 20 + 19 : top + sub.length * 16 + 18, 'text-anchor': 'middle', style: red ?? 'fill:var(--ink)' }, v);
+      if (down.has(k)) el(g, 'text', { class: 's', x: n.x, y: b.y + b.h + 16, 'text-anchor': 'middle', style: 'fill:var(--danger)' }, ui('down'));
+      continue;
+    }
     el(g, 'text', { class: 'b', x: n.x, y: n.y + (two ? -4 : 5), 'text-anchor': 'middle' }, tr(n.label));
     if (two) el(g, 'text', { class: 's', x: n.x, y: n.y + 15, 'text-anchor': 'middle', style: warn.has(k) ? 'fill:var(--danger);font-weight:600' : null }, v);
     if (down.has(k)) el(g, 'text', { class: 's', x: n.x, y: b.y + b.h + 16, 'text-anchor': 'middle', style: 'fill:var(--danger)' }, ui('down'));
@@ -49,8 +72,8 @@ function drawGraph(r) {
   sc.flows.forEach((f, i) => {
     const c = cur[i], next = f.steps[r.counts[i]], wait = blockers(sc, r.counts, i), tone = c?.step.fail ? 'var(--danger)' : color(i);
     if (c) {
-      const g = route(MODEL, c.step.edge, i, sc.flows.length), e = MODEL.edges[c.step.edge];
-      el(s, 'path', { d: g.d, fill: 'none', stroke: tone, 'stroke-width': 3, 'stroke-dasharray': e.async ? '6 4' : null, [c.step.back ? 'marker-start' : 'marker-end']: 'url(#arw)' });
+      const g = route(MODEL, c.step.edge, i, sc.flows.length);
+      if (!MODEL.edges[c.step.edge].via) drawNow(c, i);
       halo(el(s, 'text', { class: 'b', x: g.label.x, y: g.label.y, 'text-anchor': g.label.anchor, style: `fill:${tone}` }, c.text));
     }
     if (next && wait.length && next.edge !== c?.step.edge) { const g = route(MODEL, next.edge, i, sc.flows.length).label; halo(el(s, 'text', { x: g.x, y: g.y, 'text-anchor': g.anchor, style: 'fill:var(--sub)' }, ui('waiting', wait.join(ui('and'))))); }
@@ -64,11 +87,12 @@ function drawGraph(r) {
 
 function drawSequence(r) {
   const cols = participants(MODEL, sc), total = sc.flows.reduce((a, f) => a + f.steps.length, 0), col = (n, f) => column(cols, n, sc.flows[f].id);
-  let gap = 118;
+  const head = Math.max(108, ...cols.map(c => Math.ceil(textWidth(tr(c.label ?? MODEL.nodes[c.node].label)) + 14)));
+  let gap = head + 10;
   const fit = (t, a, b) => { if (a !== b) gap = Math.max(gap, (textWidth(t) + 22) / Math.abs(a - b)); };
   [...sampleRun(sc), ...r.log].forEach(l => { const [p, q] = ends(MODEL, l.step); fit(l.text, col(p, l.f), col(q, l.f)); });
-  const X = i => 64 + i * gap, Y = k => 88 + k * 32, at = ref => { const p = parseRef(sc, ref); return r.log.findIndex(l => l.f === p.flow && l.i === p.step); };
-  const right = X(cols.length - 1) + 60, w = right + (sc.watch ? 120 : 10), h = Y(total) + 4, s = canvas(w, h, ui('titled', tr(MODEL.title), viewName('sequence'))), last = r.log.length - 1;
+  const X = i => head / 2 + 10 + i * gap, Y = k => 88 + k * 32, at = ref => { const p = parseRef(sc, ref); return r.log.findIndex(l => l.f === p.flow && l.i === p.step); };
+  const right = X(cols.length - 1) + head / 2 + 6, w = right + (sc.watch ? 120 : 10), h = Y(total) + 4, s = canvas(w, h, ui('titled', tr(MODEL.title), viewName('sequence'))), last = r.log.length - 1;
   for (const b of sc.watch ?? []) {
     const a = at(b.from), z = at(b.to), m = at(b.when); if (a < 0 || m < a || (z >= 0 && m > z)) continue;
     const y1 = Y(a) + 4, y2 = z < 0 ? Y(last) + 12 : Y(z) - 4;
@@ -79,7 +103,7 @@ function drawSequence(r) {
   cols.forEach((c, i) => {
     const users = sc.flows.map((f, k) => f.steps.some(x => ends(MODEL, x).some(n => col(n, k) === i)) ? k : -1).filter(k => k >= 0), own = users.length === 1 ? users[0] : null;
     el(s, 'line', { x1: X(i), x2: X(i), y1: 52, y2: h - 6, stroke: 'var(--line)', 'stroke-dasharray': '3 4' });
-    el(s, 'rect', { x: X(i) - 54, y: 6, width: 108, height: 46, rx: 8, fill: down.has(c.node) ? 'var(--danger-bg)' : 'var(--card)', stroke: down.has(c.node) ? 'var(--danger)' : own != null && sc.flows.length > 1 ? color(own) : 'var(--line)' });
+    el(s, 'rect', { x: X(i) - head / 2, y: 6, width: head, height: 46, rx: 8, fill: down.has(c.node) ? 'var(--danger-bg)' : 'var(--card)', stroke: down.has(c.node) ? 'var(--danger)' : own != null && sc.flows.length > 1 ? color(own) : 'var(--line)' });
     const v = down.has(c.node) ? ui('down') : tr(show[c.node + (c.flow ? ':' + c.flow : '')] ?? (c.flow ? '' : show[c.node]));
     el(s, 'text', { class: 'b', x: X(i), y: v ? 25 : 34, 'text-anchor': 'middle' }, tr(c.label ?? MODEL.nodes[c.node].label));
     if (v) el(s, 'text', { class: 's', x: X(i), y: 43, 'text-anchor': 'middle', style: warn.has(c.node) || down.has(c.node) ? 'fill:var(--danger);font-weight:600' : null }, v);
@@ -107,7 +131,7 @@ function draw() {
   (view === 'graph' ? drawGraph : drawSequence)(r);
   const asy = Object.values(MODEL.edges).some(e => e.async);
   const waits = sc.exclusive || sc.flows.some(f => f.steps.some(x => x.after));
-  $('legend').textContent = [multi ? 'legendMulti' : 'legendSingle', multi && view === 'graph' && waits && 'legendWait', asy && 'legendAsync', view === 'graph' && 'legendUnused'].filter(Boolean).map(k => ui(k)).join(getLang() === 'ja' ? '' : ' ');
+  $('legend').textContent = [multi ? 'legendMulti' : 'legendSingle', multi && view === 'graph' && waits && 'legendWait', asy && 'legendAsync', view === 'graph' && hasRoles && 'legendRoles', view === 'graph' && 'legendUnused'].filter(Boolean).map(k => ui(k)).join(getLang() === 'ja' ? '' : ' ');
   const go = i => { hist.push(i); draw(); }, undo = () => { hist.pop(); draw(); };
   if (multi) {
     const lanes = document.createElement('div'); lanes.className = 'lanes'; $('panel').appendChild(lanes);

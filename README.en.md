@@ -49,6 +49,22 @@ The [demo page](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/
 
 What you write is not sent to a server. The code runs in a sandboxed frame that cannot reach the demo page.
 
+## Roles inside the boxes
+
+With `sub` and `roles`, a box always lists details such as the number of servers, the middleware, and what the server does. A role is highlighted from the moment it is called until it responds. Before the first step nothing is faded, so the page also reads as an ordinary architecture diagram.
+
+```js
+nodes: {
+  web: { label: 'Web server', sub: '2 servers', x: 60, y: 100, w: 180, roles: { page: 'Serves pages', call: 'Calls the stock API' } },
+  api: { label: 'API server', sub: '1 server', x: 400, y: 100, w: 180, roles: { stock: 'Stock API', report: 'Builds reports' } },
+},
+edges: {
+  wa: { from: 'web', to: 'api', roles: { web: 'call', api: 'stock' } },
+},
+```
+
+When the same edge uses different roles, override them with `roles` on a flow or a step. For something the line only passes through, such as a load balancer, use `via` on the edge.
+
 ## One diagram, several chapters
 
 For a document that discusses different points on the same architecture diagram, add `chapters` to the model. The diagram stays the same, and each chapter has its own scenarios and headings.

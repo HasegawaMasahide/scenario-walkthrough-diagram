@@ -30,7 +30,10 @@ export const stepName = step => tr(step.name) ?? (typeof step.text === 'function
 export const W = 120, H = 52;
 const FLOW_GAP = 11;
 
-export const box = n => { const w = n.w ?? W, h = n.h ?? H; return { x: n.x - w / 2, y: n.y - h / 2, w, h }; };
+/** 箱の中に常に出す記述。sub は名前の下の行、roles は役割の行 */
+export const detail = n => ({ sub: n.sub == null ? [] : String(tr(n.sub)).split('\n'), roles: Object.entries(n.roles ?? {}) });
+const autoH = n => { const { sub, roles } = detail(n); return sub.length + roles.length ? 46 + sub.length * 16 + (roles.length ? roles.length * 20 + 14 : 0) : H; };
+export const box = n => { const w = n.w ?? W, h = n.h ?? autoH(n); return { x: n.x - w / 2, y: n.y - h / 2, w, h }; };
 export const textWidth = (s, size = 14) => [...String(s)].reduce((a, c) => a + (c.charCodeAt(0) < 0x2000 ? 0.58 : 1), 0) * size;
 
 /** "A3" を { flow: 流れの番号, step: ステップの添字 } に直す */
@@ -81,6 +84,20 @@ export function sampleRun(sc) {
 export const toHistory = (sc, order) => order.trim().split(/[\s→,]+/).filter(Boolean).map(r => r.replace(/\d+$/, '')).map(id => sc.flows.findIndex(f => f.id === id));
 export const label = (sc, history) => { const c = {}; return history.map(f => { const id = sc.flows[f].id; return id + (c[id] = (c[id] ?? 0) + 1); }).join(' → '); };
 export const ends = (model, step) => { const e = model.edges[step.edge]; return step.back ? [e.to, e.from] : [e.from, e.to]; };
+
+/** ステップが要素 n のどの役割を使うか。ステップ、流れ、線の順に探す。関数なら今の値で決める */
+export const roleAt = (model, flow, step, n, state) => { const r = [step.roles, flow.roles, model.edges[step.edge].roles].find(r => r && n in r)?.[n]; return (typeof r === 'function' ? r(state) : r) ?? null; };
+/** いま使っている役割。「要素 役割」→ 流れの番号の一覧。呼ばれてから応答を返すまでを、使っている間とみなす */
+export function inUse(model, sc, { log, counts, state }) {
+  const out = {};
+  sc.flows.forEach((flow, f) => {
+    const keys = step => ends(model, step).map(n => [n, roleAt(model, flow, step, n, state)]).filter(x => x[1]).map(x => x.join(' ')), mine = log.filter(l => l.f === f), last = {};
+    mine.forEach((l, i) => { const from = ends(model, l.step)[0]; keys(l.step).forEach(k => { last[k] = { now: i === mine.length - 1, closed: l.step.back && k.startsWith(from + ' ') }; }); });
+    const later = new Set(flow.steps.slice(counts[f]).flatMap(keys));
+    for (const k in last) if (last[k].now || (!last[k].closed && later.has(k))) (out[k] ??= []).push(f);
+  });
+  return out;
+}
 
 /** 全順序を数える。同じ状態は1度だけ調べるので、通り数が多くても速い */
 export function explore(sc, excl = exclusives(sc), limit = 200000) {

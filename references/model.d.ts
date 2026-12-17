@@ -52,9 +52,16 @@ export interface Node {
    */
   x: number;
   y: number;
-  /** 既定は 120 × 52 / Default: 120 x 52 */
+  /** 既定は 120 × 52。sub か roles があると、高さは行数から決まる / Default: 120 x 52. With sub or roles, the height follows the number of rows */
   w?: number;
   h?: number;
+  /** 名前の下に常に出す行。台数やミドルウェアなど。\n で改行できる / Rows always shown under the name, such as the number of servers. Break lines with \n */
+  sub?: Text;
+  /**
+   * 箱の中に常に出す役割。キーは、線・流れ・ステップの roles から指す。使っている間は色が付く
+   * Roles always listed in the box. Edges, flows and steps point to the keys. A role is highlighted while it is in use
+   */
+  roles?: Record<string, Text>;
   /** end：終了状態。角を丸くする / end: final state, drawn with round ends */
   shape?: 'end';
 }
@@ -66,6 +73,10 @@ export interface Edge {
    */
   from: string;
   to: string;
+  /** 線が通り抜ける要素。ロードバランサーなど / Nodes the line passes through, such as a load balancer */
+  via?: string[];
+  /** 線の両端で使う役割。例：{ web: 'call', api: 'orders' } / Roles used at the two ends */
+  roles?: Record<string, string | null>;
   /** キュー経由などの非同期。破線になる / Asynchronous, such as through a queue. Dashed */
   async?: boolean;
   /**
@@ -134,11 +145,15 @@ export interface Flow<State = any> {
   name: Text;
   /** 最初にいる要素。省略時は最初のステップの出発点 / Starting node. Default: where the first step starts */
   start?: string;
+  /** この流れで使う役割。線の指定より優先する / Roles used by this flow. Overrides the edge */
+  roles?: Record<string, string | null>;
   steps: Step<State>[];
 }
 
 export interface Step<State = any> {
   edge: string;
+  /** このステップで使う役割。流れと線の指定より優先する。値によって変わるときは関数にする / Roles used by this step. Overrides the flow and the edge. Use a function when it depends on the state */
+  roles?: Record<string, string | null | ((s: State) => string | null)>;
   /** 応答のように、線を逆向きに通る。状態遷移図では使えない / Follows the edge backwards, like a response. Not for state diagrams */
   back?: boolean;
   /**
