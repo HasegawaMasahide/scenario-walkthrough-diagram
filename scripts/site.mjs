@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // デモページ（docs/）を作り直す。assets か examples を変えたら実行する / Rebuilds the demo page in docs/
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,4 +19,7 @@ ${code('messages.mjs')}
 return { compose, wrapModel, checker, MSG, files: ${JSON.stringify(files)}, examples: ${JSON.stringify(examples)} };
 })();
 `);
+// 更新したときに古い版がキャッシュから混ざらないよう、中身から作った番号を付ける / Version the scripts by content
+const hash = f => createHash('sha256').update(read('docs', f)).digest('hex').slice(0, 8);
+writeFileSync(join(root, 'docs', 'index.html'), read('docs', 'index.html').replace(/src="(kit|editor)\.js[^"]*"/g, (_, f) => `src="${f}.js?v=${hash(`${f}.js`)}"`));
 console.log('docs/ を作り直した / Rebuilt docs/');
