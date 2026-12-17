@@ -74,6 +74,7 @@ test('エージェントがなければ、会話だけを使えなくする', as
   const { model } = workspace(t),
     e = await editor(t, model, NONE);
   assert.equal(e.hello.agent, null);
+  assert.deepEqual(e.hello.models, []);
   assert.equal((await e.call('POST', 'chat', { text: 'x' })).status, 503);
 });
 
@@ -137,6 +138,34 @@ test('元の会話を分けて引き継ぎ、なければ新しく始める', as
   assert.deepEqual(b, ['--resume', 'forked']);
   const f = await editor(t, model, [...fake, '--session', 'gone']);
   assert.equal((await f.talk('3回目')).state, 'done');
+});
+
+test('選んだAIモデルを渡し、同じ会話を続ける', async t => {
+  const { dir, model } = workspace(t);
+  const e = await editor(t, model, claude(dir));
+  assert.deepEqual([e.hello.models, e.hello.model], [['fable', 'opus', 'sonnet', 'haiku'], null]);
+  const asked = () => {
+    const { args } = log(dir).at(-1);
+    const get = n => (args.includes(n) ? args[args.indexOf(n) + 1] : null);
+    return [get('--model'), get('--resume')];
+  };
+  assert.equal((await e.talk('1回目')).model, 'claude-usual');
+  assert.deepEqual(asked(), [null, null], '既定では渡さない');
+  assert.equal((await e.talk('2回目', 'haiku')).model, 'claude-haiku');
+  assert.deepEqual(asked(), ['haiku', 'fresh']);
+  assert.equal((await e.talk('3回目')).model, 'claude-usual', '省くだけでは、前のモデルのままになる');
+  assert.equal((await e.talk('4回目')).model, 'claude-usual');
+  assert.deepEqual(asked(), [null, 'fresh']);
+  for (const name of ['nope', '--settings', 1, ''])
+    assert.equal((await e.call('POST', 'chat', { text: 'x', model: name })).status, 400, String(name));
+});
+
+test('最初からAIモデルを指定しても、利用者の既定に戻せる', async t => {
+  const { dir, model } = workspace(t);
+  const e = await editor(t, model, [...claude(dir), '--model', 'sonnet']);
+  assert.equal(e.hello.model, 'sonnet');
+  assert.equal((await e.talk('1回目', 'sonnet')).model, 'claude-sonnet');
+  assert.equal((await e.talk('2回目')).model, 'claude-usual');
 });
 
 test('止める、失敗、断った操作を、それぞれ伝える', async t => {

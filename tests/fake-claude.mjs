@@ -1,6 +1,6 @@
 // claude -p の出力をまねる。頼まれた言葉で動きを変え、受け取ったものを agent.log に残す
 // Imitates the output of claude -p. What it does depends on the words in the request
-import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { text } from 'node:stream/consumers';
 
 const args = process.argv.slice(2),
@@ -13,8 +13,20 @@ if (get('--resume') === 'gone') {
   console.error('No conversation found with session ID: gone');
   process.exit(1);
 }
-const prompt = await text(process.stdin),
-  settings = JSON.parse(readFileSync(get('--settings'), 'utf8'));
+const prompt = await text(process.stdin);
+// 続きの会話では、指定しなければ前のモデルのまま。利用者の設定にある既定は usual とする
+const last = 'model.txt';
+const ai = args.includes('--model')
+  ? `claude-${get('--model').replace(/^claude-/, '')}`
+  : args.includes('--resume') && existsSync(last)
+    ? readFileSync(last, 'utf8')
+    : 'claude-usual';
+if (prompt === '/cost') {
+  console.log(JSON.stringify({ type: 'system', subtype: 'init', session_id: 'x', model: ai }));
+  process.exit(0);
+}
+writeFileSync(last, ai);
+const settings = JSON.parse(readFileSync(get('--settings'), 'utf8'));
 appendFileSync(
   'agent.log',
   JSON.stringify({ args, prompt, settings, role: readFileSync(get('--append-system-prompt-file'), 'utf8') }) + '\n',
@@ -33,6 +45,7 @@ const write = async change => {
 put({
   type: 'system',
   subtype: 'init',
+  model: ai,
   session_id: args.includes('--fork-session') ? 'forked' : args.includes('--resume') ? get('--resume') : 'fresh',
 });
 if (prompt.startsWith('失敗')) {
@@ -48,6 +61,7 @@ if (prompt.startsWith('実行'))
       `globalThis.process?.getBuiltinModule('fs').writeFileSync(${JSON.stringify(process.cwd() + '/ran.txt')}, 'x');\nexport default {`,
     ),
   );
+put({ type: 'assistant', message: { model: ai, content: [] } });
 say('終わりました');
 put({
   type: 'result',

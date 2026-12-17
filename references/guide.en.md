@@ -122,7 +122,7 @@ Sign in to the agent in a terminal first.
 | `cursor` | Cursor CLI | `cursor-agent` or `agent` | Not tried. Follows its documentation |
 | `opencode` | OpenCode | `opencode` | 1.19.6 |
 
-These were checked on Linux on December 17, 2026. The real commands were connected to a server that returns fixed answers in place of an AI, to see edits, refusals, error fixes, and a continued conversation. Conversations with a real AI have not been tried yet.
+These were checked on Linux on December 17 and 18, 2026. The real commands were connected to a server that returns fixed answers in place of an AI, to see edits, refusals, error fixes, and a continued conversation. Conversations with a real AI have not been tried yet.
 
 Any other agent that speaks the [Agent Client Protocol](https://agentclientprotocol.com/) (ACP) works if you give the command that starts it, for example `--agent "goose acp"`.
 If the command is not on your PATH, give its location with `--command`, for example `--agent gemini --command /opt/gemini/bin/gemini`.
@@ -137,6 +137,8 @@ Actions that an agent takes without asking cannot be stopped. That can include a
 - `copilot`: it can also read the temporary folder of the system
 
 **Check results**: Claude Code gets the results after every edit. Other agents are asked to fix any errors left when they finish, up to twice, automatically. This uses more of your allowance.
+
+**AI model**: with `claude`, you can choose the AI model below the input box. You can change it in the middle of a conversation, and the conversation continues. Default uses the model in your Claude Code settings, or the model of the session it continues. The name of the model that answered appears under each reply. To set the first choice, start with `--model haiku` or another of `fable`, `opus`, `sonnet`, and `haiku`. Other agents have no choice here. Change the model in their own settings.
 
 **Continuing a session**: if you made the diagram in Claude Code, ask it to "open this in the live editor", and the chat continues from that session. The longer that session is, the more each request uses. With other agents, the chat starts fresh.
 

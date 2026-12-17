@@ -30,6 +30,15 @@ test('サーバーを通した書き換えも、自分で書いた変更も受�
   assert.equal(b.denied, undefined);
 });
 
+test('AIモデルは選べない', async t => {
+  const { dir, model } = workspace(t);
+  const e = await editor(t, model, [...acp(dir), '--model', 'haiku']);
+  assert.deepEqual([e.hello.models, e.hello.model], [[], null]);
+  assert.match(e.output(), /--model は fake では使えない/);
+  assert.equal((await e.call('POST', 'chat', { text: 'x', model: 'haiku' })).status, 400);
+  assert.equal((await e.talk('1回目')).model, undefined);
+});
+
 test('1つの会話を続け、役割は最初の1回だけ渡す', async t => {
   const { dir, model } = workspace(t),
     e = await editor(t, model, acp(dir));

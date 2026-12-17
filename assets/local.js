@@ -22,6 +22,8 @@ const SAY = {
     placeTo: a => `${a} に頼む、聞く`,
     placeBusy: a => `${a} が作業している間は送れない`,
     name: 'メッセージ',
+    model: 'AIモデル',
+    usual: '既定',
     size: '会話欄と図の幅を変える',
     none: c => `会話に使えるエージェントが見つかりません（${c}）。コードの編集とチェックはできます。`,
     hint: a =>
@@ -71,6 +73,8 @@ const SAY = {
     placeTo: a => `Ask ${a}`,
     placeBusy: a => `${a} is working. Wait to send the next message`,
     name: 'Message',
+    model: 'AI model',
+    usual: 'Default',
     size: 'Resize the chat and the diagram',
     none: c => `No agent was found for the chat (${c}). You can still edit the code and check it.`,
     hint: a =>
@@ -131,6 +135,7 @@ let lang = 'ja',
   missing = [],
   login = '',
   resumed = false,
+  models = [],
   online = true,
   stray = false;
 const say = () => SAY[lang];
@@ -444,6 +449,8 @@ class Chat {
     this.log.setAttribute('role', 'log');
     this.input = make('textarea', { rows: 1 });
     this.button = make('button', { type: 'submit' });
+    this.model = make('select');
+    this.pick = make('label', { className: 'pick', hidden: true }, make('span'), this.model);
     this.form = make(
       'form',
       {
@@ -454,6 +461,7 @@ class Chat {
       },
       this.input,
       this.button,
+      this.pick,
     );
     // 日本語の変換を確定する Enter では送らない
     this.input.onkeydown = e => {
@@ -465,12 +473,22 @@ class Chat {
     this.input.oninput = () => this.words();
     this.root = make('div', { className: 'chat' }, this.log, this.form);
   }
+  /** 選べるモデルを並べる。選べないエージェントでは出さない */
+  offer(now) {
+    this.pick.hidden = !models.length;
+    this.model.replaceChildren(
+      ...['', ...models].map(m => make('option', { value: m }, m && m[0].toUpperCase() + m.slice(1))),
+    );
+    this.model.value = now ?? '';
+  }
   async send(text) {
     if (!text.trim() || busy || !agent) return;
     clearTimeout(file.timer);
     await file.push();
     if (file.clash) return;
-    const r = await call('POST', 'chat', { text, state: this.figure.state() }).catch(() => ({ status: 0 }));
+    const r = await call('POST', 'chat', { text, state: this.figure.state(), model: this.model.value || null }).catch(
+      () => ({ status: 0 }),
+    );
     if (r.status === 202) {
       if (this.input.value === text) this.input.value = '';
       this.words();
@@ -555,6 +573,7 @@ class Chat {
         ...(/log ?in|auth/i.test(e.error ?? '') ? [make('span', {}, s.login(login))] : []),
       );
     }
+    if (e.model) el.append(make('div', { className: 'did' }, e.model));
     if (e.denied?.length)
       el.append(
         make(
@@ -598,6 +617,8 @@ class Chat {
     const s = say();
     this.input.placeholder = busy ? s.placeBusy(agent) : agent ? s.placeTo(agent) : s.place;
     this.input.setAttribute('aria-label', s.name);
+    this.pick.firstChild.textContent = s.model;
+    if (this.model.firstChild) this.model.firstChild.textContent = s.usual;
     this.input.disabled = !agent;
     this.button.textContent = busy ? s.stop : s.send;
     this.button.disabled = !agent || (!busy && !this.input.value.trim());
@@ -631,6 +652,7 @@ const hear = {
     missing = m.missing;
     login = m.login;
     resumed = m.resumed;
+    models = m.models;
     online = true;
     if (!figure) {
       lang = new URLSearchParams(location.search).get('lang') ?? m.lang;
@@ -642,6 +664,7 @@ const hear = {
       figure = new LocalFigure(el, () => file, lang);
     } else file.take(m.src, m.hash);
     figure.chat.entries = m.chat;
+    figure.chat.offer(m.model);
     words();
     work(m.busy);
     figure.chat.bottom();

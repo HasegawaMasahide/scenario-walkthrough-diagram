@@ -6,12 +6,13 @@ import { check } from '../assets/check.mjs';
 import { compose, wrapModel } from '../assets/compose.mjs';
 import { select, setLang, tr } from '../assets/core.mjs';
 import { MSG } from '../assets/messages.mjs';
+import { MODELS } from './claude.mjs';
 
 const USAGE = `使い方 / Usage:
   node walkthrough.mjs check <model.mjs> [--lang ja|en]
   node walkthrough.mjs build <model.mjs> [output.html] [--only id,id] [--lang ja|en]
   node walkthrough.mjs build <model.mjs> [output-folder] --chapters [--lang ja|en]
-  node walkthrough.mjs edit  <model.mjs> [--agent name] [--session id] [--port n] [--no-open] [--lang ja|en]
+  node walkthrough.mjs edit  <model.mjs> [--agent name] [--session id] [--model name] [--port n] [--no-open] [--lang ja|en]
 
   --only      選んだシナリオだけを出す / Include only these scenarios
   --chapters  モデルの chapters ごとに1つずつ書き出す / Write one file per chapter in the model
@@ -20,6 +21,8 @@ const USAGE = `使い方 / Usage:
               One of those names, or any command that speaks ACP. The default is the first one installed
   --command   --agent の実行ファイルの場所 / Path to the executable of --agent
   --session   Claude Code のこの会話の続きとして頼む。元の会話は変わらない / Continue from this Claude Code session without changing it
+  --model     会話で最初に使うAIモデル。fable、opus、sonnet、haiku。Claude Code のときだけ使える
+              AI model the chat starts with. Claude Code only
   --no-open   ブラウザを開かず、URLだけを出す / Print the URL without opening a browser`;
 
 const argv = process.argv.slice(2),
@@ -31,17 +34,19 @@ const asked = take('--lang', 2),
   only = take('--only', 2),
   byChapter = take('--chapters', 1) !== null,
   session = take('--session', 2),
+  ai = take('--model', 2),
   port = take('--port', 2),
   agent = take('--agent', 2),
   command = take('--command', 2),
   hold = take('--no-open', 1) !== null,
   [cmd, file, out, ...rest] = argv;
 const editing = cmd === 'edit',
-  extra = [session, port, agent, command].some(v => v !== null) || hold;
+  extra = [session, ai, port, agent, command].some(v => v !== null) || hold;
 if (
   !['check', 'build', 'edit'].includes(cmd) ||
   (extra && !editing) ||
   (editing && (out || only !== null || byChapter)) ||
+  (ai !== null && !MODELS.includes(ai)) ||
   agent === '' ||
   command === '' ||
   (command !== null && agent === null) ||
@@ -63,6 +68,7 @@ if (editing) {
   await edit({
     path,
     session: session || null,
+    model: ai,
     port: +(port ?? 0),
     agent,
     command,

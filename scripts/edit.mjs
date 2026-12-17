@@ -17,6 +17,7 @@ const SAY = {
     chat: a => `会話: ${a}`,
     fork: 'これまでの会話を引き継ぐ（元の会話は変わらない）',
     noFork: a => `--session は ${a} では使えないので、新しい会話で始める`,
+    noModel: a => `--model は ${a} では使えない。エージェント自身の設定を使う`,
     noChat: c => `会話: 使えない（${c} が見つからない）。編集とチェックはできる`,
     fix: 'チェックで次のエラーが出た。モデルを直す。',
     end: m => `終わるときは Ctrl+C。画面を閉じて${m}分たつと、自動で終わる`,
@@ -30,6 +31,7 @@ const SAY = {
     chat: a => `Chat: ${a}`,
     fork: 'The chat continues from the given session. The original session does not change',
     noFork: a => `--session does not work with ${a}, so the chat starts fresh`,
+    noModel: a => `--model does not work with ${a}. It uses its own settings`,
     noChat: c => `Chat: not available. None of these was found: ${c}. Editing and checking still work`,
     fix: 'The check found these errors. Fix the model.',
     end: m => `Press Ctrl+C to stop. It stops by itself ${m} minutes after the page is closed`,
@@ -46,6 +48,7 @@ export async function edit({
   session = null,
   agent: wanted = null,
   command = null,
+  model = null,
   idle = 30,
 }) {
   const say = SAY[lang],
@@ -83,6 +86,7 @@ export async function edit({
         tell({ type: 'model', src: doc.src, hash: doc.hash });
       },
     });
+  let picked = agent?.models ? model : null; // 画面で選んでいるモデル。null は既定
   const show = e => tell({ type: 'chat', entry: view(e) }),
     view = ({ before, after, ...e }) => e;
 
@@ -123,10 +127,14 @@ export async function edit({
         else reply.tools.push({ id, name, target: basename(target) });
         show(reply);
       }
+      if (e.model && e.model !== reply.model) {
+        reply.model = e.model;
+        show(reply);
+      }
     };
     const about = `<editor-state>\nモデルのファイル / Model file: ${path}\n${state}\n</editor-state>`;
     const denied = [];
-    let r = await agent.ask({ prompt: `${text}\n\n${about}\n`, signal: busy.signal, onEvent });
+    let r = await agent.ask({ prompt: `${text}\n\n${about}\n`, signal: busy.signal, onEvent, model: picked });
     denied.push(...r.denied);
     // 書き換えた直後に自分で確かめられないエージェントには、終わってから結果を伝えて直してもらう
     for (let left = 2, seen = before; r.ok && !agent.checksItself && left > 0; left--) {
@@ -200,6 +208,8 @@ export async function edit({
           login: kind.login ?? kind.command,
           missing: kind.missing ?? [kind.command],
           resumed: !!agent?.resumed(),
+          models: agent?.models ?? [],
+          model: picked,
           lang,
         }) + '\n',
       );
@@ -219,10 +229,12 @@ export async function edit({
       return [200, { hash: doc.hash }];
     },
     async 'POST /api/chat'(req) {
-      const { text, state } = await body(req);
+      const { text, state, model: name = null } = await body(req);
       if (!agent) return [503, {}];
       if (busy) return [409, {}];
       if (typeof text !== 'string' || !text.trim()) return [400, {}];
+      if (name !== null && !agent.models?.includes(name)) return [400, {}];
+      picked = name;
       send(text.trim(), String(state ?? '')).catch(e => {
         busy = null;
         tell({ type: 'busy', busy: false });
@@ -323,6 +335,7 @@ export async function edit({
   log(say.file(path));
   log(agent ? say.chat(kind.label) : say.noChat((kind.missing ?? [kind.command]).join(lang === 'en' ? ', ' : '、')));
   if (agent && session) log(inherit ? say.fork : say.noFork(kind.label));
+  if (agent && model && !agent.models) log(say.noModel(kind.label));
   log(say.open(url));
   log(say.end(idle));
   if (browser) {

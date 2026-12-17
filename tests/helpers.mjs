@@ -109,9 +109,9 @@ export async function editor(
   })().catch(() => {});
   const hello = await until(() => heard.find(m => m.type === 'hello'), 'hello');
   /** 頼んで、終わるまで待つ */
-  const talk = async text => {
+  const talk = async (text, ai) => {
     const from = heard.length,
-      r = await call('POST', 'chat', { text, state: '画面の状態' });
+      r = await call('POST', 'chat', { text, state: '画面の状態', model: ai });
     if (r.status !== 202) return r;
     await until(() => heard.slice(from).find(m => m.type === 'busy' && !m.busy), text);
     return heard.slice(from).findLast(m => m.type === 'chat' && m.entry.role === 'agent').entry;

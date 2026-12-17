@@ -143,6 +143,8 @@ test('使い方が違うときは、説明を出して終わる', () => {
     ['edit'],
     ['build', 'a.mjs', '--port', '1'],
     ['edit', 'a.mjs', '--port', 'x'],
+    ['edit', 'a.mjs', '--model', 'nope'],
+    ['check', 'a.mjs', '--model', 'haiku'],
     ['check', 'a.mjs', '--lang', 'fr'],
   ]) {
     const r = cli(...args);

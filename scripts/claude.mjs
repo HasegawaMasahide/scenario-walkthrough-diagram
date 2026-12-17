@@ -1,5 +1,5 @@
 // Claude Code を claude -p で呼ぶ / Calls Claude Code with claude -p
-// 使っているオプションとフックは、Claude Code 2.1.351 で確かめた（2026-12-17）
+// 使っているオプションとフックは、Claude Code 2.1.351 で確かめた（2026-12-18）
 // https://code.claude.com/docs/en/headless  https://code.claude.com/docs/en/hooks
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,13 +11,32 @@ import { root } from './kit.mjs';
 /** 権限の規則で使う絶対パス。Windows の C:\a は //c/a と書く */
 const rulePath = path => '/' + path.replace(/^([A-Za-z]):/, (_, d) => '/' + d.toLowerCase()).replace(/\\/g, '/');
 
+/** 画面で選べるモデル。claude --model が受け付ける別名で、いつも最新の版を指す */
+export const MODELS = ['fable', 'opus', 'sonnet', 'haiku'];
+
 export function claude({ file, path, cwd, session, hook }) {
   let talk = session;
   let fork = !!session;
   let inherited = !!session;
+  let usual = null; // 指定しなかったときに使われたモデル
+  let pinned = false; // 直前の依頼で、モデルを指定したか
 
-  /** 1回分の会話を進める。onEvent には { text } { tool } が届く */
-  function once({ prompt, signal, onEvent }) {
+  /** 利用者の設定にある既定のモデル。/cost は手元だけで処理されるので、使う量は増えない */
+  const configured = () =>
+    new Promise(done => {
+      const child = start(file, ['-p', '--output-format', 'stream-json', '--verbose', '--no-session-persistence'], {
+        cwd,
+      });
+      let out = '';
+      child.on('error', () => done('default'));
+      child.stdin.on('error', () => {});
+      child.stdout.setEncoding('utf8').on('data', d => (out += d));
+      child.on('close', () => done(/"subtype":"init".*?"model":"([^"]+)"/.exec(out)?.[1] ?? 'default'));
+      child.stdin.end('/cost');
+    });
+
+  /** 1回分の会話を進める。onEvent には { text } { tool } { model } が届く */
+  function once({ prompt, signal, onEvent, model }) {
     const dir = mkdtempSync(join(tmpdir(), 'walkthrough-'));
     const put = (name, text) => {
       writeFileSync(join(dir, name), text);
@@ -50,6 +69,7 @@ export function claude({ file, path, cwd, session, hook }) {
       ],
       ...['--append-system-prompt-file', put('role.md', role(path))],
       ...(talk ? ['--resume', talk, ...(fork ? ['--fork-session'] : [])] : []),
+      ...(model ? ['--model', model] : []),
     ];
     return new Promise(done => {
       const out = { ok: false, error: null, denied: [], known: false };
@@ -75,6 +95,7 @@ export function claude({ file, path, cwd, session, hook }) {
           talk = m.session_id;
           fork = false;
           out.known = true;
+          if (!model) usual = m.model ?? usual;
         } else if (m.type === 'stream_event') {
           const e = m.event;
           if (e.type === 'content_block_start' && e.content_block?.type === 'text' && spoke) onEvent({ text: '\n\n' });
@@ -83,6 +104,8 @@ export function claude({ file, path, cwd, session, hook }) {
             onEvent({ text: e.delta.text });
           }
         } else if (m.type === 'assistant') {
+          // 混んでいて別のモデルが答えたときも、実際に答えたほうを伝える
+          if (/^claude/.test(m.message?.model ?? '')) onEvent({ model: m.message.model });
           for (const c of m.message?.content ?? [])
             if (c.type === 'tool_use')
               onEvent({
@@ -129,8 +152,12 @@ export function claude({ file, path, cwd, session, hook }) {
   return {
     // 書き換えた直後に、フックで確かめている
     checksItself: true,
+    models: MODELS,
     resumed: () => inherited,
-    async ask(turn) {
+    async ask({ model, ...rest }) {
+      // 続きの会話は、--model を省くと直前のモデルのままになる。既定に戻すときは、名前で指定する
+      const turn = { ...rest, model: model ?? (pinned && talk ? (usual ??= await configured()) : null) };
+      pinned = !!model;
       const r = await once(turn);
       if (r.ok || r.stopped || r.known || !fork) return r;
       // 引き継ぐはずの会話が見つからなければ、新しい会話で始め直す
