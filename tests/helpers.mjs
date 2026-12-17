@@ -9,12 +9,25 @@ export const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const cli = (...args) =>
   spawnSync(process.execPath, [join(root, 'scripts', 'walkthrough.mjs'), ...args], { encoding: 'utf8' });
 
+/** 後片付けを、登録したのと逆の順に行う。Windows では、動いているプログラムの作業フォルダを消せない */
+const cleanups = new WeakMap();
+function later(t, run) {
+  if (!cleanups.has(t)) {
+    const list = [];
+    cleanups.set(t, list);
+    t.after(async () => {
+      for (const f of list.reverse()) await f();
+    });
+  }
+  cleanups.get(t).push(run);
+}
+
 /** 空白と日本語を含む作業フォルダ。パスの扱いの間違いを見つけるため */
 export function workspace(t, example = 'price-cache') {
   const dir = mkdtempSync(join(tmpdir(), '図 test-')),
     model = join(dir, '価格 test.model.mjs');
   copyFileSync(join(root, 'examples', `${example}.model.mjs`), model);
-  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+  later(t, () => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   return { dir, model };
 }
 
@@ -45,7 +58,7 @@ export async function editor(t, model, args = [], { answer = 'OK', cwd = dirname
   child.stderr.setEncoding('utf8').on('data', d => (out += d));
   const closed = new Promise(done => child.on('close', done)),
     abort = new AbortController();
-  t.after(async () => {
+  later(t, async () => {
     abort.abort();
     child.kill();
     await closed;
