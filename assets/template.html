@@ -17,13 +17,15 @@ main.wide{max-width:1240px}
 h1{font-size:20px;font-weight:600;margin:0 0 4px}
 .lead,.note{color:var(--sub);margin:0 0 14px}.note{font-size:13px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.bar{justify-content:space-between;gap:8px 24px;margin:0 0 12px}.top{margin:0 0 4px}.lead:empty{display:none}
+.bar{justify-content:space-between;gap:8px 24px;margin:0 0 12px}.top{margin:0 0 4px}.lead:empty,#views:empty{display:none}
 button{font:inherit;font-size:14px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px 13px;cursor:pointer}
 button:hover{border-color:var(--ink)}button:focus-visible{outline:3px solid var(--f0);outline-offset:2px}
 button[aria-pressed=true]{background:var(--f0-bg);color:var(--f0);border-color:var(--f0)}
 button.toggle{display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:3px;border-radius:999px;color:var(--sub);text-align:center}
 .toggle span{padding:3px 14px;border-radius:999px}.toggle .on{background:var(--f0);color:var(--bg);font-weight:600}
 #langs .toggle{font-size:13px;padding:2px}#langs .toggle span{padding:2px 11px}
+.seg{display:inline-flex;padding:3px;border:1px solid var(--line);border-radius:999px}
+.seg button{border:0;border-radius:999px;padding:3px 12px;background:none;color:var(--sub)}.seg button:hover{color:var(--ink)}.seg button[aria-pressed=true]{background:var(--f0);color:var(--bg)}
 button:disabled{color:var(--sub);border-style:dashed;cursor:default}
 #stage{overflow-x:auto}
 svg{display:block;width:100%;min-width:560px;height:auto}
@@ -33,6 +35,7 @@ svg text{font-size:14px;fill:var(--ink)}svg .s{font-size:12px;fill:var(--sub)}sv
 .lane header{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:600}
 .lane ol{list-style:none;margin:8px 0 0;padding:0;font-size:14px;color:var(--sub)}
 .lane li{padding-left:1.4em;position:relative}.lane li.did::before{content:"✓";position:absolute;left:0}
+.lane label{display:block;margin-left:-1.4em;padding-left:1.4em;cursor:pointer}.lane input{position:absolute;left:0;top:.42em;margin:0;accent-color:var(--f0)}.lane li.on{color:var(--ink)}
 .lane li.cur{color:var(--ink);font-weight:600}
 dl{display:grid;grid-template-columns:auto 1fr;gap:4px 20px;margin:14px 0 0;padding:12px 0 0;border-top:1px solid var(--rule)}
 dt{color:var(--sub)}dd{margin:0}.bad{color:var(--danger)}
@@ -43,7 +46,7 @@ dt{color:var(--sub)}dd{margin:0}.bad{color:var(--danger)}
 <body>
 <main>
 <div class="row bar top"><h1 id="title"></h1><div class="row" id="langs"></div></div><p class="lead" id="lead"></p>
-<div class="row bar"><div class="row" id="scenarios"></div><div class="row" id="views"></div></div>
+<div class="row bar"><div class="row" id="scenarios"></div><div class="row"><div id="modes"></div><div id="views"></div></div></div>
 <div id="stage"></div>
 <ul class="keys" id="keys"></ul>
 <p class="note" id="legend"></p>
