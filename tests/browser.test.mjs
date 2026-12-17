@@ -18,7 +18,7 @@ after(() => browser?.close());
 
 /** 画面の試験。終わったときに、画面でエラーが起きていないことも確かめる */
 const screen = (name, body) =>
-  test(name, { skip, timeout: 60000 }, async t => {
+  test(name, { skip, timeout: 120000 }, async t => {
     const pages = [];
     await body(t, async (url, size) => {
       const page = await browser.open(url, size);

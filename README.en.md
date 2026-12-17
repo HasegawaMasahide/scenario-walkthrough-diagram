@@ -82,25 +82,12 @@ You can hand the URL to your agent and let it do the rest. The steps it follows 
 
 > Install https://github.com/HasegawaMasahide/scenario-walkthrough-diagram as a skill
 
-To install it yourself, pick the part for your agent.
-
-**Codex, Gemini CLI, GitHub Copilot, Cursor, and OpenCode**
-
-They all read skills from `~/.agents/skills/`, so one copy serves them all.
-
-```sh
-git clone https://github.com/HasegawaMasahide/scenario-walkthrough-diagram "$HOME/.agents/skills/scenario-walkthrough-diagram"
-```
-
-**Claude Code**
-
-Run this inside Claude Code (2.1.275 or later).
+To install it yourself, follow step 1 of the [quick start](#quick-start). One copy in `~/.agents/skills/` serves Codex, Gemini CLI, GitHub Copilot, Cursor, and OpenCode.
+For Claude Code, there is also a plugin. Run this inside Claude Code (2.1.275 or later).
 
 ```
 /plugin install scenario-walkthrough-diagram --marketplace HasegawaMasahide/scenario-walkthrough-diagram
 ```
-
-A `git clone` into `~/.claude/skills/scenario-walkthrough-diagram` works too, without the plugin.
 
 To use it in one project only, put it under `.agents/skills/` in that project (`.claude/skills/` for Claude Code).
 For Cursor, this follows its documentation and has not been tried. The others were seen to find the skill.
@@ -134,31 +121,23 @@ What you write is not sent to a server. The code runs in a sandboxed frame that 
 
 ## Edit on your machine while talking to your agent
 
-You can open a model file on your machine in the browser and edit it there.
-
-```sh
-node "$HOME/.agents/skills/scenario-walkthrough-diagram/scripts/walkthrough.mjs" edit order.model.mjs
-```
-
-If you put the skill somewhere else, change the path. A plugin is kept in a place that is hard to find, so it is easier to ask your agent to "open this in the live editor".
-
-In general, the agent in the chat can read the folder you run the command in, the folder of the model, and the folder of this skill. To make a diagram from a spec or code, run the command in the folder that holds them.
+The command in step 2 of the [quick start](#quick-start) opens a model file on your machine in the browser. You can also ask your agent to "open this in the live editor", which is easier if you installed the plugin.
 
 ![Asking the agent for a change from the chat (the conversation is a sample)](docs/local-editor.en.png)
 
 The left side switches between a chat with your agent, the code, and the check results. On the right you can drag nodes and edges and double-click a text to edit it.
 Every change goes to the same file, and the diagram and the check results follow right away. You can undo each of the agent's changes.
-If the file does not exist, you start from a small template. Describe the diagram you want in the chat.
 
 The chat uses an agent installed on your machine. Sign in to it in a terminal first.
 If you have more than one, choose with `--agent` at the end, for example `--agent gemini`. The names are `claude`, `codex`, `gemini`, `copilot`, `cursor`, and `opencode`. Any other agent that speaks the [Agent Client Protocol](https://agentclientprotocol.com/) works too if you give the command that starts it.
 With Claude Code, you can also choose the AI model. If you open the editor in the middle of a session, the chat continues from it, and Finish takes what you decided back to the original session.
 What each one needs, the versions that were checked, and how their permissions differ are in [references/guide.en.md](references/guide.en.md#agents-for-the-chat).
 
+- In general, the agent in the chat can read the folder you run the command in, the folder of the model, and the folder of this skill. To make a diagram from a spec or code, run the command in the folder that holds them.
 - The agent can only write to the model file you opened. Writing to other files and running commands that change files are refused. Actions that an agent takes without asking cannot be stopped ([details](references/guide.en.md#agents-for-the-chat)).
 - The code in a model runs only inside the browser sandbox here. `check` and `build`, on the other hand, run the model directly in Node.js. If you do not know where a model came from, look at it here or on the demo page first.
 - The server can only be reached from this computer. Apart from what goes to the agent when you use the chat, your model is not sent anywhere.
-- The page has only been checked on Linux with Chromium. Automated tests cover the server on Windows and macOS as well.
+- Automated tests cover the page and the server in Chrome on Linux, Windows, and macOS. Firefox and Safari have not been tried.
 
 ## What the diagrams can do
 
@@ -188,18 +167,11 @@ Switch the language at the top right.
 | Path | Contents |
 |---|---|
 | `SKILL.md` | Instructions for the agent |
-| `AGENTS.md` | For agents: how to install the skill, and the rules for changing this repository |
-| `.claude-plugin/` | Lets Claude Code install the skill as a plugin |
-| `references/concept.en.md` | Why the diagrams work this way |
-| `references/terms.en.md` | Terms |
-| `references/guide.en.md` | Guide to the features in detail |
-| `references/model.d.ts` | Format of a model |
+| `AGENTS.md` | For agents: how to install the skill, the rules for changing this repository, and what each file does |
+| `references/` | The thinking behind the diagrams, terms, a detailed guide, and the format of a model |
 | `scripts/walkthrough.mjs` | Checks a model, writes the HTML, and starts the local live editor |
-| `assets/` | Drawing code and template |
 | `examples/` | Example models |
-| `docs/` | Demo page and live editor (GitHub Pages) |
-| `scripts/site.mjs` | Rebuilds `docs/`. Run it after changing `assets/` or `examples/` |
-| `tests/` | Tests. Run `node --test "tests/*.test.mjs"` |
+| `docs/` | Demo page (GitHub Pages), built from `assets/` and `examples/` |
 
 ## What it can and cannot tell you
 

@@ -231,6 +231,14 @@ test('1往復ごとのやりとりと、終わるときの差分を、標準出�
   assert.equal(read(model), src);
 });
 
+test('返事に制御文字があっても、端末には届かない', async t => {
+  const { dir, model } = workspace(t);
+  const e = await editor(t, model, claude(dir));
+  await e.talk('色\x1b[2J');
+  assert.match(e.output(), /赤\[31m字/);
+  assert.doesNotMatch(e.output(), /[\x00-\x08\x0b-\x1f\x7f]/);
+});
+
 test('何も変えずに終わったら、そう書く。作業中は終われない', async t => {
   const { dir, model } = workspace(t);
   const e = await editor(t, model, claude(dir));

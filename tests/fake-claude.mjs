@@ -53,6 +53,7 @@ if (prompt.startsWith('失敗')) {
   process.exit(1);
 }
 if (prompt.startsWith('長い')) await new Promise(r => setTimeout(r, 60000));
+if (prompt.startsWith('色')) say('\x1b[2J\x1b]0;題名\x07赤\x1b[31m字');
 if (prompt.startsWith('変えて')) await write(s => s.replaceAll('120円', '150円'));
 if (prompt.startsWith('実行'))
   await write(s =>

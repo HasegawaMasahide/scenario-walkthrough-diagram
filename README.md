@@ -84,25 +84,12 @@ Node.jsが必要です（動作を確かめたのはv22です）。外部パッ�
 
 > https://github.com/HasegawaMasahide/scenario-walkthrough-diagram をスキルとして入れて
 
-自分で入れるなら、使うエージェントに合わせて次のようにします。
-
-**Codex、Gemini CLI、GitHub Copilot、Cursor、OpenCode**
-
-どれも `~/.agents/skills/` のスキルを読むので、1回置けば全部で使えます。
-
-```sh
-git clone https://github.com/HasegawaMasahide/scenario-walkthrough-diagram "$HOME/.agents/skills/scenario-walkthrough-diagram"
-```
-
-**Claude Code**
-
-Claude Codeの中で次を実行します（2.1.275以降）。
+自分で入れるなら、[クイックスタート](#クイックスタート)の1のとおりに置きます。`~/.agents/skills/` に1回置けば、Codex、Gemini CLI、GitHub Copilot、Cursor、OpenCodeの全部で使えます。
+Claude Codeでは、プラグインとしても入れられます。Claude Codeの中で次を実行します（2.1.275以降）。
 
 ```
 /plugin install scenario-walkthrough-diagram --marketplace HasegawaMasahide/scenario-walkthrough-diagram
 ```
-
-プラグインにせず、`~/.claude/skills/scenario-walkthrough-diagram` に `git clone` しても使えます。
 
 特定のプロジェクトだけで使うなら、プロジェクトの中の `.agents/skills/`（Claude Codeは `.claude/skills/`）に置きます。
 Cursorで読み込めるかは、公式の文書で確かめただけです。ほかは、実際に見つかることを確かめました。
@@ -139,31 +126,23 @@ node scripts/walkthrough.mjs build examples/price-cache.model.mjs
 
 ## 手元で、話しながら直す
 
-手元のモデルのファイルを、ブラウザで開いて直せます。
-
-```sh
-node "$HOME/.agents/skills/scenario-walkthrough-diagram/scripts/walkthrough.mjs" edit order.model.mjs
-```
-
-スキルを別の場所に置いたなら、パスをその場所に変えます。プラグインとして入れたときは場所が分かりにくいので、エージェントに「ライブエディターで開いて」と頼むほうが簡単です。
-
-会話欄のエージェントが読めるのは、基本的に、コマンドを実行したフォルダ、モデルのあるフォルダ、このスキルのフォルダです。仕様書やコードをもとに図を作るなら、それがあるフォルダで実行してください。
+[クイックスタート](#クイックスタート)の2のコマンドで、手元のモデルのファイルをブラウザで開いて直せます。エージェントに「ライブエディターで開いて」と頼んでも開きます。プラグインとして入れたときは、こちらが簡単です。
 
 ![会話欄からエージェントに頼み、図が変わったところ（会話は見本）](docs/local-editor.png)
 
 左の欄で、エージェントに言葉で頼む、コードを直す、チェックの結果を見る、を切り替えられます。右の図では、ノードとエッジをドラッグで動かし、テキストをダブルクリックで直せます。
 どの方法で直しても同じファイルに保存され、図とチェックの結果がすぐ変わります。エージェントの変更は、1回ごとに取り消せます。
-ファイルがなければ、小さなひな形から始まります。作りたい図を、会話欄に書いてください。
 
 会話には、手元に入っているエージェントを使います。先に端末でログインしておいてください。
 複数入っているなら、`--agent gemini` のように末尾に付けて選べます。選べるのは `claude`、`codex`、`gemini`、`copilot`、`cursor`、`opencode` です。[Agent Client Protocol](https://agentclientprotocol.com/) で話すほかのエージェントも、起動するコマンドを書けば使えます。
 Claude Codeでは、使うAIモデルも選べます。相談や実装の途中で開けば、それまでの会話を引き継ぎ、「終わる」を押すと、決めたことを元の会話に持ち帰れます。
 それぞれに要るもの、確かめた版、権限の違いは [references/guide.md](references/guide.md#会話に使うエージェント) にあります。
 
+- 会話欄のエージェントが読めるのは、基本的に、コマンドを実行したフォルダ、モデルのあるフォルダ、このスキルのフォルダです。仕様書やコードをもとに図を作るなら、それがあるフォルダで実行してください。
 - エージェントが書き換えられるのは、開いているモデルのファイルだけです。ほかのファイルへの書き込みと、ファイルを変えるコマンドは断ります。ただし、エージェントが尋ねずに行う操作は止められません（[詳しい説明](references/guide.md#会話に使うエージェント)）。
 - モデルのコードは、ブラウザのサンドボックスの中だけで動きます。いっぽう `check` と `build` は、モデルをNode.jsでそのまま実行します。出所の分からないモデルは、先にこの画面かデモページで中を確かめてください。
 - サーバーはこのパソコンの中からだけ開けます。モデルの中身は、会話欄で頼んだときにエージェントへ渡るほかは、外に送られません。
-- 画面を確かめたのは、LinuxとChromiumの組み合わせだけです。サーバーの動きは、WindowsとmacOSでも自動の試験で確かめています。
+- Linux、Windows、macOSのChromeで、画面とサーバーの動きを自動で試験しています。FirefoxとSafariでは試していません。
 
 ## 図でできること
 
@@ -193,18 +172,11 @@ Claude Codeでは、使うAIモデルも選べます。相談や実装の途中�
 | 場所 | 内容 |
 |---|---|
 | `SKILL.md` | エージェントへの手順 |
-| `AGENTS.md` | エージェント向けの、導入の手順とリポジトリを直すときの決まり |
-| `.claude-plugin/` | Claude Codeのプラグインとして入れるための定義 |
-| `references/concept.md` | この表現方法の考え方（英語版は `concept.en.md`） |
-| `references/terms.md` | 用語（英語版は `terms.en.md`） |
-| `references/guide.md` | 使い方の詳しい説明（英語版は `guide.en.md`） |
-| `references/model.d.ts` | モデルの書式 |
+| `AGENTS.md` | エージェント向けの、導入の手順とリポジトリを直すときの決まり。ファイルごとの役割もここにある |
+| `references/` | 考え方、用語、詳しい使い方、モデルの書式 |
 | `scripts/walkthrough.mjs` | チェック、HTMLの書き出し、ローカルのライブエディターの起動 |
-| `assets/` | 描画のプログラムとテンプレート |
 | `examples/` | モデルの例 |
-| `docs/` | デモページとライブエディター（GitHub Pages） |
-| `scripts/site.mjs` | `docs/` を作り直す。`assets/` か `examples/` を変えたら実行する |
-| `tests/` | 試験。`node --test "tests/*.test.mjs"` で実行する |
+| `docs/` | デモページ（GitHub Pages）。`assets/` と `examples/` から作る |
 
 ## 確かめられること、確かめられないこと
 

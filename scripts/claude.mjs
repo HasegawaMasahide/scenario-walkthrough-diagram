@@ -21,17 +21,25 @@ export function claude({ file, path, cwd, session, hook }) {
   let usual = null; // 指定しなかったときに使われたモデル
   let pinned = false; // 直前の依頼で、モデルを指定したか
 
-  /** 利用者の設定にある既定のモデル。/cost は手元だけで処理されるので、使う量は増えない */
+  /**
+   * 利用者の設定にある既定のモデル。会話を始めるときの知らせに書いてあるので、読めたらすぐ止める。
+   * /cost は手元だけで処理され、使う量は増えない。もし依頼として扱われても、道具は何も使えない
+   */
   const configured = () =>
     new Promise(done => {
-      const child = start(file, ['-p', '--output-format', 'stream-json', '--verbose', '--no-session-persistence'], {
-        cwd,
-      });
+      const quiet = ['--no-session-persistence', '--strict-mcp-config', '--permission-mode', 'dontAsk', '--tools', ''];
+      const child = start(file, ['-p', '--output-format', 'stream-json', '--verbose', ...quiet], { cwd });
       let out = '';
       child.on('error', () => done('default'));
       child.stdin.on('error', () => {});
-      child.stdout.setEncoding('utf8').on('data', d => (out += d));
-      child.on('close', () => done(/"subtype":"init".*?"model":"([^"]+)"/.exec(out)?.[1] ?? 'default'));
+      child.stdout.setEncoding('utf8').on('data', d => {
+        out += d;
+        const found = /"subtype":"init".*?"model":"([^"]+)"/.exec(out)?.[1];
+        if (!found) return;
+        done(found);
+        stop(child);
+      });
+      child.on('close', () => done('default'));
       child.stdin.end('/cost');
     });
 

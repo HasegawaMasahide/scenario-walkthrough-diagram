@@ -9,6 +9,7 @@ import { changedLines, diff, openDocument } from './document.mjs';
 import { kit, read } from './kit.mjs';
 
 const LIMIT = 4e6;
+const visible = s => s.replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '');
 const SAY = {
   ja: {
     made: f => `${f} がなかったので、小さなひな形から作った`,
@@ -68,7 +69,8 @@ export async function edit({
   idle = 30,
 }) {
   const say = SAY[lang],
-    log = s => console.log(s);
+    // 返事やファイルの中の制御文字で、端末の表示を書き換えさせない
+    log = s => console.log(visible(s));
   if (!existsSync(path)) {
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, read('examples', lang === 'en' ? 'stock.en.model.mjs' : 'stock.model.mjs'));
@@ -384,7 +386,7 @@ export async function edit({
       () => {
         doc.refresh();
         doc.close();
-        process.stdout.write(total(), () => process.exit(0));
+        process.stdout.write(visible(total()), () => process.exit(0));
       },
       busy ? 800 : 100,
     );

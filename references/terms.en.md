@@ -56,6 +56,7 @@ These are the names for the parts of a diagram. The documents, the page, the che
 | Term | 日本語 | Meaning |
 |---|---|---|
 | **model** | モデル | The data for the diagram and its scenarios, in `<topic>.model.mjs` |
+| **AI model** | AIモデル | What the agent in the chat runs on, such as Sonnet or Opus. Always say "AI model", to keep it apart from the model of the diagram |
 | **check** | チェック | Looking for mistakes in the model and for orders with an inconsistent result |
 | **ERROR** | エラー | A problem that has to be fixed before the HTML can be written |
 | **WARNING** | 警告 | Something for a person to look at and decide |
