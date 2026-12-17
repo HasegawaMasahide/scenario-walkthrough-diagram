@@ -39,6 +39,12 @@ If there is already an architecture diagram, follow it. That means the layout, a
 
 There is one conflict. If the original uses color for the kind of edge, such as HTTP or SQL, that color competes with the highlight. Painting the current edge in another color would hide its kind. So the colors of styles never change, and a band in the color of the flow goes around the edge and the box of the current step. The color of the edge tells you the kind, and the band tells you the current step.
 
+## Touching up the layout
+
+The AI chooses the positions of the nodes when it writes the model. The result is usually readable, but it may not match what people find easy to look at. Asking for changes in words, such as "a little to the right", tends to take many rounds.
+
+So people can move boxes and edges on the page. The result is written back to the model and not kept in a separate place. If it were separate, the next change by the AI would either lose the touch-up or leave an old layout behind.
+
 ## What goes inside the diagram
 
 The content of the current step (the event of a transition, or the content of a message) goes next to the highlighted edge. In a table outside the diagram, it would send the reader's eyes back and forth. When you move step by step, only the current one is shown, because a request and its response often use the same edge.

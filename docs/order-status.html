@@ -40,7 +40,11 @@ svg text{font-size:14px;fill:var(--ink)}svg .s{font-size:12px;fill:var(--sub)}sv
 dl{display:grid;grid-template-columns:auto 1fr;gap:4px 20px;margin:14px 0 0;padding:12px 0 0;border-top:1px solid var(--rule)}
 dt{color:var(--sub)}dd{margin:0}.bad{color:var(--danger)}
 .live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-@media print{button{display:none}}
+.adjust{margin:0 0 10px;font-size:13px;color:var(--sub)}.adjust:empty{display:none}.adjust p{margin:0 0 8px}.adjust button{font-size:13px;padding:3px 11px}.adjust>button{display:block;margin-left:auto}
+.adjust textarea{display:block;width:100%;margin:8px 0 0;padding:8px 10px;font:12px/1.6 ui-monospace,Consolas,Menlo,monospace;color:var(--ink);background:var(--card);border:1px solid var(--rule);border-radius:8px;resize:vertical}
+.grips [data-grip]{touch-action:none;outline:0}.grips path{fill:none;stroke:transparent;stroke-width:16;pointer-events:stroke}.grips rect{fill:transparent;stroke:var(--f0);stroke-dasharray:3 3;cursor:move}.grips .ns{cursor:ns-resize}.grips .ew{cursor:ew-resize}
+.grips path:hover,.grips path:focus-visible{stroke:var(--f0);stroke-opacity:.3}.grips rect:hover,.grips rect:focus-visible{stroke-width:2.5;stroke-dasharray:none}.grips circle{fill:var(--bg);stroke:var(--f0);stroke-width:1.5;pointer-events:none}.grips .guide{stroke:var(--f0);stroke-width:1;pointer-events:none}
+@media print{button,.adjust{display:none}}
 </style>
 </head>
 <body>
@@ -48,6 +52,7 @@ dt{color:var(--sub)}dd{margin:0}.bad{color:var(--danger)}
 <div class="row bar top"><h1 id="title"></h1><div class="row" id="langs"></div></div><p class="lead" id="lead"></p>
 <div class="row bar"><div class="row" id="scenarios"></div><div class="row"><div id="modes"></div><div id="views"></div></div></div>
 <div id="stage"></div>
+<div class="adjust" id="adjust"></div>
 <ul class="keys" id="keys"></ul>
 <p class="note" id="legend"></p>
 <div id="panel"></div>
@@ -67,6 +72,8 @@ const UI = {
     live: (a, b, t) => `${a}から${b}へ、${t}`,
     legendMulti: '太い線が、それぞれの流れの現在のステップ。', legendSingle: '太い線が現在のステップ。', legendMultiBand: '色の帯が付いた太い線が、それぞれの流れの現在のステップ。', legendBand: '色の帯が付いた太い線が現在のステップ。', legendWait: '点線の丸は待ち合わせ中。', legendAsync: '破線は非同期。', legendUnused: '薄い部分は、このシナリオでは使わない。', legendRoles: '背景に色の付いた行は、いま使っている役割。',
     legendAll: '全ステップを重ねて表示。', legendPick: '一覧で選んだステップを重ねて表示。', legendRolesShown: '背景に色の付いた行は、表示中のステップが使う役割。', legendChange: '箱の中の矢印は、表示中のステップによる値の変化。', legendCompact: '番号だけの線は、内容を下の一覧で示す。', legendFill: '「ステップごと」で進めていない分の順序は、上の流れから順に補っている。',
+    adjust: '配置を調整', adjustEnd: '調整を終える', adjustUndo: '配置を1つ戻す', adjustReset: '配置をすべて戻す', adjustCopy: '変更をコピー', adjustCopied: 'コピーした', adjustSave: 'HTMLを保存', adjustList: '配置の変更', gripNode: n => `箱：${n}`, gripEdge: (a, b) => `線：${a}から${b}`,
+    adjustHelp: '箱と線をドラッグで動かす。線をダブルクリックすると、曲げ方が変わる。キーボードなら、Tabで選び、矢印キーで動かし、Enterで曲げ方を変える。', adjustKeep: 'この画面を閉じると元に戻る。残すには、次の変更をモデルに写すか、HTMLを保存する。変更の文は、そのままClaudeに渡せる。', adjustLive: '動かすと、モデルのコードも書き換わる。', adjustHead: t => `「${t}」の配置の変更。モデルの次の値を書き換える`,
     noScenario: (id, all) => `シナリオ ${id} はない。使えるのは ${all}`, noChapter: (id, all) => `章 ${id} はない。使えるのは ${all || '（chapters が未定義）'}`,
     deadlock: '互いに待ち続けて進めない', noStep: (s, r) => `「${s}」に ${r} というステップはない`, tooMany: n => `状態が${n}を超えた。流れかステップを減らす`, badRoute: (k, r) => `線 ${k} の route「${r}」は使えない`,
   },
@@ -79,6 +86,8 @@ const UI = {
     live: (a, b, t) => `${a} to ${b}: ${t}`,
     legendMulti: 'Thick lines show the current step of each flow.', legendSingle: 'The thick line shows the current step.', legendMultiBand: 'Thick lines with a colored band show the current step of each flow.', legendBand: 'The thick line with a colored band shows the current step.', legendWait: 'A dotted circle is a flow that is waiting.', legendAsync: 'Dashed lines are asynchronous.', legendUnused: 'Faded parts are not used in this scenario.', legendRoles: 'Rows with a colored background are the roles in use.',
     legendAll: 'All steps are shown together.', legendPick: 'The steps selected in the list are shown together.', legendRolesShown: 'Rows with a colored background are the roles used by the steps shown.', legendChange: 'Arrows inside boxes are changes made by the steps shown.', legendCompact: 'Where an edge has only numbers, see the list below.', legendFill: 'Steps you have not advanced yet are added in order from the first flow.',
+    adjust: 'Adjust layout', adjustEnd: 'Done', adjustUndo: 'Undo move', adjustReset: 'Reset layout', adjustCopy: 'Copy changes', adjustCopied: 'Copied', adjustSave: 'Save HTML', adjustList: 'Changes to the layout', gripNode: n => `Box: ${n}`, gripEdge: (a, b) => `Edge: ${a} to ${b}`,
+    adjustHelp: 'Drag boxes and edges. Double-click an edge to change how it bends. With a keyboard, select with Tab, move with the arrow keys, and press Enter to change the bend.', adjustKeep: 'Closing this page discards the changes. To keep them, copy them into the model or save the HTML. You can also paste them to Claude.', adjustLive: 'Moving things also updates the code of the model.', adjustHead: t => `Layout changes for "${t}". Set these values in the model`,
     noScenario: (id, all) => `No scenario ${id}. Available: ${all}`, noChapter: (id, all) => `No chapter ${id}. Available: ${all || '(no chapters defined)'}`,
     deadlock: 'Stuck: the flows wait for each other forever', noStep: (s, r) => `"${s}" has no step ${r}`, tooMany: n => `More than ${n} states. Use fewer flows or steps`, badRoute: (k, r) => `Edge ${k}: route "${r}" is not supported`,
   },
@@ -278,10 +287,10 @@ function suggest(sc) {
 function route(model, key, i = null, n = 1) {
   const e = model.edges[key], a = model.nodes[e.from], b = model.nodes[e.to], A = box(a), B = box(b);
   const [sa, sb] = e.shift ?? [0, 0], off = i === null || n === 1 ? 0 : (i - (n - 1) / 2) * FLOW_GAP;
-  let p;
+  let p, kind = null;
   if (e.from === e.to) p = [[a.x - 20, A.y], [a.x - 20, A.y - 30], [a.x + 20, A.y - 30], [a.x + 20, A.y]];
   else {
-    const kind = e.route ?? (Math.abs(a.y - b.y) < Math.min(A.h, B.h) / 2 ? 'h' : Math.abs(a.x - b.x) < Math.min(A.w, B.w) / 2 ? 'v' : 'hv');
+    kind = e.route ?? (Math.abs(a.y - b.y) < Math.min(A.h, B.h) / 2 ? 'h' : Math.abs(a.x - b.x) < Math.min(A.w, B.w) / 2 ? 'v' : 'hv');
     const r = b.x > a.x, d = b.y > a.y, ax = r ? A.x + A.w : A.x, bx = r ? B.x : B.x + B.w, ay = d ? A.y + A.h : A.y, by = d ? B.y : B.y + B.h;
     if (kind === 'h') { const y = a.y + sa; p = [[ax, y], [bx, y]]; }
     else if (kind === 'v') { const x = a.x + sa; p = [[x, ay], [x, by]]; }
@@ -296,12 +305,12 @@ function route(model, key, i = null, n = 1) {
   seg.forEach(s => { for (const k of [s.k, s.k + 1]) pts[k][s.h ? 1 : 0] += off; });
   const gap = 4, trim = (u, v) => { const L = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1; return [u[0] + (v[0] - u[0]) / L * gap, u[1] + (v[1] - u[1]) / L * gap]; };
   const N = pts.length, first = trim(pts[0], pts[1]), last = trim(pts[N - 1], pts[N - 2]); pts[0] = first; pts[N - 1] = last;
-  const s = seg[e.labelOn ?? seg.reduce((m, x) => (x.h && !seg[m].h) || (x.h === seg[m].h && x.len > seg[m].len) ? x.k : m, 0)];
+  const s = seg[e.labelOn] ?? seg[seg.reduce((m, x) => (x.h && !seg[m].h) || (x.h === seg[m].h && x.len > seg[m].len) ? x.k : m, 0)];
   const u = pts[s.k], v = pts[s.k + 1], k = i ?? 0, below = e.labelSide ? e.labelSide === 'below' || e.labelSide === 'right' : k % 2 === 1, lv = Math.floor(k / 2);
   const [dx, dy] = e.labelShift ?? [0, 0];
   const at = s.h ? { x: (u[0] + v[0]) / 2 + dx, y: u[1] + (below ? 19 + lv * 17 : -9 - lv * 17) + dy, anchor: 'middle' }
     : { x: u[0] + (below ? 10 : -10) + dx, y: (u[1] + v[1]) / 2 + 5 + lv * 17 + dy, anchor: below ? 'start' : 'end' };
-  return { d: 'M' + pts.map(q => q.map(x => Math.round(x * 10) / 10).join(' ')).join('L'), pts, label: at, line: { h: s.h, at: s.h ? u[1] : u[0], mid: s.h ? (u[0] + v[0]) / 2 + dx : (u[1] + v[1]) / 2 + 5 + dy }, below };
+  return { d: 'M' + pts.map(q => q.map(x => Math.round(x * 10) / 10).join(' ')).join('L'), pts, label: at, line: { h: s.h, at: s.h ? u[1] : u[0], mid: s.h ? (u[0] + v[0]) / 2 + dx : (u[1] + v[1]) / 2 + 5 + dy }, below, kind };
 }
 const labelBox = (at, text) => { const w = textWidth(text); return { x: at.anchor === 'middle' ? at.x - w / 2 : at.anchor === 'end' ? at.x - w : at.x, y: at.y - 12, w, h: 15 }; };
 
@@ -337,6 +346,120 @@ function participants(model, sc) {
   return seen.map(node => ({ node }));
 }
 const column = (cols, node, flowId) => { const i = cols.findIndex(c => c.node === node && c.flow === flowId); return i >= 0 ? i : cols.findIndex(c => c.node === node && !c.flow); };
+// 配置の調整。箱と線を大まかに動かし、モデルの x、y、route、shift、at に書き戻す
+// Adjusting the layout. Moves boxes and edges roughly, and writes x, y, route, shift, and at back to the model
+
+
+const copy = x => JSON.parse(JSON.stringify(x)), near = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const holds = (b, [x, y], pad) => x > b.x + pad && x < b.x + b.w - pad && y > b.y + pad && y < b.y + b.h - pad;
+
+/** 動かす前の値 */
+const baseOf = model => ({
+  nodes: Object.fromEntries(Object.entries(model.nodes).map(([k, n]) => [k, { x: n.x, y: n.y }])),
+  edges: Object.fromEntries(Object.entries(model.edges).map(([k, e]) => [k, { route: e.route, shift: e.shift, at: e.at }])),
+});
+/** 変更（layout）を、動かす前の値に重ねてモデルに当てる */
+function place(model, base, layout) {
+  for (const g of ['nodes', 'edges']) for (const k in model[g]) Object.assign(model[g][k], base[g][k], layout[g][k]);
+}
+/** 元の値と同じものを除く */
+function prune(base, layout) {
+  for (const g of ['nodes', 'edges']) for (const k in layout[g]) {
+    const same = (p, v) => JSON.stringify(v) === JSON.stringify(base[g][k][p] ?? (p === 'shift' ? [0, 0] : undefined)), c = layout[g][k];
+    if (g === 'nodes' ? same('x', c.x) && same('y', c.y) : (Object.keys(c).forEach(p => same(p, c[p]) && delete c[p]), !Object.keys(c).length)) delete layout[g][k];
+  }
+  return layout;
+}
+
+/** 線が、両端の箱の辺から外へ出て、相手の箱に外から届いているか */
+function reaches(model, k) {
+  const e = model.edges[k]; if (e.from === e.to) return true;
+  const p = route(model, k).pts, n = p.length - 1, A = box(model.nodes[e.from]), B = box(model.nodes[e.to]), way = (u, v) => { const L = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1; return [(v[0] - u[0]) / L * 8, (v[1] - u[1]) / L * 8]; };
+  const a = way(p[0], p[1]), b = way(p[n - 1], p[n]);
+  return holds(A, [p[0][0] - a[0], p[0][1] - a[1]], 3) && holds(B, [p[n][0] + b[0], p[n][1] + b[1]], 3) && p.slice(1, n).every(q => !holds(A, q, -6) && !holds(B, q, -6)) && p.slice(1).every((q, i) => Math.hypot(q[0] - p[i][0], q[1] - p[i][1]) >= 10);
+}
+/** 2つの箱の間で使える曲げ方の候補 */
+function bends(model, k) {
+  const e = model.edges[k], a = model.nodes[e.from], b = model.nodes[e.to], A = box(a), B = box(b), mid = (p, s) => Math.round((b[p] > a[p] ? A[p] + A[s] + B[p] : A[p] + B[p] + B[s]) / 20) * 10;
+  const overlap = (p, s) => { const lo = Math.max(A[p], B[p]) + 8, hi = Math.min(A[p] + A[s], B[p] + B[s]) - 8; return lo > hi ? null : [Math.round(near(a[p], lo, hi) - a[p]), 0]; };
+  const all = [{ route: 'h', shift: overlap('y', 'h') }, { route: 'v', shift: overlap('x', 'w') }, { route: 'hv', shift: [0, 0] }, { route: 'vh', shift: [0, 0] }, { route: 'hvh', shift: [0, 0], at: mid('x', 'w') }, { route: 'vhv', shift: [0, 0], at: mid('y', 'h') }];
+  const now = { route: e.route, shift: e.shift, at: e.at }, ok = all.filter(c => c.shift && (Object.assign(e, c), reaches(model, k)));
+  Object.assign(e, now); return ok;
+}
+/** 箱を動かして線が届かなくなったら、届く曲げ方に直す */
+function mend(model, k) {
+  if (reaches(model, k)) return null;
+  const e = model.edges[k], now = e.shift; e.shift = [0, 0]; const straight = reaches(model, k); e.shift = now;
+  return straight ? { shift: [0, 0] } : plainer(model, k, bends(model, k)[0]);
+}
+/** 位置から決まる曲げ方と同じなら、route は書かない */
+function plainer(model, k, c) {
+  if (!c || model.edges[k].route) return c ?? null;
+  const { route: kind, ...rest } = c; return kind === route(model, k).kind ? rest : c;
+}
+
+/** 大まかに置いても揃うように、他の箱の中心か、10刻みの位置に合わせる */
+function snap(model, k, x, y) {
+  const fit = (v, p) => { const o = Object.keys(model.nodes).filter(j => j !== k).map(j => model.nodes[j][p]).sort((m, n) => Math.abs(m - v) - Math.abs(n - v))[0]; return o != null && Math.abs(o - v) <= 12 ? [o, true] : [Math.round(v / 10) * 10, false]; };
+  const [X, gx] = fit(x, 'x'), [Y, gy] = fit(y, 'y'); return { x: X, y: Y, guide: { x: gx ? X : null, y: gy ? Y : null } };
+}
+function moveNode(model, base, layout, k, x, y) {
+  const next = copy(layout); next.nodes[k] = { x, y }; place(model, base, next);
+  for (const j in model.edges) if ([model.edges[j].from, model.edges[j].to].includes(k)) { const c = mend(model, j); if (c) next.edges[j] = { ...next.edges[j], ...c }; }
+  place(model, base, next); return prune(base, next);
+}
+/** 線の i 番目の線分を、向きに直角に d だけ動かす。箱に届かなくなる位置なら null */
+function moveEdge(model, base, layout, k, i, d) {
+  place(model, base, layout);
+  const next = copy(layout), e = model.edges[k], n = route(model, k).pts.length - 1, c = next.edges[k] = { ...next.edges[k] };
+  if (n === 3 && i === 1) { const p = route(model, k).pts[1]; c.at = Math.round(((e.at ?? p[route(model, k).kind === 'hvh' ? 0 : 1]) + d) / 10) * 10; }
+  else { const s = [...e.shift ?? [0, 0]], v = Math.round((s[i ? 1 : 0] + d) / 5) * 5; s[i ? 1 : 0] = v; c.shift = s; }
+  place(model, base, next); if (!reaches(model, k)) return null;
+  return prune(base, next);
+}
+/** 曲げ方を次の候補に変える */
+function turnEdge(model, base, layout, k) {
+  place(model, base, layout);
+  const all = bends(model, k), c = all[(all.findIndex(x => x.route === route(model, k).kind) + 1) % all.length], next = copy(layout); if (!c) return null;
+  next.edges[k] = { ...next.edges[k], ...c }; place(model, base, next); return prune(base, next);
+}
+
+const literal = v => Array.isArray(v) ? `[${v.join(', ')}]` : typeof v === 'string' ? `'${v}'` : String(v);
+/** 変更を、モデルのキーで書いた一覧にする */
+const listLayout = layout => ['nodes', 'edges'].flatMap(g => Object.entries(layout[g]).map(([k, c]) => `${g}.${k}: ${Object.entries(c).map(([p, v]) => `${p}: ${literal(v)}`).join(', ')}`)).join('\n');
+
+/** モデルの文章のうち、変わった値だけを書き換える。書き方が特殊で場所が分からなければ null */
+function patchLayout(src, layout) {
+  // 文字列か注釈の始まりなら、その終わりの次の位置を返す
+  const pass = i => {
+    const c = src[i], d = src[i + 1]; let j = i + 1;
+    if (c === '/' && d === '/') return (j = src.indexOf('\n', i)) < 0 ? src.length : j;
+    if (c === '/' && d === '*') return (j = src.indexOf('*/', i + 2)) < 0 ? src.length : j + 2;
+    if (!'\'"`'.includes(c)) return i;
+    for (; j < src.length && src[j] !== c; j++) if (src[j] === '\\') j++; else if (c === '`' && src[j] === '$' && src[j + 1] === '{') j = close(j + 1) - 1;
+    return j + 1;
+  };
+  const step = i => { const j = pass(i); return j !== i ? j : '([{'.includes(src[i]) ? close(i) : i + 1; };
+  const close = i => { for (let j = i + 1; j < src.length; j = step(j)) if (')]}'.includes(src[j])) return j + 1; throw new Error('unclosed'); };
+  const members = open => {
+    const out = {}, end = close(open) - 1; if (src[open] !== '{') throw new Error('not an object');
+    for (let j = open + 1; j < end;) {
+      if (/[\s,]/.test(src[j])) { j++; continue; }
+      if (src[j] === '/') { j = step(j); continue; }
+      const m = /^(?:([\p{L}_$][\p{L}\p{N}_$]*)|'([^'\\]*)'|"([^"\\]*)"|(\d+))\s*:\s*/u.exec(src.slice(j, j + 200)), from = j + (m?.[0].length ?? 0); let to = from;
+      let solid = from; // 後ろの空白と注釈は値に含めない
+      while (to < end && src[to] !== ',') { const j = step(to); if (!/\s/.test(src[to]) && !/^\/[/*]/.test(src.slice(to, to + 2))) solid = j; to = j; }
+      if (m) out[m[1] ?? m[2] ?? m[3] ?? m[4]] = { from, to: solid };
+      j = Math.max(to, j + 1);
+    }
+    return out;
+  };
+  try {
+    const root = /^(?:export default|return) *\{/m.exec(src), top = members(root.index + root[0].length - 1), edits = [];
+    for (const g of ['nodes', 'edges']) { const all = members(top[g].from); for (const k in layout[g]) { const own = members(all[k].from), end = Math.max(...Object.values(own).map(m => m.to)), add = Object.entries(layout[g][k]).filter(([p, v]) => !own[p] || !edits.push({ ...own[p], text: literal(v) })); if (add.length) edits.push({ from: end, to: end, text: add.map(([p, v]) => `, ${p}: ${literal(v)}`).join('') }); } }
+    return edits.sort((a, b) => b.from - a.from).reduce((s, e) => s.slice(0, e.from) + e.text + s.slice(e.to), src);
+  } catch { return null; }
+}
 
 const SOURCE = (() => { 'use strict';
 /** @type {import('../references/model').Model} */
@@ -399,7 +522,7 @@ return {
 })();
 const PICK = {};
 // 画面の描画と操作。計算は core.mjs の関数を使う。 / Rendering and controls. Calculations live in core.mjs.
-const params = new URLSearchParams(location.search);
+const PAGE = `<!doctype html>\n${document.documentElement.outerHTML}`, params = new URLSearchParams(location.search);
 // 出すシナリオは ?chapter=、?only=、書き出し時の指定の順に決める。図は常に全体を描く / Scenarios: ?chapter=, ?only=, then the build option. The diagram is always complete
 const MODEL = (() => {
   const asked = params.get('chapter') ? { chapter: params.get('chapter') } : params.get('only') ? { only: params.get('only').split(',') } : PICK;
@@ -410,6 +533,8 @@ const views = MODEL.views ?? (MODEL.type === 'state' ? ['graph'] : ['graph', 'se
 const detailed = Object.values(MODEL.nodes).some(n => n.sub || n.roles), hasRoles = Object.values(MODEL.nodes).some(n => n.roles);
 if (detailed) document.querySelector('main').classList.add('wide');
 let sc, hist = [], view = views[0], mode = 'step', chosen = false; const picks = new Map();
+// 配置の調整。layout はモデルからの変更、frozen は動かしている間の表示範囲 / Layout changes, and the visible area kept while dragging
+let adjusting = false, layout = { nodes: {}, edges: {} }, frozen = null, guide = null; const BASE = baseOf(MODEL), past = [], live = !!PICK.live || params.has('live');
 // モデルの styles を、描画に使う色に直す。明暗で違う色は CSS の変数にする / Resolve the styles of the model. Light and dark pairs become CSS variables
 const duo = [], paint = c => c == null ? undefined : typeof c === 'string' ? PALETTE[c] ?? c : `var(--duo${duo.push(c) - 1})`;
 const STYLES = Object.fromEntries(Object.entries(MODEL.styles ?? {}).map(([k, v]) => [k, { ...v, color: paint(v.color), fill: paint(v.fill), text: paint(v.text) }])), styleOf = x => STYLES[x?.style];
@@ -434,7 +559,7 @@ const toggle = (parent, group, options, now, set) => {
 const segmented = (parent, group, options, now, set) => { const d = document.createElement('div'); d.className = 'seg'; d.setAttribute('role', 'group'); d.setAttribute('aria-label', group); parent.appendChild(d); options.forEach(o => btn(d, o.text, () => { set(o.value); draw(); }, o.value === now)); };
 /** 値の変化を、箱の幅に収まる形で書く。長ければ最初と最後、それでも長いか、最初と最後が同じなら、最後だけ */
 const change = (chain, w) => { const c = (chain ?? []).filter((x, i, all) => !i || x !== all[i - 1]), arrow = x => x.join(' → '); return [c, ...c[0] === c.at(-1) ? [] : [[c[0], c.at(-1)]], [c.at(-1)]].map(arrow).find(t => textWidth(t, 12) <= w - 10) ?? c.at(-1); };
-const canvas = (w, h, title, x = 0, y = 0) => { const s = el($('stage'), 'svg', { viewBox: `${x} ${y} ${w} ${h}`, role: 'img', 'aria-label': title }); s.style.maxWidth = w * 1.35 + 'px'; if (detailed) s.style.minWidth = Math.max(560, Math.min(960, Math.round(w))) + 'px'; const d = el(s, 'defs'); const m = el(d, 'marker', { id: 'arw', viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 12, markerHeight: 12, markerUnits: 'userSpaceOnUse', orient: 'auto-start-reverse' }); el(m, 'path', { d: 'M2 1L8 5L2 9', fill: 'none', stroke: 'context-stroke', 'stroke-width': 1.6 }); return s; };
+const canvas = (w, h, title, x = 0, y = 0) => { const s = el($('stage'), 'svg', { viewBox: frozen ?? `${x} ${y} ${w} ${h}`, role: 'img', 'aria-label': title }); s.style.maxWidth = w * 1.35 + 'px'; if (detailed) s.style.minWidth = Math.max(560, Math.min(960, Math.round(w))) + 'px'; const d = el(s, 'defs'); const m = el(d, 'marker', { id: 'arw', viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 12, markerHeight: 12, markerUnits: 'userSpaceOnUse', orient: 'auto-start-reverse' }); el(m, 'path', { d: 'M2 1L8 5L2 9', fill: 'none', stroke: 'context-stroke', 'stroke-width': 1.6 }); return s; };
 const halo = t => { t.setAttribute('style', (t.getAttribute('style') ?? '') + ';paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round'); return t; };
 
 /** o があるときは、その中のステップを重ねて表示する。ないときは、今のステップだけを強調する */
@@ -447,10 +572,10 @@ function drawGraph(r, o) {
   const hotE = new Set(o?.items.map(l => l.step.edge)), touched = new Set(o ? o.items.flatMap(l => ends(MODEL, l.step)) : pos);
   if (o) { doneE.clear(); doneN.clear(); touched.forEach(n => doneN.add(n)); }
   // 箱の中に記述があるときは、進める前は全体を見せ、進めたら使わない部分を薄くする
-  const all0 = detailed && !(o ? o.items : hist).length, faded = detailed ? .45 : .3, using = o ? o.roles : inUse(MODEL, sc, r);
+  const all0 = adjusting || detailed && !(o ? o.items : hist).length, faded = detailed ? .45 : .3, using = o ? o.roles : inUse(MODEL, sc, r);
   const groups = frames(MODEL);
   const all = [...Object.values(N).map(box), ...groups, ...Object.keys(MODEL.edges).flatMap(k => route(MODEL, k).pts.map(p => ({ x: p[0], y: p[1], w: 0, h: 0 })))];
-  const x0 = Math.min(...all.map(b => b.x)) - 24, y0 = Math.min(...all.map(b => b.y)) - 30, x1 = Math.max(...all.map(b => b.x + b.w)) + 24, y1 = Math.max(...all.map(b => b.y + b.h)) + 34;
+  const room = adjusting ? 40 : 0, x0 = Math.min(...all.map(b => b.x)) - 24 - room, y0 = Math.min(...all.map(b => b.y)) - 30 - room, x1 = Math.max(...all.map(b => b.x + b.w)) + 24 + room, y1 = Math.max(...all.map(b => b.y + b.h)) + 34 + room;
   const s = canvas(x1 - x0, y1 - y0, ui('titled', tr(MODEL.title), viewName('graph')), x0, y0);
   groups.forEach(g => {
     const st = styleOf(g), into = g.depth && !all0 && !g.nodes.some(n => used.has(n) || down.has(n)) ? el(s, 'g', { opacity: faded }) : s;
@@ -565,8 +690,8 @@ function drawSequence(r, o) {
 
 const multiFlow = () => sc.flows.length > 1, node = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 function draw() {
-  const focus = document.activeElement, host = focus?.closest?.('#scenarios,#modes,#views,#langs,#panel,#tools'), at = host ? [...host.querySelectorAll('button,input')].indexOf(focus) : -1;
-  ['stage', 'scenarios', 'modes', 'views', 'langs', 'panel', 'tools', 'info'].forEach(i => $(i).replaceChildren());
+  const focus = document.activeElement, host = focus?.closest?.('#scenarios,#modes,#views,#langs,#adjust,#panel,#tools'), grip = focus?.dataset?.grip, at = host ? [...host.querySelectorAll('button,input')].indexOf(focus) : -1;
+  ['stage', 'scenarios', 'modes', 'views', 'langs', 'adjust', 'panel', 'tools', 'info'].forEach(i => $(i).replaceChildren());
   document.documentElement.lang = getLang(); document.title = $('title').textContent = tr(MODEL.title); $('lead').textContent = tr(MODEL.lead) ?? '';
   if (LANGS.length > 1) toggle($('langs'), ui('language'), LANGS.map(l => ({ value: l, text: UI[l].langName, lang: l })), getLang(), setLang);
   if (MODEL.scenarios.length > 1) MODEL.scenarios.forEach(x => btn($('scenarios'), tr(x.name), () => { pick(x); draw(); }, x === sc));
@@ -575,6 +700,8 @@ function draw() {
   if (views.length > 1) toggle($('views'), ui('views'), views.map(v => ({ value: v, text: viewName(v) })), view, v => { view = v; });
   (mode === 'step' ? drawSteps : drawTogether)();
   keys();
+  if (view === 'graph') adjuster();
+  if (grip) ($('stage').querySelector(`[data-grip="${CSS.escape(grip)}"]`) ?? $('stage').querySelector(`[data-grip^="${CSS.escape(grip.split(':').slice(0, 2).join(':'))}"]`))?.focus({ preventScroll: true });
   if (at >= 0) host.querySelectorAll('button,input')[at]?.focus();
   report();
 }
@@ -651,8 +778,75 @@ const display = () => mode !== 'pick' ? mode : [...picks.get(sc)].map(k => k.spl
 function showAs(spec) { try { const d = parseDisplay(sc, spec); if (d.mode === 'pick') picks.set(sc, d.picks); mode = d.mode; return true; } catch { return false; } }
 // 埋め込まれたときは、親のページに高さと今の位置を伝える / When embedded, tell the parent page the height and position
 function report() {
-  if (parent !== window) parent.postMessage({ walkthrough: { height: Math.ceil(document.querySelector('main').getBoundingClientRect().height), scenario: SOURCE.scenarios.indexOf(sc), order: label(sc, hist), view, display: display(), lang: getLang() } }, '*');
+  if (parent !== window) parent.postMessage({ walkthrough: { height: Math.ceil(document.querySelector('main').getBoundingClientRect().height), scenario: SOURCE.scenarios.indexOf(sc), order: label(sc, hist), view, display: display(), lang: getLang(), layout, adjust: adjusting } }, '*');
 }
+// ---- 配置の調整 / Adjusting the layout
+/** 動かした結果を確定する。past は「配置を1つ戻す」に使う */
+function settle(next) { if (next && JSON.stringify(next) !== JSON.stringify(layout)) { past.push(layout); layout = next; } place(MODEL, BASE, layout); draw(); }
+const listing = () => listLayout(layout) && `${ui('adjustHead', tr(MODEL.title))}\n${listLayout(layout)}`;
+/** 今の配置を入れたHTML。この画面のもとのHTMLのうち、モデルの値だけを書き換える */
+function adjusted() { const from = PAGE.indexOf('const SOURCE = ('), to = PAGE.indexOf('\nconst PICK = ', from), src = patchLayout(PAGE.slice(from, to), layout); return src && PAGE.slice(0, from) + src + PAGE.slice(to); }
+function adjuster() {
+  const p = $('adjust'); if (!adjusting) { btn(p, ui('adjust'), () => { adjusting = true; draw(); }); return; }
+  grips($('stage').firstChild);
+  p.append(node('p', '', ui('adjustHelp') + (live ? (getLang() === 'ja' ? '' : ' ') + ui('adjustLive') : '')));
+  const row = node('div', 'row'), moved = !!listLayout(layout); p.append(row);
+  btn(row, ui('adjustEnd'), () => { adjusting = false; draw(); });
+  btn(row, ui('adjustUndo'), () => { layout = past.pop(); settle(); }).disabled = !past.length;
+  btn(row, ui('adjustReset'), () => settle({ nodes: {}, edges: {} })).disabled = !moved;
+  if (live || !moved) return;
+  const area = document.createElement('textarea'), text = listing(); Object.assign(area, { readOnly: true, value: text, rows: Math.min(8, text.split('\n').length) }); area.setAttribute('aria-label', ui('adjustList'));
+  btn(row, ui('adjustCopy'), async e => { const b = e.currentTarget; area.select(); try { await navigator.clipboard.writeText(text); } catch { if (!document.execCommand('copy')) return; } b.textContent = ui('adjustCopied'); });
+  const html = adjusted(); if (html) btn(row, ui('adjustSave'), () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' })); a.download = decodeURIComponent(location.pathname.split('/').pop() || '').replace(/(\.html?)?$/, '.html').replace(/^\.html$/, 'diagram.html'); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); });
+  p.append(Object.assign(node('p', '', ui('adjustKeep')), { style: 'margin:8px 0 0' }), area);
+}
+/** つかむ所。線は線分ごと、箱は箱の上に重ねる */
+function grips(s) {
+  const g = el(s, 'g', { class: 'grips' }), grip = (tag, id, name, attrs) => el(g, tag, { ...attrs, 'data-grip': id, tabindex: 0, role: 'button', 'aria-label': name }), name = k => tr(MODEL.nodes[k].label), [x, y, w, h] = s.getAttribute('viewBox').split(' ').map(Number);
+  if (guide?.x != null) el(g, 'path', { class: 'guide', d: `M${guide.x} ${y}v${h}` });
+  if (guide?.y != null) el(g, 'path', { class: 'guide', d: `M${x} ${guide.y}h${w}` });
+  for (const k in MODEL.edges) {
+    const e = MODEL.edges[k], { pts } = route(MODEL, k); if (e.from === e.to) continue;
+    pts.slice(1).forEach((q, i) => { const p = pts[i], flat = Math.abs(p[1] - q[1]) < .5; grip('path', `edges:${k}:${i}`, ui('gripEdge', name(e.from), name(e.to)), { d: `M${p}L${q}`, class: flat ? 'ns' : 'ew' }); el(g, 'circle', { cx: (p[0] + q[0]) / 2, cy: (p[1] + q[1]) / 2, r: 4 }); });
+  }
+  for (const k in MODEL.nodes) { const b = box(MODEL.nodes[k]); grip('rect', `nodes:${k}`, ui('gripNode', name(k)), { x: b.x, y: b.y, width: b.w, height: b.h, rx: 8 }); }
+}
+/** つかんだものを [dx, dy] だけ動かした配置。動かせない位置なら null */
+function moved(id, dx, dy, loose) {
+  const [g, k, i] = id.split(':');
+  if (g === 'edges') { place(MODEL, BASE, layout); const { pts } = route(MODEL, k); return moveEdge(MODEL, BASE, layout, k, +i, Math.abs(pts[i][1] - pts[+i + 1][1]) < .5 ? dy : dx); }
+  place(MODEL, BASE, layout); const n = MODEL.nodes[k], at = loose ? { x: n.x + dx, y: n.y + dy } : snap(MODEL, k, n.x + dx, n.y + dy);
+  guide = at.guide ?? null; return moveNode(MODEL, BASE, layout, k, at.x, at.y);
+}
+const turn = id => { const [g, k] = id.split(':'); if (g === 'edges') settle(turnEdge(MODEL, BASE, layout, k)); };
+let tapped = { id: null, at: 0 };
+$('stage').addEventListener('pointerdown', e => {
+  const t = e.target.closest?.('[data-grip]'); if (!t || e.button) return;
+  e.preventDefault(); t.focus({ preventScroll: true });
+  const stage = $('stage'), id = t.dataset.grip, s = t.ownerSVGElement, M = s.getScreenCTM().inverse(), start = [e.clientX, e.clientY]; let next = null, dragging = false, due = false;
+  stage.setPointerCapture(e.pointerId);
+  const move = v => {
+    if (v.pointerId !== e.pointerId || !dragging && Math.hypot(v.clientX - start[0], v.clientY - start[1]) < 4) return;
+    dragging = true; frozen = s.getAttribute('viewBox');
+    const got = moved(id, (v.clientX - start[0]) * M.a, (v.clientY - start[1]) * M.d); if (got) next = got; else place(MODEL, BASE, next ?? layout);
+    if (!due) { due = true; requestAnimationFrame(() => { due = false; if (frozen) draw(); }); }
+  };
+  const end = v => {
+    if (v.pointerId !== e.pointerId) return;
+    stage.removeEventListener('pointermove', move); for (const x of ['pointerup', 'pointercancel']) stage.removeEventListener(x, end);
+    frozen = guide = null; if (dragging) return settle(v.type === 'pointerup' ? next : null);
+    if (tapped.id === id && v.timeStamp - tapped.at < 450) { tapped = { id: null, at: 0 }; turn(id); } else tapped = { id, at: v.timeStamp };
+  };
+  stage.addEventListener('pointermove', move); for (const x of ['pointerup', 'pointercancel']) stage.addEventListener(x, end);
+});
+// 指で触ったときは、箱と線の上でだけスクロールを止める / On touch, stop scrolling only on boxes and edges
+$('stage').addEventListener('touchstart', e => { if (e.target.closest?.('[data-grip]')) e.preventDefault(); }, { passive: false });
+$('stage').addEventListener('keydown', e => {
+  const id = e.target.dataset?.grip, d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!id || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (d) { const u = id.startsWith('edges') ? 5 : 10, got = moved(id, d[0] * u, d[1] * u, true); guide = null; settle(got); } else if (e.key === 'Enter' || e.key === ' ') turn(id); else return;
+  e.preventDefault(); e.stopPropagation();
+});
+
 // 凡例。legend を書いたスタイルだけを出す / Legend for the styles that have one
 function keys() {
   const lines = Object.values(MODEL.edges), edges = new Set(lines.map(e => e.style));
@@ -674,6 +868,7 @@ addEventListener('keydown', e => {
 pick(MODEL.scenarios[0]);
 const open = PICK.at, first = open && SOURCE.scenarios[open.scenario];
 if (MODEL.scenarios.includes(first)) { sc = first; hist = playable(sc, toHistory(sc, open.order)); if (views.includes(open.view)) view = open.view; }
+adjusting = !!open?.adjust;
 const asked = open?.display ?? params.get('display'); if (asked && showAs(asked)) chosen = true;
 draw(); new ResizeObserver(report).observe(document.querySelector('main'));
 

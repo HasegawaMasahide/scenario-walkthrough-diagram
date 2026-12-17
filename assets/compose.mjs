@@ -9,7 +9,7 @@ export function wrapModel(src) {
 }
 /** files は assets の中身。pick は出すシナリオなどの指定 */
 export function compose(files, src, { title, lang, pick = {} }) {
-  const parts = { '/*__CORE__*/': safe(plain(files.i18n) + plain(files.core)), '/*__MODEL__*/': `const SOURCE = (${safe(wrapModel(src))})();`, '/*__PICK__*/': `const PICK = ${safe(JSON.stringify(pick))};`, '/*__VIEW__*/': safe(files.view), __TITLE__: esc(title), __LANG__: lang };
+  const parts = { '/*__CORE__*/': safe(plain(files.i18n) + plain(files.core) + plain(files.layout)), '/*__MODEL__*/': `const SOURCE = (${safe(wrapModel(src))})();`, '/*__PICK__*/': `const PICK = ${safe(JSON.stringify(pick))};`, '/*__VIEW__*/': safe(files.view), __TITLE__: esc(title), __LANG__: lang };
   return Object.entries(parts).reduce((html, [k, v]) => html.replace(k, () => v), files.template);
 }
 /** 検査をブラウザの Worker で動かすプログラム。モデルは2行目から始まる */

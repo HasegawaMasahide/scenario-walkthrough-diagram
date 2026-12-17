@@ -193,10 +193,10 @@ export function suggest(sc) {
 export function route(model, key, i = null, n = 1) {
   const e = model.edges[key], a = model.nodes[e.from], b = model.nodes[e.to], A = box(a), B = box(b);
   const [sa, sb] = e.shift ?? [0, 0], off = i === null || n === 1 ? 0 : (i - (n - 1) / 2) * FLOW_GAP;
-  let p;
+  let p, kind = null;
   if (e.from === e.to) p = [[a.x - 20, A.y], [a.x - 20, A.y - 30], [a.x + 20, A.y - 30], [a.x + 20, A.y]];
   else {
-    const kind = e.route ?? (Math.abs(a.y - b.y) < Math.min(A.h, B.h) / 2 ? 'h' : Math.abs(a.x - b.x) < Math.min(A.w, B.w) / 2 ? 'v' : 'hv');
+    kind = e.route ?? (Math.abs(a.y - b.y) < Math.min(A.h, B.h) / 2 ? 'h' : Math.abs(a.x - b.x) < Math.min(A.w, B.w) / 2 ? 'v' : 'hv');
     const r = b.x > a.x, d = b.y > a.y, ax = r ? A.x + A.w : A.x, bx = r ? B.x : B.x + B.w, ay = d ? A.y + A.h : A.y, by = d ? B.y : B.y + B.h;
     if (kind === 'h') { const y = a.y + sa; p = [[ax, y], [bx, y]]; }
     else if (kind === 'v') { const x = a.x + sa; p = [[x, ay], [x, by]]; }
@@ -211,12 +211,12 @@ export function route(model, key, i = null, n = 1) {
   seg.forEach(s => { for (const k of [s.k, s.k + 1]) pts[k][s.h ? 1 : 0] += off; });
   const gap = 4, trim = (u, v) => { const L = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1; return [u[0] + (v[0] - u[0]) / L * gap, u[1] + (v[1] - u[1]) / L * gap]; };
   const N = pts.length, first = trim(pts[0], pts[1]), last = trim(pts[N - 1], pts[N - 2]); pts[0] = first; pts[N - 1] = last;
-  const s = seg[e.labelOn ?? seg.reduce((m, x) => (x.h && !seg[m].h) || (x.h === seg[m].h && x.len > seg[m].len) ? x.k : m, 0)];
+  const s = seg[e.labelOn] ?? seg[seg.reduce((m, x) => (x.h && !seg[m].h) || (x.h === seg[m].h && x.len > seg[m].len) ? x.k : m, 0)];
   const u = pts[s.k], v = pts[s.k + 1], k = i ?? 0, below = e.labelSide ? e.labelSide === 'below' || e.labelSide === 'right' : k % 2 === 1, lv = Math.floor(k / 2);
   const [dx, dy] = e.labelShift ?? [0, 0];
   const at = s.h ? { x: (u[0] + v[0]) / 2 + dx, y: u[1] + (below ? 19 + lv * 17 : -9 - lv * 17) + dy, anchor: 'middle' }
     : { x: u[0] + (below ? 10 : -10) + dx, y: (u[1] + v[1]) / 2 + 5 + lv * 17 + dy, anchor: below ? 'start' : 'end' };
-  return { d: 'M' + pts.map(q => q.map(x => Math.round(x * 10) / 10).join(' ')).join('L'), pts, label: at, line: { h: s.h, at: s.h ? u[1] : u[0], mid: s.h ? (u[0] + v[0]) / 2 + dx : (u[1] + v[1]) / 2 + 5 + dy }, below };
+  return { d: 'M' + pts.map(q => q.map(x => Math.round(x * 10) / 10).join(' ')).join('L'), pts, label: at, line: { h: s.h, at: s.h ? u[1] : u[0], mid: s.h ? (u[0] + v[0]) / 2 + dx : (u[1] + v[1]) / 2 + 5 + dy }, below, kind };
 }
 export const labelBox = (at, text) => { const w = textWidth(text); return { x: at.anchor === 'middle' ? at.x - w / 2 : at.anchor === 'end' ? at.x - w : at.x, y: at.y - 12, w, h: 15 }; };
 

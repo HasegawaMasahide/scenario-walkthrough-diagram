@@ -34,7 +34,7 @@ if (errors.length) process.exit(1);
 if (cmd === 'build') {
   const assets = join(dirname(fileURLToPath(import.meta.url)), '..', 'assets'), read = f => readFileSync(join(assets, f), 'utf8'), src = readFileSync(path, 'utf8');
   if (!wrapModel(src)) { console.error(M.format); process.exit(1); }
-  const files = { i18n: read('i18n.mjs'), core: read('core.mjs'), view: read('view.js'), template: read('template.html') }, base = path.replace(/(\.model)?\.m?js$/, '');
+  const files = { i18n: read('i18n.mjs'), core: read('core.mjs'), layout: read('layout.mjs'), view: read('view.js'), template: read('template.html') }, base = path.replace(/(\.model)?\.m?js$/, '');
   setLang(langs[0]);
   const write = (target, pick) => {
     mkdirSync(dirname(target), { recursive: true });

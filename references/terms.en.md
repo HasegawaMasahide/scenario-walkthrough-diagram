@@ -13,6 +13,8 @@ These are the names for the parts of a diagram. The documents, the page, the che
 | **node** | 要素 | `nodes` | One thing in the diagram, such as a server, a DB, or a state | block, component |
 | **box** | 箱 | `x` `y` `w` `h` | The rectangle drawn for a node. Use it for position, size, and contents | |
 | **edge** | 線 | `edges` | The path of a message or a transition between two nodes | line, arrow, connector |
+| **layout** | 配置 | `x` `y`, `route` `shift` `at` | The positions of boxes and edges. Adjust layout moves them | |
+| **bend** | 曲げ方 | `route` | The directions an edge takes from box to box | path |
 | **via** | 経由 | `via` | A node that an edge passes through, such as a load balancer | |
 | **frame** | 枠 | `groups` | A rectangle around several nodes. Frames can be nested | group, boundary |
 | **caption** | 添え書き | `sub` | Rows under the node name, such as the number of servers or the middleware | description |

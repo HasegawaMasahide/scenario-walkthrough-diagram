@@ -1,5 +1,5 @@
 // 画面の描画と操作。計算は core.mjs の関数を使う。 / Rendering and controls. Calculations live in core.mjs.
-const params = new URLSearchParams(location.search);
+const PAGE = `<!doctype html>\n${document.documentElement.outerHTML}`, params = new URLSearchParams(location.search);
 // 出すシナリオは ?chapter=、?only=、書き出し時の指定の順に決める。図は常に全体を描く / Scenarios: ?chapter=, ?only=, then the build option. The diagram is always complete
 const MODEL = (() => {
   const asked = params.get('chapter') ? { chapter: params.get('chapter') } : params.get('only') ? { only: params.get('only').split(',') } : PICK;
@@ -10,6 +10,8 @@ const views = MODEL.views ?? (MODEL.type === 'state' ? ['graph'] : ['graph', 'se
 const detailed = Object.values(MODEL.nodes).some(n => n.sub || n.roles), hasRoles = Object.values(MODEL.nodes).some(n => n.roles);
 if (detailed) document.querySelector('main').classList.add('wide');
 let sc, hist = [], view = views[0], mode = 'step', chosen = false; const picks = new Map();
+// 配置の調整。layout はモデルからの変更、frozen は動かしている間の表示範囲 / Layout changes, and the visible area kept while dragging
+let adjusting = false, layout = { nodes: {}, edges: {} }, frozen = null, guide = null; const BASE = baseOf(MODEL), past = [], live = !!PICK.live || params.has('live');
 // モデルの styles を、描画に使う色に直す。明暗で違う色は CSS の変数にする / Resolve the styles of the model. Light and dark pairs become CSS variables
 const duo = [], paint = c => c == null ? undefined : typeof c === 'string' ? PALETTE[c] ?? c : `var(--duo${duo.push(c) - 1})`;
 const STYLES = Object.fromEntries(Object.entries(MODEL.styles ?? {}).map(([k, v]) => [k, { ...v, color: paint(v.color), fill: paint(v.fill), text: paint(v.text) }])), styleOf = x => STYLES[x?.style];
@@ -34,7 +36,7 @@ const toggle = (parent, group, options, now, set) => {
 const segmented = (parent, group, options, now, set) => { const d = document.createElement('div'); d.className = 'seg'; d.setAttribute('role', 'group'); d.setAttribute('aria-label', group); parent.appendChild(d); options.forEach(o => btn(d, o.text, () => { set(o.value); draw(); }, o.value === now)); };
 /** 値の変化を、箱の幅に収まる形で書く。長ければ最初と最後、それでも長いか、最初と最後が同じなら、最後だけ */
 const change = (chain, w) => { const c = (chain ?? []).filter((x, i, all) => !i || x !== all[i - 1]), arrow = x => x.join(' → '); return [c, ...c[0] === c.at(-1) ? [] : [[c[0], c.at(-1)]], [c.at(-1)]].map(arrow).find(t => textWidth(t, 12) <= w - 10) ?? c.at(-1); };
-const canvas = (w, h, title, x = 0, y = 0) => { const s = el($('stage'), 'svg', { viewBox: `${x} ${y} ${w} ${h}`, role: 'img', 'aria-label': title }); s.style.maxWidth = w * 1.35 + 'px'; if (detailed) s.style.minWidth = Math.max(560, Math.min(960, Math.round(w))) + 'px'; const d = el(s, 'defs'); const m = el(d, 'marker', { id: 'arw', viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 12, markerHeight: 12, markerUnits: 'userSpaceOnUse', orient: 'auto-start-reverse' }); el(m, 'path', { d: 'M2 1L8 5L2 9', fill: 'none', stroke: 'context-stroke', 'stroke-width': 1.6 }); return s; };
+const canvas = (w, h, title, x = 0, y = 0) => { const s = el($('stage'), 'svg', { viewBox: frozen ?? `${x} ${y} ${w} ${h}`, role: 'img', 'aria-label': title }); s.style.maxWidth = w * 1.35 + 'px'; if (detailed) s.style.minWidth = Math.max(560, Math.min(960, Math.round(w))) + 'px'; const d = el(s, 'defs'); const m = el(d, 'marker', { id: 'arw', viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 12, markerHeight: 12, markerUnits: 'userSpaceOnUse', orient: 'auto-start-reverse' }); el(m, 'path', { d: 'M2 1L8 5L2 9', fill: 'none', stroke: 'context-stroke', 'stroke-width': 1.6 }); return s; };
 const halo = t => { t.setAttribute('style', (t.getAttribute('style') ?? '') + ';paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round'); return t; };
 
 /** o があるときは、その中のステップを重ねて表示する。ないときは、今のステップだけを強調する */
@@ -47,10 +49,10 @@ function drawGraph(r, o) {
   const hotE = new Set(o?.items.map(l => l.step.edge)), touched = new Set(o ? o.items.flatMap(l => ends(MODEL, l.step)) : pos);
   if (o) { doneE.clear(); doneN.clear(); touched.forEach(n => doneN.add(n)); }
   // 箱の中に記述があるときは、進める前は全体を見せ、進めたら使わない部分を薄くする
-  const all0 = detailed && !(o ? o.items : hist).length, faded = detailed ? .45 : .3, using = o ? o.roles : inUse(MODEL, sc, r);
+  const all0 = adjusting || detailed && !(o ? o.items : hist).length, faded = detailed ? .45 : .3, using = o ? o.roles : inUse(MODEL, sc, r);
   const groups = frames(MODEL);
   const all = [...Object.values(N).map(box), ...groups, ...Object.keys(MODEL.edges).flatMap(k => route(MODEL, k).pts.map(p => ({ x: p[0], y: p[1], w: 0, h: 0 })))];
-  const x0 = Math.min(...all.map(b => b.x)) - 24, y0 = Math.min(...all.map(b => b.y)) - 30, x1 = Math.max(...all.map(b => b.x + b.w)) + 24, y1 = Math.max(...all.map(b => b.y + b.h)) + 34;
+  const room = adjusting ? 40 : 0, x0 = Math.min(...all.map(b => b.x)) - 24 - room, y0 = Math.min(...all.map(b => b.y)) - 30 - room, x1 = Math.max(...all.map(b => b.x + b.w)) + 24 + room, y1 = Math.max(...all.map(b => b.y + b.h)) + 34 + room;
   const s = canvas(x1 - x0, y1 - y0, ui('titled', tr(MODEL.title), viewName('graph')), x0, y0);
   groups.forEach(g => {
     const st = styleOf(g), into = g.depth && !all0 && !g.nodes.some(n => used.has(n) || down.has(n)) ? el(s, 'g', { opacity: faded }) : s;
@@ -165,8 +167,8 @@ function drawSequence(r, o) {
 
 const multiFlow = () => sc.flows.length > 1, node = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 function draw() {
-  const focus = document.activeElement, host = focus?.closest?.('#scenarios,#modes,#views,#langs,#panel,#tools'), at = host ? [...host.querySelectorAll('button,input')].indexOf(focus) : -1;
-  ['stage', 'scenarios', 'modes', 'views', 'langs', 'panel', 'tools', 'info'].forEach(i => $(i).replaceChildren());
+  const focus = document.activeElement, host = focus?.closest?.('#scenarios,#modes,#views,#langs,#adjust,#panel,#tools'), grip = focus?.dataset?.grip, at = host ? [...host.querySelectorAll('button,input')].indexOf(focus) : -1;
+  ['stage', 'scenarios', 'modes', 'views', 'langs', 'adjust', 'panel', 'tools', 'info'].forEach(i => $(i).replaceChildren());
   document.documentElement.lang = getLang(); document.title = $('title').textContent = tr(MODEL.title); $('lead').textContent = tr(MODEL.lead) ?? '';
   if (LANGS.length > 1) toggle($('langs'), ui('language'), LANGS.map(l => ({ value: l, text: UI[l].langName, lang: l })), getLang(), setLang);
   if (MODEL.scenarios.length > 1) MODEL.scenarios.forEach(x => btn($('scenarios'), tr(x.name), () => { pick(x); draw(); }, x === sc));
@@ -175,6 +177,8 @@ function draw() {
   if (views.length > 1) toggle($('views'), ui('views'), views.map(v => ({ value: v, text: viewName(v) })), view, v => { view = v; });
   (mode === 'step' ? drawSteps : drawTogether)();
   keys();
+  if (view === 'graph') adjuster();
+  if (grip) ($('stage').querySelector(`[data-grip="${CSS.escape(grip)}"]`) ?? $('stage').querySelector(`[data-grip^="${CSS.escape(grip.split(':').slice(0, 2).join(':'))}"]`))?.focus({ preventScroll: true });
   if (at >= 0) host.querySelectorAll('button,input')[at]?.focus();
   report();
 }
@@ -251,8 +255,75 @@ const display = () => mode !== 'pick' ? mode : [...picks.get(sc)].map(k => k.spl
 function showAs(spec) { try { const d = parseDisplay(sc, spec); if (d.mode === 'pick') picks.set(sc, d.picks); mode = d.mode; return true; } catch { return false; } }
 // 埋め込まれたときは、親のページに高さと今の位置を伝える / When embedded, tell the parent page the height and position
 function report() {
-  if (parent !== window) parent.postMessage({ walkthrough: { height: Math.ceil(document.querySelector('main').getBoundingClientRect().height), scenario: SOURCE.scenarios.indexOf(sc), order: label(sc, hist), view, display: display(), lang: getLang() } }, '*');
+  if (parent !== window) parent.postMessage({ walkthrough: { height: Math.ceil(document.querySelector('main').getBoundingClientRect().height), scenario: SOURCE.scenarios.indexOf(sc), order: label(sc, hist), view, display: display(), lang: getLang(), layout, adjust: adjusting } }, '*');
 }
+// ---- 配置の調整 / Adjusting the layout
+/** 動かした結果を確定する。past は「配置を1つ戻す」に使う */
+function settle(next) { if (next && JSON.stringify(next) !== JSON.stringify(layout)) { past.push(layout); layout = next; } place(MODEL, BASE, layout); draw(); }
+const listing = () => listLayout(layout) && `${ui('adjustHead', tr(MODEL.title))}\n${listLayout(layout)}`;
+/** 今の配置を入れたHTML。この画面のもとのHTMLのうち、モデルの値だけを書き換える */
+function adjusted() { const from = PAGE.indexOf('const SOURCE = ('), to = PAGE.indexOf('\nconst PICK = ', from), src = patchLayout(PAGE.slice(from, to), layout); return src && PAGE.slice(0, from) + src + PAGE.slice(to); }
+function adjuster() {
+  const p = $('adjust'); if (!adjusting) { btn(p, ui('adjust'), () => { adjusting = true; draw(); }); return; }
+  grips($('stage').firstChild);
+  p.append(node('p', '', ui('adjustHelp') + (live ? (getLang() === 'ja' ? '' : ' ') + ui('adjustLive') : '')));
+  const row = node('div', 'row'), moved = !!listLayout(layout); p.append(row);
+  btn(row, ui('adjustEnd'), () => { adjusting = false; draw(); });
+  btn(row, ui('adjustUndo'), () => { layout = past.pop(); settle(); }).disabled = !past.length;
+  btn(row, ui('adjustReset'), () => settle({ nodes: {}, edges: {} })).disabled = !moved;
+  if (live || !moved) return;
+  const area = document.createElement('textarea'), text = listing(); Object.assign(area, { readOnly: true, value: text, rows: Math.min(8, text.split('\n').length) }); area.setAttribute('aria-label', ui('adjustList'));
+  btn(row, ui('adjustCopy'), async e => { const b = e.currentTarget; area.select(); try { await navigator.clipboard.writeText(text); } catch { if (!document.execCommand('copy')) return; } b.textContent = ui('adjustCopied'); });
+  const html = adjusted(); if (html) btn(row, ui('adjustSave'), () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' })); a.download = decodeURIComponent(location.pathname.split('/').pop() || '').replace(/(\.html?)?$/, '.html').replace(/^\.html$/, 'diagram.html'); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); });
+  p.append(Object.assign(node('p', '', ui('adjustKeep')), { style: 'margin:8px 0 0' }), area);
+}
+/** つかむ所。線は線分ごと、箱は箱の上に重ねる */
+function grips(s) {
+  const g = el(s, 'g', { class: 'grips' }), grip = (tag, id, name, attrs) => el(g, tag, { ...attrs, 'data-grip': id, tabindex: 0, role: 'button', 'aria-label': name }), name = k => tr(MODEL.nodes[k].label), [x, y, w, h] = s.getAttribute('viewBox').split(' ').map(Number);
+  if (guide?.x != null) el(g, 'path', { class: 'guide', d: `M${guide.x} ${y}v${h}` });
+  if (guide?.y != null) el(g, 'path', { class: 'guide', d: `M${x} ${guide.y}h${w}` });
+  for (const k in MODEL.edges) {
+    const e = MODEL.edges[k], { pts } = route(MODEL, k); if (e.from === e.to) continue;
+    pts.slice(1).forEach((q, i) => { const p = pts[i], flat = Math.abs(p[1] - q[1]) < .5; grip('path', `edges:${k}:${i}`, ui('gripEdge', name(e.from), name(e.to)), { d: `M${p}L${q}`, class: flat ? 'ns' : 'ew' }); el(g, 'circle', { cx: (p[0] + q[0]) / 2, cy: (p[1] + q[1]) / 2, r: 4 }); });
+  }
+  for (const k in MODEL.nodes) { const b = box(MODEL.nodes[k]); grip('rect', `nodes:${k}`, ui('gripNode', name(k)), { x: b.x, y: b.y, width: b.w, height: b.h, rx: 8 }); }
+}
+/** つかんだものを [dx, dy] だけ動かした配置。動かせない位置なら null */
+function moved(id, dx, dy, loose) {
+  const [g, k, i] = id.split(':');
+  if (g === 'edges') { place(MODEL, BASE, layout); const { pts } = route(MODEL, k); return moveEdge(MODEL, BASE, layout, k, +i, Math.abs(pts[i][1] - pts[+i + 1][1]) < .5 ? dy : dx); }
+  place(MODEL, BASE, layout); const n = MODEL.nodes[k], at = loose ? { x: n.x + dx, y: n.y + dy } : snap(MODEL, k, n.x + dx, n.y + dy);
+  guide = at.guide ?? null; return moveNode(MODEL, BASE, layout, k, at.x, at.y);
+}
+const turn = id => { const [g, k] = id.split(':'); if (g === 'edges') settle(turnEdge(MODEL, BASE, layout, k)); };
+let tapped = { id: null, at: 0 };
+$('stage').addEventListener('pointerdown', e => {
+  const t = e.target.closest?.('[data-grip]'); if (!t || e.button) return;
+  e.preventDefault(); t.focus({ preventScroll: true });
+  const stage = $('stage'), id = t.dataset.grip, s = t.ownerSVGElement, M = s.getScreenCTM().inverse(), start = [e.clientX, e.clientY]; let next = null, dragging = false, due = false;
+  stage.setPointerCapture(e.pointerId);
+  const move = v => {
+    if (v.pointerId !== e.pointerId || !dragging && Math.hypot(v.clientX - start[0], v.clientY - start[1]) < 4) return;
+    dragging = true; frozen = s.getAttribute('viewBox');
+    const got = moved(id, (v.clientX - start[0]) * M.a, (v.clientY - start[1]) * M.d); if (got) next = got; else place(MODEL, BASE, next ?? layout);
+    if (!due) { due = true; requestAnimationFrame(() => { due = false; if (frozen) draw(); }); }
+  };
+  const end = v => {
+    if (v.pointerId !== e.pointerId) return;
+    stage.removeEventListener('pointermove', move); for (const x of ['pointerup', 'pointercancel']) stage.removeEventListener(x, end);
+    frozen = guide = null; if (dragging) return settle(v.type === 'pointerup' ? next : null);
+    if (tapped.id === id && v.timeStamp - tapped.at < 450) { tapped = { id: null, at: 0 }; turn(id); } else tapped = { id, at: v.timeStamp };
+  };
+  stage.addEventListener('pointermove', move); for (const x of ['pointerup', 'pointercancel']) stage.addEventListener(x, end);
+});
+// 指で触ったときは、箱と線の上でだけスクロールを止める / On touch, stop scrolling only on boxes and edges
+$('stage').addEventListener('touchstart', e => { if (e.target.closest?.('[data-grip]')) e.preventDefault(); }, { passive: false });
+$('stage').addEventListener('keydown', e => {
+  const id = e.target.dataset?.grip, d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!id || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (d) { const u = id.startsWith('edges') ? 5 : 10, got = moved(id, d[0] * u, d[1] * u, true); guide = null; settle(got); } else if (e.key === 'Enter' || e.key === ' ') turn(id); else return;
+  e.preventDefault(); e.stopPropagation();
+});
+
 // 凡例。legend を書いたスタイルだけを出す / Legend for the styles that have one
 function keys() {
   const lines = Object.values(MODEL.edges), edges = new Set(lines.map(e => e.style));
@@ -274,5 +345,6 @@ addEventListener('keydown', e => {
 pick(MODEL.scenarios[0]);
 const open = PICK.at, first = open && SOURCE.scenarios[open.scenario];
 if (MODEL.scenarios.includes(first)) { sc = first; hist = playable(sc, toHistory(sc, open.order)); if (views.includes(open.view)) view = open.view; }
+adjusting = !!open?.adjust;
 const asked = open?.display ?? params.get('display'); if (asked && showAs(asked)) chosen = true;
 draw(); new ResizeObserver(report).observe(document.querySelector('main'));

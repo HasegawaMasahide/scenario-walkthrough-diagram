@@ -49,6 +49,24 @@ The [demo page](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/
 
 What you write is not sent to a server. The code runs in a sandboxed frame that cannot reach the demo page.
 
+## Adjust the layout
+
+Press Adjust layout at the bottom right of the diagram to drag boxes and edges. Rough placement is enough. A box lines up with the center of another box or with a grid of 10. Edges follow the boxes, and bend differently when they would no longer reach.
+
+| Action | Effect |
+|---|---|
+| Drag a box | Moves the box |
+| Drag an edge | Moves that segment sideways |
+| Double-click an edge | Changes how it bends |
+| Tab, then the arrow keys and Enter | The same from the keyboard |
+
+Closing the page discards the changes. To keep them, do one of these.
+
+- Press Copy changes, then give the text to Claude or copy the values into the model
+- Press Save HTML to get a page with the new layout
+
+On the demo page, moving things also updates the code of the model.
+
 ## Show steps together
 
 The switch above the diagram changes how much you see. It works in architecture, state, and sequence diagrams.

@@ -40,7 +40,11 @@ svg text{font-size:14px;fill:var(--ink)}svg .s{font-size:12px;fill:var(--sub)}sv
 dl{display:grid;grid-template-columns:auto 1fr;gap:4px 20px;margin:14px 0 0;padding:12px 0 0;border-top:1px solid var(--rule)}
 dt{color:var(--sub)}dd{margin:0}.bad{color:var(--danger)}
 .live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-@media print{button{display:none}}
+.adjust{margin:0 0 10px;font-size:13px;color:var(--sub)}.adjust:empty{display:none}.adjust p{margin:0 0 8px}.adjust button{font-size:13px;padding:3px 11px}.adjust>button{display:block;margin-left:auto}
+.adjust textarea{display:block;width:100%;margin:8px 0 0;padding:8px 10px;font:12px/1.6 ui-monospace,Consolas,Menlo,monospace;color:var(--ink);background:var(--card);border:1px solid var(--rule);border-radius:8px;resize:vertical}
+.grips [data-grip]{touch-action:none;outline:0}.grips path{fill:none;stroke:transparent;stroke-width:16;pointer-events:stroke}.grips rect{fill:transparent;stroke:var(--f0);stroke-dasharray:3 3;cursor:move}.grips .ns{cursor:ns-resize}.grips .ew{cursor:ew-resize}
+.grips path:hover,.grips path:focus-visible{stroke:var(--f0);stroke-opacity:.3}.grips rect:hover,.grips rect:focus-visible{stroke-width:2.5;stroke-dasharray:none}.grips circle{fill:var(--bg);stroke:var(--f0);stroke-width:1.5;pointer-events:none}.grips .guide{stroke:var(--f0);stroke-width:1;pointer-events:none}
+@media print{button,.adjust{display:none}}
 </style>
 </head>
 <body>
@@ -48,6 +52,7 @@ dt{color:var(--sub)}dd{margin:0}.bad{color:var(--danger)}
 <div class="row bar top"><h1 id="title"></h1><div class="row" id="langs"></div></div><p class="lead" id="lead"></p>
 <div class="row bar"><div class="row" id="scenarios"></div><div class="row"><div id="modes"></div><div id="views"></div></div></div>
 <div id="stage"></div>
+<div class="adjust" id="adjust"></div>
 <ul class="keys" id="keys"></ul>
 <p class="note" id="legend"></p>
 <div id="panel"></div>
