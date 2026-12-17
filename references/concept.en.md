@@ -35,9 +35,15 @@ Unrelated parts stay visible so that the reader keeps a sense of place. If they 
 
 ## Matching an existing diagram
 
-If there is already an architecture diagram, follow it. That means the layout, and also the captions such as server counts and middleware, the colors and dashes of the edges, and the frames. When a familiar diagram looks different, readers have to work out again which box is which. Before the first step, everything is shown at the same strength, so it reads like an ordinary diagram.
+If there is already an architecture diagram, follow it. That means the layout, and also the sublabels such as server counts and middleware, the colors and dashes of the edges, and the groups. When a familiar diagram looks different, readers have to work out again which node is which. Before the first step, everything is shown at the same strength, so it reads like an ordinary diagram.
 
-There is one conflict. If the original uses color for the kind of edge, such as HTTP or SQL, that color competes with the highlight. Painting the current edge in another color would hide its kind. So the colors of styles never change, and a band in the color of the flow goes around the edge and the box of the current step. The color of the edge tells you the kind, and the band tells you the current step.
+There is one conflict. If the original uses color for the kind of edge, such as HTTP or SQL, that color competes with the emphasis. Painting the current edge in another color would hide its kind. So the colors of styles never change, and a highlight in the color of the task goes around the edge and the node of the current step. The color of the edge tells you the kind, and the highlight tells you the current step.
+
+## Touching up the layout
+
+The AI chooses the positions of the nodes when it writes the model. The result is usually readable, but it may not match what people find easy to look at. Asking for changes in words, such as "a little to the right", tends to take many rounds.
+
+So people can move nodes and edges on the page. The result is written back to the model and not kept in a separate place. If it were separate, the next change by the AI would either lose the touch-up or leave an old layout behind.
 
 ## What goes inside the diagram
 
@@ -45,24 +51,24 @@ The content of the current step (the event of a transition, or the content of a 
 
 Conditions, points to look at, and elapsed time go outside the diagram. Values that belong to a node, such as a row in the DB or the number of queued jobs, go inside that node and change with the steps.
 
-The roles of a node go inside its box too. An API server, for example, might list "Post API" and "List API". Roles are always visible, and a row is colored only while it is in use. Two scenarios that go through the same server can then be told apart by the role that is at work.
+The roles of a node go inside the node too. An API server, for example, might list "Post API" and "List API". Roles are always visible, and a row is colored only while it is in use. Two scenarios that go through the same server can then be told apart by the role that is at work.
 
 ## Showing steps together
 
 Moving one step at a time is good for following what happens. The price is that the reader has to remember how distant steps relate. So there are also views that overlay several steps.
 
-- **All**: every step of the scenario. Use it to see the whole flow, or for paper and images.
+- **All**: every step of the scenario. Use it to see the whole process, or for paper and images.
 - **Selected**: only the steps you pick. Use it to explain a relation between separate steps in one picture, such as another write that slips in between a read and a write.
 
-Once steps are overlaid, there is no current position. Instead, each edge carries a number and its text, and the values inside boxes show a change such as `¥100 → ¥120`. Values depend on the order of execution, so the page always states which order it used.
+Once steps are overlaid, there is no current position. Instead, each edge carries a number and its text, and the values inside nodes show a change such as `¥100 → ¥120`. Values depend on the order of execution, so the page always states which order it used.
 
 The more steps you overlay, the closer the picture gets to a static diagram, and the harder it is to read. A good sequence is to look at everything first, then pick the steps that matter, and finally go through them one at a time.
 
-## Concurrent flows
+## Concurrent tasks
 
 A state diagram usually has one current position. In an architecture diagram, several things run at once. If the steps form a single list, parallel work looks sequential.
 
-So the steps are split by flow. A **flow** is a piece of work with a fixed internal order, such as one request or one worker. When flow A and flow B have their own buttons, the reader can try different interleavings.
+So the steps are split by task. A **task** is a piece of work with a fixed internal order, such as one request or one worker. When task A and task B have their own buttons, the reader can try different interleavings.
 
 Take a product page view (5 steps) that overlaps with a price update (4 steps). There are 126 possible orders, and 12 of them leave the old price in the cache. It happens when the update finishes both its DB write and its cache delete after the view has read the DB and before the view has written the cache. Even with nine steps, this is hard to spot in a written specification.
 
@@ -70,14 +76,14 @@ A program can enumerate the orders, so nobody has to try all 126. The diagram is
 
 ## Waits
 
-Once the flows are separate, you have to write down how they depend on each other. A worker cannot start until a job is in the queue. Without that rule, the diagram would replay orders that can never happen.
+Once the tasks are separate, you have to write down how they depend on each other. A worker cannot start until a job is in the queue. Without that rule, the diagram would replay orders that can never happen.
 
 There are two kinds of wait.
 
-- **Dependency**: cannot continue until a particular step of another flow is done. Example: the worker cannot take a job before it is queued.
-- **Exclusion**: cannot continue while another flow is inside a particular range. Example: the update cannot write the DB between the moment the view reads the price and the moment it caches it.
+- **Dependency**: cannot continue until a particular step of another task is done. Example: the worker cannot take a job before it is queued.
+- **Exclusion**: cannot continue while another task is inside a particular range. Example: the update cannot write the DB between the moment the view reads the price and the moment it caches it.
 
-A waiting flow looks different in the diagram, and the next edge says what it is waiting for.
+A waiting task looks different in the diagram, and the next edge says what it is waiting for.
 
 The price example can be described as a missing exclusion. Make the range in the view and the DB write in the update exclusive, and all 12 inconsistent orders disappear. In a review, then, the question to ask is whether the diagram needs another wait. A lock is not the only way to implement one. The diagram shows which order has to be protected, and how to protect it is a separate decision.
 
@@ -91,7 +97,7 @@ The same data can produce several kinds of diagram. Switching between them keeps
 | Architecture | One message | What is running where right now | The order so far |
 | Sequence | One message | What happened in which order, and what overlapped | The overall structure |
 
-For concurrent flows, have both the architecture and the sequence diagram. Use the first to see where things are and the second to check the order.
+For concurrent tasks, have both the architecture and the sequence diagram. Use the first to see where things are and the second to check the order.
 
 ## Where it does not fit
 

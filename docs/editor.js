@@ -1,10 +1,10 @@
-// モデルのライブエディター。書いたコードは、このサイトの権限を持たない隔離した枠（sandbox）の中だけで動かす
+// モデルのライブエディター。書いたコードは、このサイトの権限を持たないサンドボックス化した iframe の中だけで動かす
 // Live editor. The code runs only inside sandboxed frames that have no access to this site
 const TEXT = {
   ja: {
-    edit: 'モデルを編集', close: '編集を閉じる', reset: '元に戻す', saveModel: 'モデルを保存', saveHtml: 'HTMLを保存', code: 'モデルのコード', result: '検査の結果', running: '検査中…',
+    edit: 'モデルを編集', close: '編集を閉じる', reset: '元に戻す', saveModel: 'モデルを保存', saveHtml: 'HTMLを保存', code: 'モデルのコード', result: 'チェック結果', running: 'チェック中…',
     resetAsk: 'もう一度押すと、書いた内容を消して元に戻す', play: 'この順序を見る', line: n => `${n}行目: `, timeout: '時間内に終わらない。終わらない繰り返しがあるか、順序が多すぎる', format: 'モデルは import を使わず、export default で1つのオブジェクトを書く', stale: '図は、最後に動いた内容のまま',
-    count: (t, b) => `${t}通りの順序のうち、不整合は${b}通り`, times: n => `${n}通り`, fix: 'この2区間を同時に動かさなければ防げる: ', noFix: '排他1組では防げない', join: ' と ', or: ' または ', clean: '誤りも確認事項もない',
+    count: (t, b) => `${t}通りの順序のうち、不整合は${b}通り`, times: n => `${n}通り`, fix: 'この2区間を同時に動かさなければ防げる: ', noFix: '排他1組では防げない', join: ' と ', or: ' または ', clean: 'エラーも警告もない',
   },
   en: {
     edit: 'Edit the model', close: 'Close the editor', reset: 'Reset', saveModel: 'Save model', saveHtml: 'Save HTML', code: 'Code of the model', result: 'Check results', running: 'Checking…',
@@ -13,7 +13,7 @@ const TEXT = {
   },
 };
 
-// ---- 隔離した枠の中の Worker で検査する。終わらないコードは打ち切る
+// ---- サンドボックス化した iframe の中の Worker でチェックする。終わらないコードは打ち切る
 const runner = (() => {
   const LIMIT = 4000, frame = document.createElement('iframe'), waiting = new Map(); let seq = 0, ready;
   const boot = new Promise(r => { ready = r; });
@@ -41,6 +41,7 @@ function highlight(src) {
 const save = (name, text, type) => { const a = make('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
 const store = { key: n => `scenario-walkthrough:${n}`, get(n) { try { return localStorage.getItem(this.key(n)); } catch { return null; } }, set(n, v) { try { v == null ? localStorage.removeItem(this.key(n)) : localStorage.setItem(this.key(n), v); } catch {} } };
 
+const EMPTY = JSON.stringify({ nodes: {}, edges: {} });
 /** 同じモデルを使う図は、1つの Model を共有する。どれかで編集すると、すべてに反映する */
 class Model {
   constructor(name) { this.name = name; this.figures = []; this.src = this.original; this.editing = false; }
@@ -61,7 +62,7 @@ class Figure {
     if (root.dataset.page) this.show(make('iframe', { src: this.page() })); else this.open(true);
   }
   get t() { return TEXT[this.lang]; }
-  page() { const q = new URLSearchParams(this.pick); q.set('lang', this.lang); if (this.root.dataset.display) q.set('display', this.root.dataset.display); return `${this.root.dataset.page}?${q}`; }
+  page() { const q = new URLSearchParams(this.pick); q.set('lang', this.lang); q.set('live', 1); if (this.root.dataset.display) q.set('display', this.root.dataset.display); return `${this.root.dataset.page}?${q}`; }
 
   // ---- 編集欄
   buildPane() {
@@ -99,7 +100,7 @@ class Figure {
     clearTimeout(this.timer); this.timer = setTimeout(() => this.run(), 350); this.words();
   }
 
-  // ---- 検査して、動いたら図を差し替える
+  // ---- チェックして、動いたら図を差し替える
   async run() {
     const src = this.model.src, t = this.t, turn = this.turn = (this.turn ?? 0) + 1;
     if (!KIT.wrapModel(src)) return this.tell({ errors: [t.format] });
@@ -113,11 +114,11 @@ class Figure {
     if (at && r.result.errors.length) r.result.errors[0] = point(r.result.errors[0]);
     this.tell({ ...r.result, line: r.result.errors.length ? at : null });
     if (r.result.errors.length) return;
-    this.good = { src, title: r.result.title, langs: r.result.langs }; this.saveHtml.disabled = false; this.render();
+    this.good = { src, title: r.result.title, langs: r.result.langs }; this.saveHtml.disabled = false; if (this.quiet !== src) this.render(); this.quiet = null;
   }
   render() {
-    const g = this.good, frame = make('iframe', { srcdoc: KIT.compose(KIT.files, g.src, { title: g.title, lang: this.lang, pick: { ...this.pick, lang: this.lang, ...(this.at ? { at: this.at } : {}) } }) });
-    frame.setAttribute('sandbox', 'allow-scripts'); this.show(frame);
+    const g = this.good, frame = make('iframe', { srcdoc: KIT.compose(KIT.files, g.src, { title: g.title, lang: this.lang, pick: { ...this.pick, lang: this.lang, live: true, ...(this.at ? { at: this.at } : {}) } }) });
+    frame.source = g.src; frame.setAttribute('sandbox', 'allow-scripts'); this.show(frame);
   }
   /** 新しい図は裏で読み込み、描けてから入れ替える。書くたびに画面がちらつかない */
   show(frame) {
@@ -129,7 +130,14 @@ class Figure {
     const w = e.data?.walkthrough; if (!w) return;
     if (this.next && e.source === this.next.contentWindow) { this.frame.remove(); this.frame = this.next; this.next = null; this.frame.classList.remove('loading'); }
     if (e.source !== this.frame?.contentWindow) return;
-    this.frame.style.height = w.height + 2 + 'px'; this.at = { scenario: w.scenario, order: w.order, view: w.view, display: w.display };
+    this.frame.style.height = w.height + 2 + 'px'; this.at = { scenario: w.scenario, order: w.order, view: w.view, display: w.display, adjust: w.adjust };
+    const moved = JSON.stringify(w.layout ?? {}); if (moved !== (this.frame.moved ?? EMPTY)) { this.frame.moved = moved; this.adjust(w.layout); }
+  }
+  /** 図の上で動かしたレイアウトを、モデルのコードに書き戻す。動かした図は描き直さない */
+  adjust(layout) {
+    const draft = this.model.src === this.model.original ? store.get(this.model.name) : null, src = KIT.patchLayout(draft ?? this.frame.source ?? this.model.original, layout);
+    if (!src || src === this.model.src) return;
+    this.quiet = draft == null ? src : null; this.area.value = src; this.draw(); this.model.update(src, this);
   }
   tell(r) {
     const t = this.t, num = n => n.toLocaleString('en-US'), list = (cls, items) => items?.length ? make('ul', { className: cls }, ...items.map(x => make('li', {}, x))) : null;

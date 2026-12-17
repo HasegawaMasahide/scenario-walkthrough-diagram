@@ -1,20 +1,23 @@
 /**
  * モデルの書式。モデルファイルは import を使わず、export default で Model を1つ書く。
  * Format of a model. A model file has no import and writes one Model with export default.
- * 要素、線、流れなどの呼び方は terms.md にある / The terms are defined in terms.en.md
+ * ノード、エッジ、タスクなどの呼び方は terms.md にある / The terms are defined in terms.en.md
+ *
+ * nodes と edges は、変数や関数を使わずに値を直接書く。画面の「レイアウトを調整」が x、y、route、shift、at を書き戻せる
+ * Write nodes and edges as plain literals, so that Adjust layout can write x, y, route, shift, and at back
  */
 
-/** 文言。1言語なら文字列、日英なら { ja, en } / Text. A string for one language, or { ja, en } for both */
+/** テキスト。1言語なら文字列、日英なら { ja, en } / Text. A string for one language, or { ja, en } for both */
 export type Text = string | { ja: string; en: string };
 
 export interface Model {
   /**
-   * state：状態遷移図。遷移が途切れていないかも検査する。system：構成図とシーケンス図
+   * state：状態遷移図。遷移が途切れていないかもチェックする。system：構成図とシーケンス図
    * state: state diagram; also checks that transitions connect. system: architecture and sequence diagrams
    */
   type: 'state' | 'system';
   /**
-   * 図の言語。省略時は ['ja']。2つ書くと切り替えボタンが出る。先頭は、検査の出力の既定。画面はブラウザの言語で開く
+   * 図の言語。省略時は ['ja']。2つ書くと切り替えボタンが出る。先頭は、チェックの出力の既定。画面はブラウザの言語で開く
    * Languages of the diagram. Default: ['ja']. Two languages add a switch. The first is the default for the checker. The page opens in the browser's language
    */
   langs?: ('ja' | 'en')[];
@@ -23,13 +26,13 @@ export interface Model {
   lead?: Text;
   nodes: Record<string, Node>;
   /**
-   * 枠。社内と社外の境界や、冗長構成のまとまりに使う。ある枠の要素が別の枠にすべて含まれるときは、内側に入れ子で描く。style を省くと点線
-   * Frames, such as the boundary of your own network or a set of redundant servers. A frame whose nodes are all in another frame is nested inside it. Dashed unless it has a style
+   * グループ。社内と社外の境界や、冗長構成のまとまりに使う。あるグループのノードが別のグループにすべて含まれるときは、内側に入れ子で描く。style を省くと点線
+   * Groups, such as the boundary of your own network or a set of redundant servers. A group whose nodes are all in another group is nested inside it. Dashed unless it has a style
    */
   groups?: { label: Text; nodes: string[]; style?: string }[];
   /**
-   * スタイル。名前を付けて定義し、要素、線、枠、箱の中の行の style から指す。色は種類の区別だけに使い、現在のステップは帯で示す
-   * Named styles. Nodes, edges, frames, and rows in a box refer to them by name. Colors tell kinds apart; a band shows the current step
+   * スタイル。名前を付けて定義し、ノード、エッジ、グループ、ノードの中の行の style から指す。色は種類の区別だけに使い、現在のステップはハイライトで示す
+   * Named styles. Nodes, edges, groups, and rows in a node refer to them by name. Colors tell kinds apart; a highlight shows the current step
    */
   styles?: Record<string, Style>;
   edges: Record<string, Edge>;
@@ -60,23 +63,23 @@ export interface Chapter {
 export type Color = string | { light: string; dark: string };
 
 export interface Style {
-  /** 線と枠線の色。箱の中の行では文字の色 / Line or border. For a row in a box, the text */
+  /** エッジと枠線の色。ノードの中の行では文字の色 / Line or border. For a row in a node, the text */
   color?: Color;
-  /** 箱と枠の塗り / Background of a box or frame */
+  /** ノードとグループの塗り / Background of a node or group */
   fill?: Color;
-  /** 文字の色。線では、そばに出す文言の色 / Text. For an edge, the text next to it */
+  /** 文字の色。エッジでは、そばに出すテキストの色 / Text. For an edge, the text next to it */
   text?: Color;
-  /** 線の太さ。1〜2が目安 / Line width, usually 1 to 2 */
+  /** エッジの太さ。1〜2が目安 / Line width, usually 1 to 2 */
   width?: number;
   /** 破線にする / Dashed */
   dash?: boolean;
-  /** 太字にする。箱の中の行と枠の見出しに効く / Bold text in rows and frame labels */
+  /** 太字にする。ノードの中の行とグループのラベルに効く / Bold text in rows and group labels */
   bold?: boolean;
-  /** 凡例の文言。書いたものだけが図の下に並ぶ / Legend text. Only styles with one are listed under the diagram */
+  /** 凡例のテキスト。書いたものだけが図の下に並ぶ / Legend text. Only styles with one are listed under the diagram */
   legend?: Text;
 }
 
-/** 箱の中の1行。見た目を変えるときだけ { text, style } で書く / One row in a box. Use { text, style } to change its look */
+/** ノードの中の1行。見た目を変えるときだけ { text, style } で書く / One row in a node. Use { text, style } to change its look */
 export type Row = Text | { text: Text; style: string };
 
 export interface Node {
@@ -84,7 +87,7 @@ export interface Node {
   /** styles の名前 / Name in styles */
   style?: string;
   /**
-   * 中心の座標。横は270〜300、縦は120〜160の間隔を空けると、文言が収まりやすい
+   * 中心の座標。横は270〜300、縦は120〜160の間隔を空けると、テキストが収まりやすい
    * Center. Leave 270-300 between columns and 120-160 between rows so that texts fit
    */
   x: number;
@@ -92,11 +95,11 @@ export interface Node {
   /** 既定は 120 × 52。sub か roles があると、高さは行数から決まる / Default: 120 x 52. With sub or roles, the height follows the number of rows */
   w?: number;
   h?: number;
-  /** 添え書き。名前の下に常に出す。台数やミドルウェアなど。\n で改行できる。行ごとに見た目を変えるときは配列にする / Caption, always shown under the name, such as the number of servers. Break lines with \n, or use an array to style each row */
+  /** サブラベル。名前の下に常に出す。台数やミドルウェアなど。\n で改行できる。行ごとに見た目を変えるときは配列にする / Sublabel, always shown under the name, such as the number of servers. Break lines with \n, or use an array to style each row */
   sub?: Text | Row[];
   /**
-   * 箱の中に常に出す役割。キーは、線・流れ・ステップの roles から指す。使っている間は色が付く
-   * Roles always listed in the box. Edges, flows and steps point to the keys. A role is highlighted while it is in use
+   * ノードの中に常に出すロール。キーは、エッジ・タスク・ステップの roles から指す。使っている間は色が付く
+   * Roles always listed in the node. Edges, tasks and steps point to the keys. A role is colored while it is in use
    */
   roles?: Record<string, Row>;
   /** end：終了状態。角を丸くする / end: final state, drawn with round ends */
@@ -112,9 +115,9 @@ export interface Edge {
   to: string;
   /** styles の名前 / Name in styles */
   style?: string;
-  /** 線が通り抜ける要素。ロードバランサーなど / Nodes the line passes through, such as a load balancer */
+  /** エッジが通り抜けるノード。ロードバランサーなど / Nodes the line passes through, such as a load balancer */
   via?: string[];
-  /** 線の両端で使う役割。例：{ web: 'call', api: 'orders' } / Roles used at the two ends */
+  /** エッジの両端で使うロール。例：{ web: 'call', api: 'orders' } / Roles used at the two ends */
   roles?: Record<string, string | null>;
   /** キュー経由などの非同期。破線になる / Asynchronous, such as through a queue. Dashed */
   async?: boolean;
@@ -125,13 +128,13 @@ export interface Edge {
   route?: 'h' | 'v' | 'hv' | 'vh' | 'hvh' | 'vhv';
   /** hvh と vhv で、曲がる位置の座標 / Where hvh and vhv turn */
   at?: number;
-  /** 始点側と終点側のずらし量。線が重なるときに使う / Offsets at the two ends, for edges that would overlap */
+  /** 始点側と終点側のずらし量。エッジが重なるときに使う / Offsets at the two ends, for edges that would overlap */
   shift?: [number, number];
-  /** 文言を置く線分の番号。0から数える / Index of the segment that carries the text, from 0 */
+  /** テキストを置く線分の番号。0から数える / Index of the segment that carries the text, from 0 */
   labelOn?: number;
-  /** 文言を置く側を固定する。流れが1本のときに使う / Fixes the side of the text. For a single flow */
+  /** テキストを置く側を固定する。タスクが1つのときに使う / Fixes the side of the text. For a single task */
   labelSide?: 'above' | 'below' | 'left' | 'right';
-  /** 文言の位置の微調整 [横, 縦] / Fine adjustment of the text [x, y] */
+  /** テキストの位置の微調整 [横, 縦] / Fine adjustment of the text [x, y] */
   labelShift?: [number, number];
 }
 
@@ -142,20 +145,21 @@ export interface Scenario<State = any> {
   name: Text;
   init?: () => State;
   /**
-   * 1本なら「前へ」「次へ」で進める。2〜4本なら流れごとのボタンで進める
-   * One flow gets Back and Next. Two to four flows get a button each
+   * 1つなら「前へ」「次へ」で進める。2〜4つならタスクごとのボタンで進める
+   * One task gets Back and Next. Two to four tasks get a button each
+   * 以前のキー flows と、participants の flow も読める / The former keys, flows and flow in participants, still work
    */
-  flows: Flow<State>[];
+  tasks: Task<State>[];
   /** 同時に入れない区間の組。例：[['A3-A4', 'B2']] / Ranges that must not overlap */
   exclusive?: [string, string][];
-  /** 停止している要素 / Nodes that are down */
+  /** 停止しているノード / Nodes that are down */
   down?: string[];
   /**
-   * 要素の中に出す値。シーケンス図で列を分けたときは 'api:A' のように流れを付けて指定できる
+   * ノードの中に出す値。シーケンス図で列を分けたときは 'api:A' のようにタスクを付けて指定できる
    * Values shown inside nodes. If a node is split in the sequence diagram, use a key such as 'api:A'
    */
   show?: (s: State) => Record<string, Text>;
-  /** 値を赤字にする要素 / Nodes whose value is shown in red */
+  /** 値を赤字にするノード / Nodes whose value is shown in red */
   warn?: (s: State) => string[];
   /**
    * シーケンス図で、from と to の間に when が割り込んだときに付ける網かけ。text は \n で改行できる
@@ -168,10 +172,10 @@ export interface Scenario<State = any> {
    */
   result?: (s: State, end: boolean) => { text: Text; bad?: boolean };
   /**
-   * シーケンス図の列の順。同じ要素を流れごとに分けるときは flow を付ける
-   * Order of the sequence columns. Add flow to split one node between flows
+   * シーケンス図の列の順。同じノードをタスクごとに分けるときは task を付ける
+   * Order of the sequence columns. Add task to split one node between tasks
    */
-  participants?: (string | { node: string; flow?: string; label?: Text })[];
+  participants?: (string | { node: string; task?: string; label?: Text })[];
   /** 開いたときの位置。例：'A1 A2 B1' / Where the scenario opens */
   startAt?: string;
   /**
@@ -183,25 +187,25 @@ export interface Scenario<State = any> {
   presets?: { name: Text; order: string }[];
 }
 
-export interface Flow<State = any> {
+export interface Task<State = any> {
   /** A、B のような短い英字。ステップは A1、A2 と呼ぶ / Short letters such as A. Steps are then A1, A2 */
   id: string;
   name: Text;
-  /** 最初にいる要素。省略時は最初のステップの出発点 / Starting node. Default: where the first step starts */
+  /** 最初にいるノード。省略時は最初のステップの出発点 / Starting node. Default: where the first step starts */
   start?: string;
-  /** この流れで使う役割。線の指定より優先する / Roles used by this flow. Overrides the edge */
+  /** このタスクで使うロール。エッジの指定より優先する / Roles used by this task. Overrides the edge */
   roles?: Record<string, string | null>;
   steps: Step<State>[];
 }
 
 export interface Step<State = any> {
   edge: string;
-  /** このステップで使う役割。流れと線の指定より優先する。値によって変わるときは関数にする / Roles used by this step. Overrides the flow and the edge. Use a function when it depends on the state */
+  /** このステップで使うロール。タスクとエッジの指定より優先する。値によって変わるときは関数にする / Roles used by this step. Overrides the task and the edge. Use a function when it depends on the state */
   roles?: Record<string, string | null | ((s: State) => string | null)>;
-  /** 応答のように、線を逆向きに通る。状態遷移図では使えない / Follows the edge backwards, like a response. Not for state diagrams */
+  /** 応答のように、エッジを逆向きに通る。状態遷移図では使えない / Follows the edge backwards, like a response. Not for state diagrams */
   back?: boolean;
   /**
-   * 線のそばに出す文言。日本語は10字、英語は18字までが目安。値を含めるときは関数にする（do の後に呼ばれる）
+   * エッジのそばに出すテキスト。日本語は10字、英語は18字までが目安。値を含めるときは関数にする（do の後に呼ばれる）
    * Text next to the edge, up to about 18 letters. Use a function to include values; it runs after do
    */
   text: Text | ((s: State) => Text);

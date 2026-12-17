@@ -25,7 +25,7 @@ export default {
     {
       id: 'retry',
       name: { ja: '決済を再試行して成功', en: 'Retry the payment and succeed' },
-      flows: [{ id: 'A', name: { ja: '注文', en: 'Order' }, start: 'received', steps: [
+      tasks: [{ id: 'A', name: { ja: '注文', en: 'Order' }, start: 'received', steps: [
         { edge: 'confirm', text: { ja: '注文を確定する', en: 'Confirm' }, info: { ja: { 条件: '在庫がある', 副作用: '在庫を引き当てる' }, en: { Condition: 'Item is in stock', 'Side effect': 'Reserve the stock' } } },
         { edge: 'fail', text: { ja: '決済が失敗する', en: 'Payment fails' }, info: { ja: { 副作用: '失敗回数を1増やす' }, en: { 'Side effect': 'Add 1 to the failure count' } } },
         { edge: 'retry', text: { ja: '再試行する', en: 'Retry' }, info: { ja: { 条件: '失敗回数が3回未満', 副作用: '決済を再要求する' }, en: { Condition: 'Fewer than 3 failures', 'Side effect': 'Request the payment again' } } },
@@ -37,7 +37,7 @@ export default {
     {
       id: 'limit',
       name: { ja: '再試行の上限でキャンセル', en: 'Cancel at the retry limit' },
-      flows: [{ id: 'A', name: { ja: '注文', en: 'Order' }, start: 'received', steps: [
+      tasks: [{ id: 'A', name: { ja: '注文', en: 'Order' }, start: 'received', steps: [
         { edge: 'confirm', text: { ja: '注文を確定する', en: 'Confirm' }, info: { ja: { 条件: '在庫がある', 副作用: '在庫を引き当てる' }, en: { Condition: 'Item is in stock', 'Side effect': 'Reserve the stock' } } },
         { edge: 'fail', text: { ja: '決済が失敗する', en: 'Payment fails' }, info: { ja: { 副作用: '失敗回数を1増やす' }, en: { 'Side effect': 'Add 1 to the failure count' } } },
         { edge: 'giveUp', text: { ja: '上限に達する', en: 'Limit reached' }, info: { ja: { 条件: '失敗回数が3回', 副作用: '在庫の引き当てを戻す' }, en: { Condition: '3 failures', 'Side effect': 'Release the reserved stock' } } },
@@ -46,7 +46,7 @@ export default {
     {
       id: 'refund',
       name: { ja: '発送前に返金', en: 'Refund before shipping' },
-      flows: [{ id: 'A', name: { ja: '注文', en: 'Order' }, start: 'received', steps: [
+      tasks: [{ id: 'A', name: { ja: '注文', en: 'Order' }, start: 'received', steps: [
         { edge: 'confirm', text: { ja: '注文を確定する', en: 'Confirm' }, info: { ja: { 条件: '在庫がある', 副作用: '在庫を引き当てる' }, en: { Condition: 'Item is in stock', 'Side effect': 'Reserve the stock' } } },
         { edge: 'pay', text: { ja: '決済が成功する', en: 'Payment OK' }, info: { ja: { 条件: '金額が注文と一致する', 副作用: '領収メールを送る' }, en: { Condition: 'The amount matches the order', 'Side effect': 'Send a receipt by email' } } },
         { edge: 'refund', text: { ja: '返金を依頼する', en: 'Ask for refund' }, info: { ja: { 条件: 'まだ発送していない', 副作用: '在庫を戻し、返金する' }, en: { Condition: 'Not shipped yet', 'Side effect': 'Restock and refund' } } },

@@ -1,15 +1,16 @@
-// モデルの検査。Node.js とブラウザの両方で動く / Checks a model. Runs in Node.js and in browsers
+// モデルのチェック。Node.js とブラウザの両方で動く / Checks a model. Runs in Node.js and in browsers
 import { UI } from './i18n.mjs';
 import { MSG } from './messages.mjs';
-import { PALETTE, blockers, box, detail, ends, exclusives, explore, frames, getLang, idOf, inUse, label, labelBox, langsOf, parseDisplay, parseRef, playable, replay, route, select, setLang, stepName, suggest, textWidth, toHistory, tr } from './core.mjs';
+import { PALETTE, adopt, blockers, box, detail, ends, exclusives, explore, frames, getLang, idOf, inUse, label, labelBox, langsOf, parseDisplay, parseRef, playable, replay, route, select, setLang, stepName, suggest, textWidth, toHistory, tr } from './core.mjs';
 
 const hit = (a, b, pad = 0) => a.x < b.x + b.w + pad && b.x < a.x + a.w + pad && a.y < b.y + b.h + pad && b.y < a.y + a.h + pad;
 
 /** opt は { lang, only: [id…], needChapters }。scenarios には、順序を数えた結果が入る */
 export function check(model, opt = {}) {
+  adopt(model);
   const langs = langsOf(model ?? {}), printLang = opt.lang ?? (MSG[langs[0]] ? langs[0] : 'ja'), M = MSG[printLang], T = tr;
   const errors = [], warns = [], scenarios = [], say = (list, msg) => { if (!list.includes(msg)) list.push(msg); };
-  const lit = new Set(); // 一度でも使った役割
+  const lit = new Set(); // 一度でも使ったロール
   let stack = null; // モデルの中で起きたエラーの場所。エディターが行番号を出すのに使う
   const attempt = (f, wrap = x => x) => { try { return f(); } catch (e) { if (!errors.length) stack = String(e.stack); say(errors, wrap(e.message)); } };
   setLang(printLang);
@@ -39,13 +40,13 @@ export function check(model, opt = {}) {
     if (!errors.length) styles();
     for (const sc of model.scenarios) {
       const name = T(sc?.name) ?? '?';
-      if (!sc?.flows?.length) { say(errors, M.noFlows(name)); continue; }
-      const idle = sc.flows.filter(f => !f?.id || !f.steps?.length || f.steps.some(s => !s));
+      if (!sc?.tasks?.length) { say(errors, M.noTasks(name)); continue; }
+      const idle = sc.tasks.filter(f => !f?.id || !f.steps?.length || f.steps.some(s => !s));
       if (idle.length) { idle.forEach(f => say(errors, M.noSteps(name, f?.id ?? '?'))); continue; }
-      const ids = sc.flows.map(f => f.id);
-      if (new Set(ids).size !== ids.length || ids.some(i => /\d$/.test(i))) say(errors, M.flowIds(name));
-      if (sc.flows.length > 4) say(warns, M.manyFlows(name, sc.flows.length));
-      for (const f of sc.flows) {
+      const ids = sc.tasks.map(f => f.id);
+      if (new Set(ids).size !== ids.length || ids.some(i => /\d$/.test(i))) say(errors, M.taskIds(name));
+      if (sc.tasks.length > 4) say(warns, M.manyTasks(name, sc.tasks.length));
+      for (const f of sc.tasks) {
         let here = f.start;
         roleRefs(M.ref(name, f.id), f.roles); f.steps.forEach((s, i) => roleRefs(M.ref(name, f.id + (i + 1)), s.roles));
         if (here && !model.nodes[here]) { say(errors, M.startNode(name, f.id, here)); here = null; }
@@ -77,7 +78,7 @@ export function check(model, opt = {}) {
   }
 
   function coverage() {
-    const used = new Set(model.scenarios.flatMap(s => s.flows.flatMap(f => f.steps.map(x => x.edge)))), linked = new Set(Object.values(model.edges).flatMap(e => [e.from, e.to, ...e.via ?? []]));
+    const used = new Set(model.scenarios.flatMap(s => s.tasks.flatMap(f => f.steps.map(x => x.edge)))), linked = new Set(Object.values(model.edges).flatMap(e => [e.from, e.to, ...e.via ?? []]));
     for (const [k, e] of Object.entries(model.edges)) if (!used.has(k)) say(warns, M.unused(k, T(model.nodes[e.from].label), T(model.nodes[e.to].label)));
     for (const k in model.nodes) if (!linked.has(k)) say(warns, M.alone(T(model.nodes[k].label)));
   }
@@ -88,10 +89,10 @@ export function check(model, opt = {}) {
       for (const [label, order] of [['startAt', sc.startAt], ...(sc.presets ?? []).map(p => [`"${T(p.name)}"`, p.order])]) {
         if (!order) continue;
         const h = toHistory(sc, order), ok = playable(sc, h);
-        if (h.includes(-1)) say(errors, M.badFlow(name, label));
-        else if (ok.length < h.length) { const f = h[ok.length]; say(errors, M.badOrder(name, label, sc.flows[f].id + (replay(sc, ok).counts[f] + 1))); }
+        if (h.includes(-1)) say(errors, M.badTask(name, label));
+        else if (ok.length < h.length) { const f = h[ok.length]; say(errors, M.badOrder(name, label, sc.tasks[f].id + (replay(sc, ok).counts[f] + 1))); }
       }
-      const r = explore(sc), multi = sc.flows.length > 1;
+      const r = explore(sc), multi = sc.tasks.length > 1;
       const fix = multi && r.bad && !r.outcomes.some(o => o.deadlock) ? suggest(sc) : null;
       scenarios.push({ name, multi, total: r.total, bad: r.bad, fix, outcomes: r.outcomes.map(o => ({ text: o.text, bad: !!o.bad, count: o.count, order: label(sc, o.example) })) });
       if (multi && r.outcomes.some(o => o.deadlock)) say(errors, M.deadlock(name));
@@ -113,7 +114,7 @@ export function check(model, opt = {}) {
     for (const k in model.nodes) for (const { key, text } of detail(model.nodes[k]).roles) if (!lit.has(`${k} ${key}`)) say(warns, M.unusedRole(T(model.nodes[k].label), text));
   }
 
-  /** 今の言語で、文言と図の重なりを調べる */
+  /** 今の言語で、テキストと図の重なりを調べる */
   function layout() {
     const names = Object.keys(model.nodes), boxes = Object.fromEntries(names.map(k => [k, box(model.nodes[k])])), name = k => T(model.nodes[k].label);
     names.forEach((a, i) => {
@@ -139,11 +140,11 @@ export function check(model, opt = {}) {
     [model.title, model.lead, ...(model.chapters ?? []).flatMap(c => [c.title, c.lead]), ...Object.values(model.styles ?? {}).map(x => x.legend), ...names.flatMap(k => { const { sub, roles } = detail(model.nodes[k]); return [model.nodes[k].label, ...sub.map(x => x.text), ...roles.map(x => x.text)]; }), ...(model.groups ?? []).map(g => g.label)].forEach(t => seen(T(t)));
     for (const sc of model.scenarios) {
       const r = explore(sc), labels = [], title = T(sc.name);
-      [sc.name, ...sc.flows.map(f => f.name), ...(sc.presets ?? []).map(p => p.name), ...(sc.watch ?? []).map(w => w.text), ...(sc.participants ?? []).map(p => p.label)].forEach(t => seen(T(t)));
+      [sc.name, ...sc.tasks.map(f => f.name), ...(sc.presets ?? []).map(p => p.name), ...(sc.watch ?? []).map(w => w.text), ...(sc.participants ?? []).map(p => p.label)].forEach(t => seen(T(t)));
       r.outcomes.forEach(o => seen(o.text));
-      sc.flows.forEach((f, i) => f.steps.forEach((s, j) => {
+      sc.tasks.forEach((f, i) => f.steps.forEach((s, j) => {
         const ref = f.id + (j + 1); seen(stepName(s)); Object.entries(T(s.info) ?? {}).forEach(([k, v]) => { seen(k); seen(T(v)); });
-        for (const t of r.texts.get(ref) ?? []) { seen(t); labels.push({ i, t, ref, b: labelBox(route(model, s.edge, i, sc.flows.length).label, t) }); }
+        for (const t of r.texts.get(ref) ?? []) { seen(t); labels.push({ i, t, ref, b: labelBox(route(model, s.edge, i, sc.tasks.length).label, t) }); }
       }));
       for (const l of labels) for (const n of names) if (hit(l.b, boxes[n])) say(warns, M.overNode(title, l.ref, l.t, name(n)));
       labels.forEach((a, x) => labels.slice(x + 1).forEach(b => a.i !== b.i && hit(a.b, b.b) && say(warns, M.overText(title, a.ref, b.ref))));

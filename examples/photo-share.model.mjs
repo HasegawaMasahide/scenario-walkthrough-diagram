@@ -35,14 +35,14 @@ export default {
     db: { label: 'DB', style: 'store', sub: 'MySQL', x: 740, y: 470 },
     files: { label: { ja: '写真の保存先', en: 'Photo storage' }, style: 'store', x: 70, y: 470 },
   },
-  // 2つ目の枠の要素は、1つ目の枠にすべて含まれるので、内側に描かれる
-  // The second frame is drawn inside the first, because the first contains all of its nodes
+  // 2つ目のグループのノードは、1つ目のグループにすべて含まれるので、内側に描かれる
+  // The second group is drawn inside the first, because the first contains all of its nodes
   groups: [
     { label: { ja: '自社環境', en: 'Our network' }, nodes: ['lb', 'web', 'api', 'queue', 'worker', 'db'] },
     { label: { ja: '自動で増減（各2〜6台）', en: 'Auto scaling (2-6 each)' }, nodes: ['web', 'api'], style: 'scaling' },
   ],
   edges: {
-    // 線が通り抜ける要素は via に書く。roles は、両端で使う役割 / via: what the line passes through. roles: used at the two ends
+    // エッジが通り抜けるノードは via に書く。roles は、両端で使うロール / via: what the edge passes through. roles: used at the two ends
     bw: { from: 'browser', to: 'web', via: ['lb'], style: 'http', roles: { web: 'post' }, labelShift: [-42, 0] },
     wa: { from: 'web', to: 'api', style: 'http', roles: { web: 'post', api: 'post' } },
     ad: { from: 'api', to: 'db', style: 'sql', roles: { api: 'post' }, shift: [20, 20] },
@@ -57,7 +57,7 @@ export default {
       id: 'post',
       name: { ja: '写真を投稿する', en: 'Post a photo' },
       init: () => ({ posts: 0, jobs: 0, photo: false, thumb: false, seen: null }),
-      flows: [
+      tasks: [
         { id: 'A', name: { ja: '投稿の受付', en: 'Accept the post' }, steps: [
           { edge: 'bf', text: { ja: '写真を置く', en: 'Upload photo' }, do: s => { s.photo = true; } },
           { edge: 'bw', text: { ja: '投稿を送る', en: 'Send the post' } },
@@ -88,7 +88,7 @@ export default {
       name: { ja: 'ワーカーが止まっている', en: 'The worker is down' },
       init: () => ({ posts: 0, jobs: 0, photo: false }),
       down: ['worker'],
-      flows: [{ id: 'A', name: { ja: '投稿の受付', en: 'Accept the post' }, steps: [
+      tasks: [{ id: 'A', name: { ja: '投稿の受付', en: 'Accept the post' }, steps: [
         { edge: 'bf', text: { ja: '写真を置く', en: 'Upload photo' }, do: s => { s.photo = true; } },
         { edge: 'bw', text: { ja: '投稿を送る', en: 'Send the post' } },
         { edge: 'wa', text: { ja: '投稿を登録する', en: 'Register the post' } },
@@ -110,8 +110,8 @@ export default {
     {
       id: 'list',
       name: { ja: '一覧を見る', en: 'View the list' },
-      // 同じ線を通るが、使う役割が違う。流れの roles で上書きする / Same lines, different roles. The flow overrides them
-      flows: [{ id: 'A', name: { ja: '一覧の表示', en: 'Show the list' }, roles: { web: 'list', api: 'list' }, steps: [
+      // 同じエッジを通るが、使うロールが違う。タスクの roles で上書きする / Same edges, different roles. The task overrides them
+      tasks: [{ id: 'A', name: { ja: '一覧の表示', en: 'Show the list' }, roles: { web: 'list', api: 'list' }, steps: [
         { edge: 'bw', text: { ja: '一覧を開く', en: 'Open the list' } },
         { edge: 'wa', text: { ja: '一覧を求める', en: 'Get the list' } },
         { edge: 'ad', back: true, text: { ja: '投稿を読む', en: 'Read posts' } },
