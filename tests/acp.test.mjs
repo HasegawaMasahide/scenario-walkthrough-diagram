@@ -1,6 +1,6 @@
 // Agent Client Protocol で話すエージェントとのやりとり / Talking to an agent over the Agent Client Protocol
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import test from 'node:test';
 import { AGENTS } from '../scripts/agent.mjs';
@@ -38,7 +38,7 @@ test('1つの会話を続け、役割は最初の1回だけ渡す', async t => {
   const all = log(dir),
     prompts = all.filter(m => m.prompt).map(m => m.prompt);
   assert.equal(all.filter(m => m.new).length, 1);
-  assert.equal(all.find(m => m.new).new.cwd, dirname(model));
+  assert.equal(all.find(m => m.new).new.cwd, realpathSync(dirname(model)));
   assert.deepEqual(all.find(m => m.initialize).initialize.clientCapabilities, {
     fs: { readTextFile: true, writeTextFile: true },
     terminal: false,
@@ -66,6 +66,7 @@ test('モデルの書き換えと、決めた場所の読み取りだけを許�
     no,
     no,
     no,
+    no,
     yes,
     -32000,
     -32000,
@@ -73,7 +74,7 @@ test('モデルの書き換えと、決めた場所の読み取りだけを許�
     before.split('\n')[1],
   ]);
   assert.equal(read(model), before);
-  assert.equal(reply.denied.length, 9);
+  assert.equal(reply.denied.length, 10);
 });
 
 test('エラーが残ったら、結果を伝えて直してもらう', async t => {
@@ -100,6 +101,7 @@ test('止めても、同じ会話を続けられる', async t => {
   await e.until(() => e.heard.some(m => m.type === 'delta'), '始まり');
   await e.call('POST', 'stop');
   assert.equal((await long).state, 'stopped');
+  assert.ok(!read(model).includes('止めた後'));
   assert.equal((await e.talk('続き')).state, 'done');
   assert.equal(log(dir).filter(m => m.new).length, 1);
 });

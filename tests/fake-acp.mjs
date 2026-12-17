@@ -57,6 +57,7 @@ async function prompt(text) {
       await permit('delete', model),
       await permit('fetch', null),
       await permit('read', outside),
+      await permit('read', null),
       await permit('read', model),
       (await request('fs/write_text_file', { path: outside, content: 'x' })).error?.code,
       (await request('fs/read_text_file', { path: outside })).error?.code,
@@ -81,7 +82,13 @@ async function prompt(text) {
   }
   if (asked.startsWith('長い')) {
     say('始めた');
-    return new Promise(done => (cancelled = () => done('cancelled')));
+    return new Promise(
+      done =>
+        (cancelled = async () => {
+          await swap('120円', '止めた後');
+          done('cancelled');
+        }),
+    );
   }
   say('終わり');
   say('ました');

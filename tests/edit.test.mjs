@@ -154,6 +154,6 @@ test('止める、失敗、断った操作を、それぞれ伝える', async t 
 });
 
 test('サーバーのプログラムは、モデルを読み込まない', () => {
-  for (const f of ['edit.mjs', 'agent.mjs', 'claude.mjs', 'acp.mjs', 'launch.mjs', 'document.mjs'])
+  for (const f of ['edit.mjs', 'agent.mjs', 'claude.mjs', 'acp.mjs', 'launch.mjs', 'scope.mjs', 'document.mjs'])
     assert.doesNotMatch(read(join(root, 'scripts', f)), /\bimport\(|walkthrough\.mjs/, f);
 });

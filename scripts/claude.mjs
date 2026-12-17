@@ -4,7 +4,8 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { role, start, stop } from './launch.mjs';
+import { start, stop } from './launch.mjs';
+import { role } from './scope.mjs';
 import { root } from './kit.mjs';
 
 /** 権限の規則で使う絶対パス。Windows の C:\a は //c/a と書く */

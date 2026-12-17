@@ -49,7 +49,8 @@
 | `scripts/edit.mjs`、`scripts/document.mjs` | ライブエディターのサーバーと、モデルのファイルの読み書き |
 | `scripts/agent.mjs` | 会話欄から呼べるエージェントの一覧と、それぞれに渡す設定 |
 | `scripts/claude.mjs`、`scripts/acp.mjs` | Claude Codeと、Agent Client Protocolで話すエージェントとのやりとり |
-| `scripts/launch.mjs` | コマンドの探し方と起動、触ってよい場所の判断、エージェントに渡す役割 |
+| `scripts/scope.mjs` | 触ってよい場所の判断と、エージェントに渡す役割 |
+| `scripts/launch.mjs` | コマンドの探し方、起動、停止 |
 | `assets/` | 描画、チェック、レイアウト調整のプログラム |
 | `docs/` | デモページ（GitHub Pages） |
 | `tests/` | 試験。外部パッケージは使わない |
@@ -61,7 +62,7 @@
 - 文言は日本語と英語の両方を直す（`README.md` と `README.en.md`、`references/*.md` と `*.en.md`、`assets/i18n.mjs`、`assets/messages.mjs`）。
 - 用語は `references/terms.md` に合わせる。
 - 例は架空の題材にする。実在のシステムや顧客の名前、URLを書かない。
-- 会話欄から呼ぶエージェントの権限を広げない。書き換えられるのはモデルのファイルだけ、とREADMEで約束している。許可の判断は `scripts/acp.mjs` の `allowed`、起動時の設定は `scripts/agent.mjs` と `scripts/claude.mjs` にある。
+- 会話欄から呼ぶエージェントの権限を広げない。書き換えられるのはモデルのファイルだけ、とREADMEで約束している。許可の判断は `scripts/acp.mjs` の `allowed` と `scripts/scope.mjs`、起動時の設定は `scripts/agent.mjs` と `scripts/claude.mjs` にある。
 - `scripts/agent.mjs` にエージェントを足したら、本物のコマンドで、モデル以外への書き込みとコマンドの実行が止まることを確かめる。確かめた版を `references/guide.md` と `guide.en.md` の表に書き、確かめていなければそう書く。
 - ライブエディターの側（`scripts/edit.mjs` と、そこから読み込むファイル）で、モデルを `import` しない。モデルはJavaScriptなので、エージェントが書いたコードがそのまま手元で動いてしまう。確かめるのも組み立てるのも、画面のサンドボックスで行う。
 - `assets/template.html` と `assets/view.js` を直すときは、`SKILL.md` の「見せ方の決まり」を崩さない。

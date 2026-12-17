@@ -27,7 +27,7 @@ export function workspace(t, example = 'price-cache') {
   const dir = mkdtempSync(join(tmpdir(), '図 test-')),
     model = join(dir, '価格 test.model.mjs');
   copyFileSync(join(root, 'examples', `${example}.model.mjs`), model);
-  later(t, () => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+  later(t, () => rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }));
   return { dir, model };
 }
 

@@ -1,7 +1,8 @@
 // Agent Client Protocol で話すエージェントを呼ぶ / Talks to any agent that speaks the Agent Client Protocol
 // 第1版の仕様による（2026-12-17 に確認） https://agentclientprotocol.com/protocol/v1/overview
 import { readFileSync } from 'node:fs';
-import { inside, readable, role, same, start, stop } from './launch.mjs';
+import { start, stop } from './launch.mjs';
+import { inside, readable, role, same } from './scope.mjs';
 
 const KIND = { read: 'Read', edit: 'Edit', search: 'Grep' };
 
@@ -25,12 +26,13 @@ export function acp({ file, args, env, path, cwd, write }) {
     });
   const refuse = (name, target = '') => turn?.denied.push({ name, target });
 
-  /** 許してよい操作か。モデルの書き換えと、決めた場所の読み取りだけを許す */
+  /** 許してよい操作か。モデルの書き換えと、決めた場所の読み取りだけを許す。対象が分からないものは断る */
   function allowed(call) {
     const paths = [...(call.locations ?? []), ...(call.content ?? []).filter(c => c.type === 'diff')].map(x => x.path);
-    if (call.kind === 'edit') return paths.length > 0 && paths.every(p => same(p, path));
+    if (!paths.length) return false;
+    if (call.kind === 'edit') return paths.every(p => same(p, path));
     if (call.kind === 'read' || call.kind === 'search') return paths.every(p => inside(roots, p));
-    return call.kind === 'think';
+    return false;
   }
   // ---- エージェントからの頼みごと
   const serve = {
@@ -50,6 +52,8 @@ export function acp({ file, args, env, path, cwd, write }) {
       };
     },
     'fs/write_text_file'({ path: target, content }) {
+      // 止めた後に届いた書き込みは受け付けない
+      if (!turn || turn.stopped) throw new Error('Stopped by the user');
       if (!same(target, path)) {
         refuse('Write', target);
         throw new Error(`Only ${path} can be changed`);
