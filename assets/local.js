@@ -649,7 +649,8 @@ const hear = {
     online = true;
     if (!figure) {
       lang = new URLSearchParams(location.search).get('lang') ?? m.lang;
-      $('name').textContent = document.title = m.name;
+      $('name').textContent = m.name;
+      document.title = `Walkthrough: ${m.name}`;
       file = new FileModel(m.name, m.src, m.hash);
       const el = document.querySelector('.figure');
       el.dataset.model = m.name;
