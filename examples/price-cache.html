@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>商品価格のキャッシュと注文処理</title>
+<style>
+:root{--bg:#fff;--card:#fff;--ink:#1a1a1a;--sub:#5f5f5f;--line:#8a8a8a;--rule:#d9d9d9;--danger:#b3261e;--danger-bg:#fdeceb;--f0:#1a62b7;--f1:#b0500c;--f2:#0f6e56;--f3:#7a3fb0;--f0-bg:#e5effb}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#161616;--card:#1f1f1f;--ink:#ececec;--sub:#a8a8a8;--line:#8c8c8c;--rule:#3a3a3a;--danger:#ff9a90;--danger-bg:#3a1c1a;--f0:#7fb4f5;--f1:#f0a066;--f2:#5dcaa5;--f3:#c79bf0;--f0-bg:#17304d}}
+:root[data-theme=dark]{--bg:#161616;--card:#1f1f1f;--ink:#ececec;--sub:#a8a8a8;--line:#8c8c8c;--rule:#3a3a3a;--danger:#ff9a90;--danger-bg:#3a1c1a;--f0:#7fb4f5;--f1:#f0a066;--f2:#5dcaa5;--f3:#c79bf0;--f0-bg:#17304d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.7 system-ui,"Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif}
+main{max-width:980px;margin:0 auto;padding:24px 20px 48px}
+h1{font-size:20px;font-weight:600;margin:0 0 4px}
+.lead,.note{color:var(--sub);margin:0 0 14px}.note{font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bar{justify-content:space-between;gap:8px 24px;margin:0 0 12px}
+button{font:inherit;font-size:14px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px 13px;cursor:pointer}
+button:hover{border-color:var(--ink)}button:focus-visible{outline:3px solid var(--f0);outline-offset:2px}
+button[aria-pressed=true]{background:var(--f0-bg);color:var(--f0);border-color:var(--f0)}
+button:disabled{color:var(--sub);border-style:dashed;cursor:default}
+#stage{overflow-x:auto}
+svg{display:block;width:100%;min-width:560px;height:auto}
+svg text{font-size:14px;fill:var(--ink)}svg .s{font-size:12px;fill:var(--sub)}svg .b{font-weight:600}
+.lanes{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:0 0 12px}
+.lane{border:1px solid var(--rule);border-radius:12px;padding:12px 14px}
+.lane header{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:600}
+.lane ol{list-style:none;margin:8px 0 0;padding:0;font-size:14px;color:var(--sub)}
+.lane li{padding-left:1.4em;position:relative}.lane li.did::before{content:"✓";position:absolute;left:0}
+.lane li.cur{color:var(--ink);font-weight:600}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 20px;margin:14px 0 0;padding:12px 0 0;border-top:1px solid var(--rule)}
+dt{color:var(--sub)}dd{margin:0}.bad{color:var(--danger)}
+.live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media print{button{display:none}}
+</style>
+</head>
+<body>
+<main>
+<h1 id="title"></h1><p class="lead" id="lead"></p>
+<div class="row bar"><div class="row" id="scenarios"></div><div class="row" id="views"></div></div>
+<div id="stage"></div>
+<p class="note" id="legend"></p>
+<div id="panel"></div>
+<div class="row" id="tools"></div>
+<dl id="info"></dl>
+<p class="live" id="live" aria-live="polite"></p>
+</main>
+<script>
+// 図と検査で共有する計算部分。DOMに依存しない。
+const W = 120, H = 52;
+const FLOW_GAP = 11;
+
+const box = n => { const w = n.w ?? W, h = n.h ?? H; return { x: n.x - w / 2, y: n.y - h / 2, w, h }; };
+const textWidth = (s, size = 14) => [...String(s)].reduce((a, c) => a + (c.charCodeAt(0) < 0x2000 ? 0.58 : 1), 0) * size;
+
+/** "A3" を { flow: 流れの番号, step: ステップの添字 } に直す */
+function parseRef(sc, ref) {
+  const m = /^(.+?)(\d+)$/.exec(ref);
+  const flow = m ? sc.flows.findIndex(f => f.id === m[1]) : -1;
+  const step = m ? +m[2] - 1 : -1;
+  if (flow < 0 || !sc.flows[flow].steps[step]) throw new Error(`「${sc.name}」に ${ref} というステップはない`);
+  return { flow, step };
+}
+const parseRange = (sc, s) => { const [a, b = a] = s.split('-'); const p = parseRef(sc, a), q = parseRef(sc, b); return { flow: p.flow, from: p.step, to: q.step }; };
+const exclusives = sc => (sc.exclusive ?? []).map(([a, b]) => [parseRange(sc, a), parseRange(sc, b)]);
+
+/** 流れ f の次のステップを止めている理由。空なら進められる */
+function blockers(sc, counts, f, excl = exclusives(sc)) {
+  const i = counts[f], step = sc.flows[f].steps[i], out = [];
+  if (!step) return out;
+  for (const ref of [step.after ?? []].flat()) { const p = parseRef(sc, ref); if (counts[p.flow] <= p.step) out.push(ref); }
+  for (const pair of excl) for (const [me, other] of [pair, [pair[1], pair[0]]]) {
+    if (me.flow !== f || i < me.from || i > me.to) continue;
+    const c = counts[other.flow];
+    if (c > other.from && c <= other.to) out.push(`${sc.flows[other.flow].id}${other.to + 1}`);
+  }
+  return [...new Set(out)];
+}
+
+/** 実行順（流れの番号の配列）を最初から再生する */
+function replay(sc, history) {
+  const state = sc.init ? sc.init() : {}, counts = sc.flows.map(() => 0), log = [];
+  for (const f of history) {
+    const i = counts[f]++, step = sc.flows[f].steps[i];
+    step.do?.(state);
+    log.push({ f, i, step, text: typeof step.text === 'function' ? step.text(state) : step.text });
+  }
+  return { state, counts, log };
+}
+const toHistory = (sc, order) => order.trim().split(/[\s→,]+/).filter(Boolean).map(r => r.replace(/\d+$/, '')).map(id => sc.flows.findIndex(f => f.id === id));
+const label = (sc, history) => { const c = {}; return history.map(f => { const id = sc.flows[f].id; return id + (c[id] = (c[id] ?? 0) + 1); }).join(' → '); };
+const ends = (model, step) => { const e = model.edges[step.edge]; return step.back ? [e.to, e.from] : [e.from, e.to]; };
+
+/** 全順序を数える。同じ状態は1度だけ調べるので、通り数が多くても速い */
+function explore(sc, excl = exclusives(sc), limit = 200000) {
+  const memo = new Map(), texts = new Map(); let visited = 0;
+  const walk = (state, counts) => {
+    const key = counts.join() + JSON.stringify(state);
+    if (memo.has(key)) return memo.get(key);
+    if (++visited > limit) throw new Error(`状態が${limit}を超えた。流れかステップを減らす`);
+    const out = new Map(), add = (k, v) => { const o = out.get(k); o ? (o.count += v.count) : out.set(k, v); };
+    let moved = false;
+    sc.flows.forEach((flow, f) => {
+      const step = flow.steps[counts[f]];
+      if (!step || blockers(sc, counts, f, excl).length) return;
+      moved = true;
+      const s = structuredClone(state), c = [...counts]; step.do?.(s);
+      const ref = flow.id + (c[f] + 1), t = typeof step.text === 'function' ? step.text(s) : step.text;
+      if (!texts.has(ref)) texts.set(ref, new Set()); texts.get(ref).add(t);
+      c[f]++;
+      for (const [k, v] of walk(s, c)) add(k, { ...v, example: [f, ...v.example] });
+    });
+    if (!moved) {
+      const done = sc.flows.every((fl, i) => counts[i] === fl.steps.length);
+      const r = done ? (sc.result?.(state, true) ?? { text: '完了' }) : { text: '互いに待ち続けて進めない', bad: true, deadlock: true };
+      out.set((r.bad ? '!' : '') + r.text, { ...r, count: 1, example: [] });
+    }
+    memo.set(key, out); return out;
+  };
+  const outcomes = [...walk(sc.init ? sc.init() : {}, sc.flows.map(() => 0)).values()];
+  const sum = f => outcomes.filter(f).reduce((a, o) => a + o.count, 0);
+  return { total: sum(() => true), bad: sum(o => o.bad), outcomes, texts };
+}
+
+/** 不整合をなくす最小の排他区間を探す */
+function suggest(sc) {
+  const found = [], base = exclusives(sc), F = sc.flows;
+  for (let a = 0; a < F.length; a++) for (let b = a + 1; b < F.length; b++)
+    for (let i = 0; i < F[a].steps.length; i++) for (let j = i; j < F[a].steps.length; j++)
+      for (let k = 0; k < F[b].steps.length; k++) for (let l = k; l < F[b].steps.length; l++) {
+        const size = j - i + l - k; if (!size) continue;
+        found.push({ size, pair: [{ flow: a, from: i, to: j }, { flow: b, from: k, to: l }] });
+      }
+  found.sort((x, y) => x.size - y.size);
+  const r = p => F[p.flow].id + (p.from + 1) + (p.to > p.from ? '-' + F[p.flow].id + (p.to + 1) : '');
+  const hits = []; let best = Infinity;
+  for (const c of found) { if (c.size > best) break; if (!explore(sc, [...base, c.pair]).bad) { best = c.size; hits.push(c.pair.map(r)); } }
+  return hits;
+}
+
+/** 線の通り道とラベル位置。i番目の流れの線は平行にずらす。i を省くと土台の線 */
+function route(model, key, i = null, n = 1) {
+  const e = model.edges[key], a = model.nodes[e.from], b = model.nodes[e.to], A = box(a), B = box(b);
+  const [sa, sb] = e.shift ?? [0, 0], off = i === null || n === 1 ? 0 : (i - (n - 1) / 2) * FLOW_GAP;
+  let p;
+  if (e.from === e.to) p = [[a.x - 20, A.y], [a.x - 20, A.y - 30], [a.x + 20, A.y - 30], [a.x + 20, A.y]];
+  else {
+    const kind = e.route ?? (Math.abs(a.y - b.y) < Math.min(A.h, B.h) / 2 ? 'h' : Math.abs(a.x - b.x) < Math.min(A.w, B.w) / 2 ? 'v' : 'hv');
+    const r = b.x > a.x, d = b.y > a.y, ax = r ? A.x + A.w : A.x, bx = r ? B.x : B.x + B.w, ay = d ? A.y + A.h : A.y, by = d ? B.y : B.y + B.h;
+    if (kind === 'h') { const y = a.y + sa; p = [[ax, y], [bx, y]]; }
+    else if (kind === 'v') { const x = a.x + sa; p = [[x, ay], [x, by]]; }
+    else if (kind === 'hv') p = [[ax, a.y + sa], [b.x + sb, a.y + sa], [b.x + sb, by]];
+    else if (kind === 'vh') p = [[a.x + sa, ay], [a.x + sa, b.y + sb], [bx, b.y + sb]];
+    else if (kind === 'hvh') { const m = e.at ?? (ax + bx) / 2; p = [[ax, a.y + sa], [m, a.y + sa], [m, b.y + sb], [bx, b.y + sb]]; }
+    else if (kind === 'vhv') { const m = e.at ?? (ay + by) / 2; p = [[a.x + sa, ay], [a.x + sa, m], [b.x + sb, m], [b.x + sb, by]]; }
+    else throw new Error(`線 ${key} の route「${kind}」は使えない`);
+  }
+  const seg = p.slice(1).map((q, k) => ({ h: q[1] === p[k][1], len: Math.abs(q[0] - p[k][0]) + Math.abs(q[1] - p[k][1]), k }));
+  const pts = p.map(q => [...q]);
+  seg.forEach(s => { for (const k of [s.k, s.k + 1]) pts[k][s.h ? 1 : 0] += off; });
+  const gap = 4, trim = (u, v) => { const L = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1; return [u[0] + (v[0] - u[0]) / L * gap, u[1] + (v[1] - u[1]) / L * gap]; };
+  const N = pts.length, first = trim(pts[0], pts[1]), last = trim(pts[N - 1], pts[N - 2]); pts[0] = first; pts[N - 1] = last;
+  const s = seg[e.labelOn ?? seg.reduce((m, x) => (x.h && !seg[m].h) || (x.h === seg[m].h && x.len > seg[m].len) ? x.k : m, 0)];
+  const u = pts[s.k], v = pts[s.k + 1], k = i ?? 0, below = e.labelSide ? e.labelSide === 'below' || e.labelSide === 'right' : k % 2 === 1, lv = Math.floor(k / 2);
+  const [dx, dy] = e.labelShift ?? [0, 0];
+  const at = s.h ? { x: (u[0] + v[0]) / 2 + dx, y: u[1] + (below ? 19 + lv * 17 : -9 - lv * 17) + dy, anchor: 'middle' }
+    : { x: u[0] + (below ? 10 : -10) + dx, y: (u[1] + v[1]) / 2 + 5 + lv * 17 + dy, anchor: below ? 'start' : 'end' };
+  return { d: 'M' + pts.map(q => q.map(x => Math.round(x * 10) / 10).join(' ')).join('L'), pts, label: at };
+}
+const labelBox = (at, text) => { const w = textWidth(text); return { x: at.anchor === 'middle' ? at.x - w / 2 : at.anchor === 'end' ? at.x - w : at.x, y: at.y - 12, w, h: 15 }; };
+
+/** シーケンス図の列。指定がなければ、流れの出現順に並べる */
+function participants(model, sc) {
+  if (sc.participants) return sc.participants.map(p => typeof p === 'string' ? { node: p } : p);
+  const seen = [];
+  sc.flows.forEach(f => f.steps.forEach(s => ends(model, s).forEach(n => seen.includes(n) || seen.push(n))));
+  return seen.map(node => ({ node }));
+}
+const column = (cols, node, flowId) => { const i = cols.findIndex(c => c.node === node && c.flow === flowId); return i >= 0 ? i : cols.findIndex(c => c.node === node && !c.flow); };
+
+/** @type {import('../references/model').Model} */
+const MODEL = {
+  type: 'system',
+  title: '商品価格のキャッシュと注文処理',
+  lead: 'AとBを別々に進めて、順序によって結果がどう変わるかを確かめる。',
+  nodes: {
+    browser: { label: 'ブラウザ', x: 70, y: 160, w: 96 },
+    api: { label: 'APIサーバー', x: 350, y: 160 },
+    redis: { label: 'Redis', x: 650, y: 70 },
+    db: { label: 'DB', x: 650, y: 160 },
+    queue: { label: 'キュー', x: 650, y: 290 },
+    worker: { label: 'ワーカー', x: 350, y: 290 },
+    mail: { label: 'メール配信', x: 70, y: 290, w: 96 },
+  },
+  groups: [{ label: '自社環境', nodes: ['api', 'redis', 'db', 'queue', 'worker'] }],
+  edges: {
+    ba: { from: 'browser', to: 'api' },
+    ar: { from: 'api', to: 'redis', route: 'vh' },
+    ad: { from: 'api', to: 'db', shift: [-8, 0] },
+    aq: { from: 'api', to: 'queue', route: 'hvh', at: 440, shift: [14, -12], async: true, labelOn: 2 },
+    qw: { from: 'queue', to: 'worker', shift: [12, 0], async: true },
+    wm: { from: 'worker', to: 'mail' },
+  },
+  scenarios: [
+    {
+      name: '閲覧と更新が競合',
+      init: () => ({ db: 100, redis: null, held: null }),
+      flows: [
+        { id: 'A', name: '商品を閲覧', steps: [
+          { edge: 'ba', text: '商品を要求する' },
+          { edge: 'ar', back: true, name: 'キャッシュを見る', text: '「なし」を返す' },
+          { edge: 'ad', back: true, name: 'DBの価格を読む', do: s => { s.held = s.db; }, text: s => `${s.held}円を返す` },
+          { edge: 'ar', name: '読んだ価格を保存する', do: s => { s.redis = s.held; }, text: s => `${s.held}円を保存` },
+          { edge: 'ba', back: true, name: '価格を表示する', text: s => `${s.held}円を返す` },
+        ] },
+        { id: 'B', name: '価格を120円に更新', steps: [
+          { edge: 'ba', text: '変更を送信する' },
+          { edge: 'ad', name: 'DBを書き換える', do: s => { s.db = 120; }, text: '120円を書く' },
+          { edge: 'ar', text: 'キャッシュを消す', do: s => { s.redis = null; } },
+          { edge: 'ba', back: true, text: '完了を返す' },
+        ] },
+      ],
+      participants: [{ node: 'browser', flow: 'A', label: 'ブラウザA' }, { node: 'api', flow: 'A', label: 'API（A）' }, 'redis', 'db', { node: 'api', flow: 'B', label: 'API（B）' }, { node: 'browser', flow: 'B', label: 'ブラウザB' }],
+      show: s => ({ db: `${s.db}円`, redis: s.redis == null ? '空' : `${s.redis}円`, api: s.held ? `Aの手元：${s.held}円` : '', 'api:A': s.held ? `手元：${s.held}円` : '' }),
+      warn: s => [...(s.held && s.held !== s.db ? ['api'] : []), ...(s.redis != null && s.redis !== s.db ? ['redis'] : [])],
+      watch: [{ from: 'A3', to: 'A4', when: 'B2', text: 'この間に\nDBが更新' }],
+      result: (s, end) => s.redis != null && s.redis !== s.db
+        ? { bad: true, text: end ? `不整合。DBは${s.db}円なのに、Redisに${s.redis}円が残り続ける` : 'RedisとDBの価格が食い違っている' }
+        : { text: end ? '整合。次の閲覧には120円が表示される' : '進行中' },
+      startAt: 'A1 A2 A3 B1 B2 B3',
+      presets: [{ name: '不整合になる直前へ', order: 'A1 A2 A3 B1 B2 B3' }],
+    },
+    {
+      name: '注文とワーカー',
+      init: () => ({ order: false, jobs: 0, first: null }),
+      flows: [
+        { id: 'A', name: '注文の受付', steps: [
+          { edge: 'ba', text: '注文を送信する' },
+          { edge: 'ad', text: '注文を書き込む', do: s => { s.order = true; } },
+          { edge: 'aq', text: '送信ジョブを積む', do: s => { s.jobs = 1; } },
+          { edge: 'ba', back: true, text: '受付完了を返す', do: s => { s.first ??= '画面'; } },
+        ] },
+        { id: 'B', name: 'ワーカーの処理', steps: [
+          { edge: 'qw', text: 'ジョブを取り出す', after: 'A3' },
+          { edge: 'wm', text: 'メールを依頼する' },
+          { edge: 'wm', back: true, text: '受付結果を返す', do: s => { s.first ??= 'メール'; } },
+          { edge: 'qw', back: true, text: '完了を記録する', do: s => { s.jobs = 0; } },
+        ] },
+      ],
+      show: s => ({ db: s.order ? '注文あり' : '注文なし', queue: `${s.jobs}件` }),
+      result: (s, end) => ({ text: s.first ? `${s.first}が先に完了した${end ? '。どちらが先でも注文は成立する' : ''}` : '進行中' }),
+    },
+  ],
+};
+
+// 画面の描画と操作。計算は core.mjs の関数を使う。
+const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg', VIEWS = { graph: MODEL.type === 'state' ? '状態遷移図' : '構成図', sequence: 'シーケンス図' };
+const views = MODEL.views ?? (MODEL.type === 'state' ? ['graph'] : ['graph', 'sequence']);
+let sc, hist = [], view = views[0];
+const color = f => `var(--f${f % 4})`;
+const el = (parent, tag, attrs = {}, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) if (attrs[k] != null) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; parent.appendChild(e); return e; };
+const btn = (parent, text, on, pressed) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.onclick = on; if (pressed != null) b.setAttribute('aria-pressed', pressed); parent.appendChild(b); return b; };
+const canvas = (w, h, title, x = 0, y = 0) => { const s = el($('stage'), 'svg', { viewBox: `${x} ${y} ${w} ${h}`, role: 'img', 'aria-label': title }); s.style.maxWidth = w * 1.35 + 'px'; const d = el(s, 'defs'); const m = el(d, 'marker', { id: 'arw', viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 12, markerHeight: 12, markerUnits: 'userSpaceOnUse', orient: 'auto-start-reverse' }); el(m, 'path', { d: 'M2 1L8 5L2 9', fill: 'none', stroke: 'context-stroke', 'stroke-width': 1.6 }); return s; };
+const halo = t => { t.setAttribute('style', (t.getAttribute('style') ?? '') + ';paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round'); return t; };
+
+function drawGraph(r) {
+  const N = MODEL.nodes, multi = sc.flows.length > 1, pos = sc.flows.map((f, i) => { const l = r.log.findLast(x => x.f === i); return l ? ends(MODEL, l.step)[1] : f.start ?? ends(MODEL, f.steps[0])[0]; });
+  const used = new Set(pos), usedE = new Set(), doneE = new Set(), doneN = new Set(sc.flows.map(f => f.start ?? ends(MODEL, f.steps[0])[0]));
+  sc.flows.forEach(f => f.steps.forEach(s => { usedE.add(s.edge); ends(MODEL, s).forEach(n => used.add(n)); }));
+  r.log.forEach(l => { doneE.add(l.step.edge); ends(MODEL, l.step).forEach(n => doneN.add(n)); });
+  const cur = sc.flows.map((f, i) => r.log.findLast(x => x.f === i)), show = sc.show?.(r.state) ?? {}, warn = new Set(sc.warn?.(r.state) ?? []), down = new Set(sc.down ?? []);
+  const groups = (MODEL.groups ?? []).map(g => { const bs = g.nodes.map(n => box(N[n])), x = Math.min(...bs.map(b => b.x)) - 22, y = Math.min(...bs.map(b => b.y)) - 34; return { ...g, x, y, w: Math.max(...bs.map(b => b.x + b.w)) + 22 - x, h: Math.max(...bs.map(b => b.y + b.h)) + 26 - y }; });
+  const all = [...Object.values(N).map(box), ...groups, ...Object.keys(MODEL.edges).flatMap(k => route(MODEL, k).pts.map(p => ({ x: p[0], y: p[1], w: 0, h: 0 })))];
+  const x0 = Math.min(...all.map(b => b.x)) - 24, y0 = Math.min(...all.map(b => b.y)) - 30, x1 = Math.max(...all.map(b => b.x + b.w)) + 24, y1 = Math.max(...all.map(b => b.y + b.h)) + 34;
+  const s = canvas(x1 - x0, y1 - y0, `${MODEL.title}の${VIEWS.graph}`, x0, y0);
+  groups.forEach(g => { el(s, 'rect', { x: g.x, y: g.y, width: g.w, height: g.h, rx: 12, fill: 'none', stroke: 'var(--line)', 'stroke-dasharray': '6 4', 'stroke-width': .8 }); el(s, 'text', { class: 's', x: g.x + 12, y: g.y + 18 }, g.label); });
+  for (const k in MODEL.edges) {
+    const e = MODEL.edges[k], now = cur.some(c => c?.step.edge === k);
+    if (now && !multi) continue;
+    const did = doneE.has(k), c = did && !multi ? color(0) : 'var(--line)';
+    el(s, 'path', { d: route(MODEL, k).d, fill: 'none', stroke: c, 'stroke-width': did ? 1.8 : 1, 'stroke-dasharray': e.async ? '5 4' : null, 'marker-end': now ? null : 'url(#arw)', opacity: usedE.has(k) ? null : .25 });
+  }
+  for (const k in N) {
+    const n = N[k], b = box(n), here = pos.includes(k), v = show[k], hot = here && !multi;
+    const g = el(s, 'g', { opacity: used.has(k) || down.has(k) ? null : .3 });
+    el(g, 'rect', { x: b.x, y: b.y, width: b.w, height: b.h, rx: n.shape === 'end' ? b.h / 2 : 8, fill: down.has(k) ? 'var(--danger-bg)' : hot ? 'var(--f0-bg)' : 'var(--card)', stroke: down.has(k) ? 'var(--danger)' : hot || (!multi && doneN.has(k)) ? color(0) : here ? 'var(--ink)' : 'var(--line)', 'stroke-width': here ? 2.2 : 1, 'stroke-dasharray': down.has(k) ? '4 3' : null });
+    const two = v != null && v !== '';
+    el(g, 'text', { class: 'b', x: n.x, y: n.y + (two ? -4 : 5), 'text-anchor': 'middle' }, n.label);
+    if (two) el(g, 'text', { class: 's', x: n.x, y: n.y + 15, 'text-anchor': 'middle', style: warn.has(k) ? 'fill:var(--danger);font-weight:600' : null }, v);
+    if (down.has(k)) el(g, 'text', { class: 's', x: n.x, y: b.y + b.h + 16, 'text-anchor': 'middle', style: 'fill:var(--danger)' }, '停止中');
+  }
+  sc.flows.forEach((f, i) => {
+    const c = cur[i], next = f.steps[r.counts[i]], wait = blockers(sc, r.counts, i), tone = c?.step.fail ? 'var(--danger)' : color(i);
+    if (c) {
+      const g = route(MODEL, c.step.edge, i, sc.flows.length), e = MODEL.edges[c.step.edge];
+      el(s, 'path', { d: g.d, fill: 'none', stroke: tone, 'stroke-width': 3, 'stroke-dasharray': e.async ? '6 4' : null, [c.step.back ? 'marker-start' : 'marker-end']: 'url(#arw)' });
+      halo(el(s, 'text', { class: 'b', x: g.label.x, y: g.label.y, 'text-anchor': g.label.anchor, style: `fill:${tone}` }, c.text));
+    }
+    if (next && wait.length && next.edge !== c?.step.edge) { const g = route(MODEL, next.edge, i, sc.flows.length).label; halo(el(s, 'text', { x: g.x, y: g.y, 'text-anchor': g.anchor, style: 'fill:var(--sub)' }, `${wait.join('と')}を待機中`)); }
+    if (multi) {
+      const b = box(N[pos[i]]), x = i % 4 < 2 ? b.x : b.x + b.w, y = i % 2 ? b.y + b.h : b.y;
+      el(s, 'circle', { cx: x, cy: y, r: 10, fill: 'var(--card)', stroke: color(i), 'stroke-width': 2, 'stroke-dasharray': next && wait.length ? '3 3' : null });
+      el(s, 'text', { class: 's', x, y: y + 4, 'text-anchor': 'middle', style: `fill:${color(i)};font-weight:600` }, f.id);
+    }
+  });
+}
+
+function drawSequence(r) {
+  const cols = participants(MODEL, sc), total = sc.flows.reduce((a, f) => a + f.steps.length, 0), col = (n, f) => column(cols, n, sc.flows[f].id);
+  let gap = 118;
+  const fit = (t, a, b) => { if (a !== b) gap = Math.max(gap, (textWidth(t) + 22) / Math.abs(a - b)); };
+  sc.flows.forEach((f, i) => f.steps.forEach(x => { const [p, q] = ends(MODEL, x); fit(typeof x.text === 'string' ? x.text : x.name, col(p, i), col(q, i)); }));
+  r.log.forEach(l => { const [p, q] = ends(MODEL, l.step); fit(l.text, col(p, l.f), col(q, l.f)); });
+  const X = i => 64 + i * gap, Y = k => 88 + k * 32, at = ref => { const p = parseRef(sc, ref); return r.log.findIndex(l => l.f === p.flow && l.i === p.step); };
+  const right = X(cols.length - 1) + 60, w = right + (sc.watch ? 120 : 10), h = Y(total) + 4, s = canvas(w, h, `${MODEL.title}のシーケンス図`), last = r.log.length - 1;
+  for (const b of sc.watch ?? []) {
+    const a = at(b.from), z = at(b.to), m = at(b.when); if (a < 0 || m < a || (z >= 0 && m > z)) continue;
+    const y1 = Y(a) + 4, y2 = z < 0 ? Y(last) + 12 : Y(z) - 4;
+    el(s, 'rect', { x: 8, y: y1, width: w - 16, height: y2 - y1, rx: 4, fill: 'var(--danger)', 'fill-opacity': .09 });
+    b.text.split('\n').forEach((t, i, all) => el(s, 'text', { class: 's', x: w - 16, y: (y1 + y2) / 2 + 4 + (i - (all.length - 1) / 2) * 15, 'text-anchor': 'end', style: 'fill:var(--danger);font-weight:600' }, t));
+  }
+  const show = sc.show?.(r.state) ?? {}, warn = new Set(sc.warn?.(r.state) ?? []), down = new Set(sc.down ?? []);
+  cols.forEach((c, i) => {
+    const users = sc.flows.map((f, k) => f.steps.some(x => ends(MODEL, x).some(n => col(n, k) === i)) ? k : -1).filter(k => k >= 0), own = users.length === 1 ? users[0] : null;
+    el(s, 'line', { x1: X(i), x2: X(i), y1: 52, y2: h - 6, stroke: 'var(--line)', 'stroke-dasharray': '3 4' });
+    el(s, 'rect', { x: X(i) - 54, y: 6, width: 108, height: 46, rx: 8, fill: down.has(c.node) ? 'var(--danger-bg)' : 'var(--card)', stroke: down.has(c.node) ? 'var(--danger)' : own != null && sc.flows.length > 1 ? color(own) : 'var(--line)' });
+    const v = down.has(c.node) ? '停止中' : show[c.node + (c.flow ? ':' + c.flow : '')] ?? (c.flow ? '' : show[c.node]);
+    el(s, 'text', { class: 'b', x: X(i), y: v ? 25 : 34, 'text-anchor': 'middle' }, c.label ?? MODEL.nodes[c.node].label);
+    if (v) el(s, 'text', { class: 's', x: X(i), y: 43, 'text-anchor': 'middle', style: warn.has(c.node) || down.has(c.node) ? 'fill:var(--danger);font-weight:600' : null }, v);
+    if (own == null) return;
+    const hit = r.log.map((l, k) => l.f === own && ends(MODEL, l.step).some(n => col(n, own) === i) ? k : -1).filter(k => k >= 0); if (!hit.length) return;
+    const more = sc.flows[own].steps.slice(r.counts[own]).some(x => ends(MODEL, x).some(n => col(n, own) === i)), y = Y(hit[0]) - 4;
+    el(s, 'rect', { x: X(i) - 4, y, width: 8, height: (more ? Y(last) + 12 : Y(hit.at(-1)) + 4) - y, rx: 2, fill: 'var(--card)', stroke: color(own) });
+  });
+  r.log.forEach((l, k) => {
+    const [p, q] = ends(MODEL, l.step).map(n => X(col(n, l.f))), now = l.i === r.counts[l.f] - 1, d = Math.sign(q - p), tone = l.step.fail ? 'var(--danger)' : color(l.f);
+    el(s, 'path', { d: `M${p + d * 6} ${Y(k)}H${q - d * 6}`, fill: 'none', stroke: tone, 'stroke-width': now ? 3 : 1.2, 'stroke-dasharray': MODEL.edges[l.step.edge].async ? '5 4' : null, 'marker-end': 'url(#arw)' });
+    halo(el(s, 'text', { class: now ? 'b' : 's', x: (p + q) / 2, y: Y(k) - (now ? 8 : 6), 'text-anchor': 'middle', style: now ? `fill:${tone}` : '' }, l.text));
+  });
+}
+
+function draw() {
+  const focus = document.activeElement, host = focus?.closest?.('#scenarios,#views,#panel,#tools'), at = host ? [...host.querySelectorAll('button')].indexOf(focus) : -1;
+  const r = replay(sc, hist), multi = sc.flows.length > 1, last = r.log.at(-1), end = sc.flows.every((f, i) => r.counts[i] === f.steps.length);
+  ['stage', 'scenarios', 'views', 'panel', 'tools', 'info'].forEach(i => $(i).replaceChildren());
+  MODEL.scenarios.forEach(x => btn($('scenarios'), x.name, () => { pick(x); draw(); }, x === sc));
+  if (views.length > 1) views.forEach(v => btn($('views'), VIEWS[v], () => { view = v; draw(); }, v === view));
+  (view === 'graph' ? drawGraph : drawSequence)(r);
+  const asy = Object.values(MODEL.edges).some(e => e.async);
+  $('legend').textContent = [multi ? '太い線が、それぞれの流れの現在のステップ。' : '太い線が現在のステップ。', multi && view === 'graph' && sc.flows.some((f, i) => f.steps.some(x => x.after) || sc.exclusive) ? '点線の丸は待ち合わせ中。' : '', asy ? '破線は非同期。' : '', view === 'graph' ? '薄い部分は、このシナリオでは使わない。' : ''].join('');
+  const go = i => { hist.push(i); draw(); }, undo = () => { hist.pop(); draw(); };
+  if (multi) {
+    const lanes = document.createElement('div'); lanes.className = 'lanes'; $('panel').appendChild(lanes);
+    sc.flows.forEach((f, i) => {
+      const d = document.createElement('section'), hd = document.createElement('header'), nm = document.createElement('span'), ol = document.createElement('ol'), wait = blockers(sc, r.counts, i), next = f.steps[r.counts[i]];
+      d.className = 'lane'; nm.textContent = `${f.id}：${f.name}`; nm.style.color = color(i); hd.appendChild(nm); d.append(hd, ol); lanes.appendChild(d);
+      const b = btn(hd, !next ? '完了' : wait.length ? `${wait.join('と')}を待機中` : `${f.id}を進める`, () => go(i)); b.disabled = !next || wait.length > 0; b.dataset.flow = f.id;
+      f.steps.forEach((x, k) => { const li = document.createElement('li'), after = [x.after ?? []].flat(); li.textContent = `${f.id}${k + 1} ${x.name ?? x.text}${after.length ? `（${after.join('と')}の後）` : ''}`; li.className = k === r.counts[i] - 1 ? 'did cur' : k < r.counts[i] ? 'did' : ''; ol.appendChild(li); });
+    });
+  }
+  const T = $('tools');
+  const back = btn(T, multi ? '1つ戻す' : '前へ', undo); back.disabled = !hist.length;
+  if (!multi) { const n = btn(T, '次へ', () => go(0)); n.disabled = end; n.id = 'next'; }
+  btn(T, '最初から', () => { hist = []; draw(); });
+  (sc.presets ?? []).forEach(p => btn(T, p.name, () => { hist = toHistory(sc, p.order); draw(); }));
+  if (!multi) { const c = document.createElement('span'); c.textContent = hist.length ? `ステップ ${hist.length} / ${sc.flows[0].steps.length}` : `開始前（全${sc.flows[0].steps.length}ステップ）`; c.style.color = 'var(--sub)'; T.appendChild(c); }
+  const info = (k, v, bad) => { if (v == null || v === '') return; const a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = k; b.textContent = v; if (bad) b.className = 'bad'; $('info').append(a, b); };
+  if (multi) info('実行順', hist.length ? label(sc, hist) : '開始前');
+  for (const [k, v] of Object.entries(last?.step.info ?? {})) info(k, v);
+  const res = sc.result?.(r.state, end); if (res && (end || res.text)) info('結果', res.text, res.bad);
+  $('live').textContent = last ? `${ends(MODEL, last.step).map(n => MODEL.nodes[n].label).join('から')}へ、${last.text}` : '開始前';
+  if (at >= 0) host.querySelectorAll('button')[at]?.focus();
+}
+function pick(x) { sc = x; hist = x.startAt ? toHistory(x, x.startAt) : []; }
+$('title').textContent = MODEL.title; $('lead').textContent = MODEL.lead ?? '';
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const i = sc.flows.length > 1 ? sc.flows.findIndex(f => f.id.toLowerCase() === e.key.toLowerCase()) : e.key === 'ArrowRight' ? 0 : -1, c = replay(sc, hist).counts;
+  if (i >= 0 && sc.flows[i].steps[c[i]] && !blockers(sc, c, i).length) { hist.push(i); draw(); } else if (e.key === 'ArrowLeft' && hist.length) { hist.pop(); draw(); }
+});
+pick(MODEL.scenarios[0]); draw();
+
+</script>
+</body>
+</html>

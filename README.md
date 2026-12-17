@@ -1,0 +1,67 @@
+# scenario-walkthrough-diagram
+
+状態遷移図、システム構成図、シーケンス図を、シナリオとステップを選んで該当箇所だけを強調できる1枚のHTMLにする、Claude Code向けのスキルです。
+
+並行する処理は流れごとに別々に進められます。
+実行順序を全列挙して、結果が壊れる順序と、それを防ぐための排他区間も探します。
+
+![構成図で、閲覧と更新の競合を再生しているところ](docs/system.png)
+
+考え方は [references/concept.md](references/concept.md) にまとめました。
+
+## 入れ方
+
+Node.jsが必要です（動作を確かめたのはv22です）。外部パッケージは使いません。
+
+```sh
+git clone https://github.com/HasegawaMasahide/scenario-walkthrough-diagram ~/.claude/skills/scenario-walkthrough-diagram
+```
+
+特定のプロジェクトだけで使うなら、プロジェクトの `.claude/skills/` の下に置きます。
+
+## 使い方
+
+Claude Codeに、図にしたい動きを伝えます。
+
+> 注文処理の状態遷移図を作って。決済の再試行と、上限でのキャンセルを見たい
+
+> 商品価格の更新と閲覧が重なったとき、キャッシュが古いままにならないか図で確かめて
+
+Claudeはモデル（要素、線、シナリオのデータ）を書き、付属のスクリプトが検査とHTMLの書き出しを行います。
+手で実行するときは次のようにします。
+
+```sh
+node scripts/walkthrough.mjs build examples/price-cache.model.mjs
+```
+
+```
+■ 閲覧と更新が競合：順序は126通り、うち不整合12通り
+  × 不整合。DBは120円なのに、Redisに100円が残り続ける（12通り）
+     例: A1 → A2 → A3 → B1 → B2 → B3 → A4 → A5 → B4
+  防ぐ最小の排他: A3-A4 と B2 / A3-A4 と B3
+```
+
+## 例
+
+`examples/` のHTMLは、ダウンロードしてブラウザで開くと動きます。
+
+- [order-status](examples/order-status.html)：注文の状態遷移図
+- [price-cache](examples/price-cache.html)：構成図とシーケンス図。競合と待ち合わせ
+
+![注文の状態遷移図](docs/state.png)
+
+## 構成
+
+| 場所 | 内容 |
+|---|---|
+| `SKILL.md` | Claudeへの手順 |
+| `references/concept.md` | この表現方法の考え方 |
+| `references/model.d.ts` | モデルの書式 |
+| `scripts/walkthrough.mjs` | 検査とHTMLの書き出し |
+| `assets/` | 描画のプログラムとテンプレート |
+| `examples/` | モデルと、書き出したHTMLの例 |
+
+## 確かめられること、確かめられないこと
+
+順序の全列挙で確かめるのは、モデルに書いた範囲です。
+実装がモデルどおりに動くかどうかは、コードとテストで確かめてください。
