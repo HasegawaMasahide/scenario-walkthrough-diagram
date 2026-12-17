@@ -1,8 +1,12 @@
 # scenario-walkthrough-diagram
 
-> An Agent Skill for Claude Code that turns a state, architecture, or sequence diagram into one self-contained HTML page. A reader picks a scenario and steps through it. Concurrent work is split into tasks, and a checker runs every order to find the ones that give a wrong result. Needs Node.js, no other packages. MIT License.
+> An Agent Skill for AI agents (Claude Code, Codex, Gemini CLI, GitHub Copilot, Cursor, OpenCode, and others) that turns a state, architecture, or sequence diagram into one self-contained HTML page. A reader picks a scenario and steps through it. Concurrent work is split into tasks, and a checker runs every order to find the ones that give a wrong result. Needs Node.js, no other packages. MIT License.
 
 This page is a demo with a live editor that runs in the browser. To install the skill or write a model, read the files below.
+
+Install for Codex, Gemini CLI, GitHub Copilot, Cursor, or OpenCode:
+
+    git clone https://github.com/HasegawaMasahide/scenario-walkthrough-diagram ~/.agents/skills/scenario-walkthrough-diagram
 
 Install in Claude Code:
 

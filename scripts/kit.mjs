@@ -7,8 +7,19 @@ export const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const read = (...p) => readFileSync(join(root, ...p), 'utf8');
 /** examples は、モデルの名前と中身 */
 export function kit(examples) {
-  const files = { i18n: read('assets', 'i18n.mjs'), core: read('assets', 'core.mjs'), layout: read('assets', 'layout.mjs'), view: read('assets', 'view.js'), template: read('assets', 'template.html'), messages: read('assets', 'messages.mjs'), check: read('assets', 'check.mjs') };
-  const code = f => read('assets', f).replace(/^import .*$/gm, '').replace(/^export /gm, '');
+  const files = {
+    i18n: read('assets', 'i18n.mjs'),
+    core: read('assets', 'core.mjs'),
+    layout: read('assets', 'layout.mjs'),
+    view: read('assets', 'view.js'),
+    template: read('assets', 'template.html'),
+    messages: read('assets', 'messages.mjs'),
+    check: read('assets', 'check.mjs'),
+  };
+  const code = f =>
+    read('assets', f)
+      .replace(/^import [^;]*;$/gm, '')
+      .replace(/^export /gm, '');
   return `const KIT = (() => {
 ${code('compose.mjs')}
 ${code('messages.mjs')}

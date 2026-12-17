@@ -1,6 +1,6 @@
 {
   "name": "hasegawamasahide",
-  "description": "長谷川雅秀が公開しているClaude Code用のスキル / Claude Code skills by Masahide Hasegawa",
+  "description": "長谷川雅秀が公開しているスキル / Agent skills by Masahide Hasegawa",
   "owner": { "name": "Masahide Hasegawa", "url": "https://github.com/HasegawaMasahide" },
   "plugins": [
     {
@@ -11,7 +11,15 @@
       "homepage": "https://hasegawamasahide.github.io/scenario-walkthrough-diagram/",
       "repository": "https://github.com/HasegawaMasahide/scenario-walkthrough-diagram",
       "license": "MIT",
-      "keywords": ["diagram", "architecture", "state-machine", "sequence-diagram", "concurrency", "race-condition", "visualization"]
+      "keywords": [
+        "diagram",
+        "architecture",
+        "state-machine",
+        "sequence-diagram",
+        "concurrency",
+        "race-condition",
+        "visualization"
+      ]
     }
   ]
 }

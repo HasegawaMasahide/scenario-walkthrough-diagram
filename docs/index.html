@@ -20,8 +20,8 @@ p{margin:8px 0 16px;max-width:46em}a{color:var(--accent)}
 <h1><span data-l="ja">シナリオ駆動ウォークスルー図</span><span data-l="en">Scenario-driven walkthrough diagrams</span></h1>
 <button type="button" id="lang"><span lang="ja">日本語</span><span lang="en">English</span></button>
 </header>
-<p data-l="ja">全体図のレイアウトを固定したまま、選んだシナリオの現在のステップを強調する図です。<a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram">Claude Code向けのスキル</a>で作りました。考え方は<a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/concept.md">コンセプト</a>にまとめています。どの図も、モデルを書き換えるとその場で変わります。「レイアウトを調整」を押すと、ノードとエッジをドラッグで動かせます。</p>
-<p data-l="en">The layout of the whole diagram stays fixed, and the current step of the chosen scenario is highlighted. These were made with a <a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram">skill for Claude Code</a>. The thinking behind them is in the <a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/concept.en.md">concept</a>. You can edit the model of any diagram here and see it change. Press Adjust layout to drag nodes and edges.</p>
+<p data-l="ja">全体図のレイアウトを固定したまま、選んだシナリオの現在のステップを強調する図です。<a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram">AIエージェント向けのスキル</a>で作りました。考え方は<a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/concept.md">コンセプト</a>にまとめています。どの図も、モデルを書き換えるとその場で変わります。「レイアウトを調整」を押すと、ノードとエッジをドラッグで動かせます。</p>
+<p data-l="en">The layout of the whole diagram stays fixed, and the current step of the chosen scenario is highlighted. These were made with a <a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram">skill for AI agents</a>. The thinking behind them is in the <a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/concept.en.md">concept</a>. You can edit the model of any diagram here and see it change. Press Adjust layout to drag nodes and edges.</p>
 
 <h2><span data-l="ja">1つの構成図を、章ごとに違う観点で見せる</span><span data-l="en">One architecture diagram, a different question in each chapter</span></h2>
 <p data-l="ja">次の2つは、同じ構成図です。章ごとに、論点に合うシナリオだけを出しています。1章では、Aを進めてみてください。古い価格がRedisに残ります。</p>
@@ -55,12 +55,12 @@ p{margin:8px 0 16px;max-width:46em}a{color:var(--accent)}
 <h2 id="editor"><span data-l="ja">自分で書いてみる</span><span data-l="en">Write your own</span></h2>
 <p data-l="ja">小さなモデルから始められます。書き換えると、図とチェック結果が変わります。まず、<code>exclusive</code>の行の先頭にある<code>//</code>を消してみてください。不整合が0通りになります。「レイアウトを調整」でノードを動かすと、コードの<code>x</code>と<code>y</code>も変わります。書式は<a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/model.d.ts">model.d.ts</a>に、ノードやタスクなどの呼び方は<a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/terms.md">用語</a>にあります。</p>
 <p data-l="en">Start from a small model. The diagram and the check results follow your changes. First, remove the <code>//</code> in front of <code>exclusive</code>, and the number of inconsistent orders drops to 0. When you move a node with Adjust layout, <code>x</code> and <code>y</code> in the code change too. The format is in <a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/model.d.ts">model.d.ts</a>, and words such as node and task are defined in the <a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/terms.en.md">terms</a>.</p>
-<p data-l="ja">書いた内容はサーバーに送られず、このブラウザに保存されます。スキルを入れれば、手元のファイルを同じ画面で開き、Claudeと話しながら直せます（<a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram#手元で話しながら直す">使い方</a>）。</p>
-<p data-l="en">What you write is not sent to a server. It is kept in this browser. With the skill installed, you can open a file on your machine in the same kind of editor and change it while talking to Claude (<a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/README.en.md#edit-on-your-machine-while-talking-to-claude">how to</a>).</p>
+<p data-l="ja">書いた内容はサーバーに送られず、このブラウザに保存されます。スキルを入れれば、手元のファイルを同じ画面で開き、AIエージェントと話しながら直せます（<a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram#手元で話しながら直す">使い方</a>）。</p>
+<p data-l="en">What you write is not sent to a server. It is kept in this browser. With the skill installed, you can open a file on your machine in the same kind of editor and change it while talking to your AI agent (<a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/README.en.md#edit-on-your-machine-while-talking-to-your-agent">how to</a>).</p>
 <div class="figure" data-model="stock" data-title="自分で書いてみる / Write your own"></div>
 </main>
-<script src="kit.js?v=f4d631d9"></script>
-<script src="editor.js?v=89b2b188"></script>
+<script src="kit.js?v=7a461057"></script>
+<script src="editor.js?v=59a3281c"></script>
 <script>
 const root = document.documentElement, button = document.getElementById('lang'), asked = new URLSearchParams(location.search).get('lang');
 let lang = ['ja', 'en'].includes(asked) ? asked : (navigator.languages ?? []).some(l => l.startsWith('ja')) ? 'ja' : 'en';

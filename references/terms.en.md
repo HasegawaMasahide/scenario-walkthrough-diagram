@@ -2,7 +2,7 @@
 
 [日本語](terms.md) | English
 
-These are the names for the parts of a diagram. The documents, the page, the checker, and Claude's answers all use them. The "Model" column is the key in the model file. Its format is in [model.d.ts](model.d.ts).
+These are the names for the parts of a diagram. The documents, the page, the checker, and the agent's answers all use them. The "Model" column is the key in the model file. Its format is in [model.d.ts](model.d.ts).
 
 ![Names of the parts of a diagram](../docs/terms.en.png)
 

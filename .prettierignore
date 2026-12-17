@@ -1,0 +1,6 @@
+docs/
+examples/
+references/
+*.md
+*.html
+*.css
