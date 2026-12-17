@@ -1,0 +1,87 @@
+# Scenario-driven walkthrough diagrams
+
+[日本語](concept.md) | English
+
+A state diagram or an architecture diagram puts everything that can happen on one page. A reader who wants to know what happens in one particular case has to trace the lines in their head, in the right order. The more lines there are, the harder this gets.
+
+A **scenario-driven walkthrough diagram** keeps the layout of the whole diagram fixed and highlights only the current step of the scenario you picked. You move one step at a time with a button, and you never lose track of where you are in the whole.
+
+Paper and images cannot do this, so the diagram is an interactive HTML page. Building one by hand takes effort, but an AI can produce it as a single file from a specification or from code.
+
+## Diagram, scenario, step
+
+The page has three layers.
+
+- **Diagram**: every transition or message that can happen. Once drawn, it does not move.
+- **Scenario**: one story on the diagram. Choose edge cases, outages, and forbidden actions as well as the normal case.
+- **Step**: one move in the story. That is one transition in a state diagram, and one message in an architecture diagram.
+
+The diagram and the scenarios come from the same data. If they were written separately, a scenario could follow a line that the diagram does not have, and nobody would notice. With shared data, a program can catch it.
+
+The check works the other way too. If no scenario uses a line, either a scenario is missing or the line is not needed.
+
+## Four levels of emphasis
+
+The emphasis shows where you are, where you came from, and where you are going.
+
+| Level | Meaning | Appearance |
+|---|---|---|
+| Current | The step you are on | Thick line in color |
+| Done | Already passed | Thin line in the same color |
+| Ahead | Used later in this scenario | Normal line |
+| Unrelated | Not used in this scenario | Faded, but still there |
+
+Unrelated parts stay visible so that the reader keeps a sense of place. If they disappeared, each scenario would feel like a separate diagram.
+
+## What goes inside the diagram
+
+The content of the current step (the event of a transition, or the content of a message) goes next to the highlighted arrow. In a table outside the diagram, it would send the reader's eyes back and forth. Only the current one is shown, because a request and its response often use the same arrow.
+
+Conditions, points to look at, and elapsed time go outside the diagram. Values that belong to a node, such as a row in the DB or the number of queued jobs, go inside that node and change with the steps.
+
+## Concurrent flows
+
+A state diagram usually has one current position. In an architecture diagram, several things run at once. If the steps form a single list, parallel work looks sequential.
+
+So the steps are split by flow. A **flow** is a piece of work with a fixed internal order, such as one request or one worker. When flow A and flow B have their own buttons, the reader can try different interleavings.
+
+Take a product page view (5 steps) that overlaps with a price update (4 steps). There are 126 possible orders, and 12 of them leave the old price in the cache. It happens when the update finishes both its DB write and its cache delete after the view has read the DB and before the view has written the cache. Even with nine steps, this is hard to spot in a written specification.
+
+A program can enumerate the orders, so nobody has to try all 126. The diagram is for replaying an order that was found and seeing why it breaks.
+
+## Waits
+
+Once the flows are separate, you have to write down how they depend on each other. A worker cannot start until a job is in the queue. Without that rule, the diagram would replay orders that can never happen.
+
+There are two kinds of wait.
+
+- **Dependency**: cannot continue until a particular step of another flow is done. Example: the worker cannot take a job before it is queued.
+- **Exclusion**: cannot continue while another flow is inside a particular range. Example: the update cannot write the DB between the moment the view reads the price and the moment it caches it.
+
+A waiting flow looks different in the diagram, and the next arrow says what it is waiting for.
+
+The price example can be described as a missing exclusion. Make the range in the view and the DB write in the update exclusive, and all 12 inconsistent orders disappear. In a review, then, the question to ask is whether the diagram needs another wait. A lock is not the only way to implement one. The diagram shows which order has to be protected, and how to protect it is a separate decision.
+
+## Which diagram shows what
+
+The same data can produce several kinds of diagram. Switching between them keeps your position.
+
+| Diagram | One step is | Easy to see | Hard to see |
+|---|---|---|---|
+| State | One transition | The current state and what can come next | Exchanges between several actors |
+| Architecture | One message | What is running where right now | The order so far |
+| Sequence | One message | What happened in which order, and what overlapped | The overall structure |
+
+For concurrent flows, have both the architecture and the sequence diagram. Use the first to see where things are and the second to check the order.
+
+## Where it does not fit
+
+- A process with only one path. A static diagram or a numbered list is enough.
+- Diagrams with more than about 15 nodes. Emphasis does not make them readable, so split them. The number is a rule of thumb.
+- A step is treated as something that cannot be interrupted. If an interruption between a query and its response matters, split it into two steps.
+- The enumeration covers only what is in the model. Confirm in the code and with tests that the implementation matches.
+
+## Related work
+
+- [archify](https://github.com/tt-a1i/archify): an agent skill that makes interactive diagrams from descriptions, plans, and code. It can light up parts of a diagram as you read through the steps.
+- [prototype in mattpocock/skills](https://github.com/mattpocock/skills): an agent skill that makes an HTML page for testing a state model. It lists the buttons to press for each scenario.

@@ -1,18 +1,19 @@
 /** @type {import('../references/model').Model} */
 export default {
   type: 'system',
-  title: '商品価格のキャッシュと注文処理',
-  lead: 'AとBを別々に進めて、順序によって結果がどう変わるかを確かめる。',
+  langs: ['ja', 'en'],
+  title: { ja: '商品価格のキャッシュと注文処理', en: 'Product price cache and order processing' },
+  lead: { ja: 'AとBを別々に進めて、順序によって結果がどう変わるかを確かめる。', en: 'Advance A and B separately and see how the order changes the result.' },
   nodes: {
-    browser: { label: 'ブラウザ', x: 70, y: 160, w: 96 },
-    api: { label: 'APIサーバー', x: 350, y: 160 },
+    browser: { label: { ja: 'ブラウザ', en: 'Browser' }, x: 70, y: 160, w: 96 },
+    api: { label: { ja: 'APIサーバー', en: 'API server' }, x: 350, y: 160 },
     redis: { label: 'Redis', x: 650, y: 70 },
     db: { label: 'DB', x: 650, y: 160 },
-    queue: { label: 'キュー', x: 650, y: 290 },
-    worker: { label: 'ワーカー', x: 350, y: 290 },
-    mail: { label: 'メール配信', x: 70, y: 290, w: 96 },
+    queue: { label: { ja: 'キュー', en: 'Queue' }, x: 650, y: 290 },
+    worker: { label: { ja: 'ワーカー', en: 'Worker' }, x: 350, y: 290 },
+    mail: { label: { ja: 'メール配信', en: 'Email' }, x: 70, y: 290, w: 96 },
   },
-  groups: [{ label: '自社環境', nodes: ['api', 'redis', 'db', 'queue', 'worker'] }],
+  groups: [{ label: { ja: '自社環境', en: 'Our network' }, nodes: ['api', 'redis', 'db', 'queue', 'worker'] }],
   edges: {
     ba: { from: 'browser', to: 'api' },
     ar: { from: 'api', to: 'redis', route: 'vh' },
@@ -23,52 +24,73 @@ export default {
   },
   scenarios: [
     {
-      name: '閲覧と更新が競合',
+      name: { ja: '閲覧と更新が競合', en: 'Read races with update' },
       init: () => ({ db: 100, redis: null, held: null }),
       flows: [
-        { id: 'A', name: '商品を閲覧', steps: [
-          { edge: 'ba', text: '商品を要求する' },
-          { edge: 'ar', back: true, name: 'キャッシュを見る', text: '「なし」を返す' },
-          { edge: 'ad', back: true, name: 'DBの価格を読む', do: s => { s.held = s.db; }, text: s => `${s.held}円を返す` },
-          { edge: 'ar', name: '読んだ価格を保存する', do: s => { s.redis = s.held; }, text: s => `${s.held}円を保存` },
-          { edge: 'ba', back: true, name: '価格を表示する', text: s => `${s.held}円を返す` },
+        { id: 'A', name: { ja: '商品を閲覧', en: 'View the product' }, steps: [
+          { edge: 'ba', text: { ja: '商品を要求する', en: 'Request product' } },
+          { edge: 'ar', back: true, name: { ja: 'キャッシュを見る', en: 'Look in the cache' }, text: { ja: '「なし」を返す', en: 'Cache miss' } },
+          { edge: 'ad', back: true, name: { ja: 'DBの価格を読む', en: 'Read the price from the DB' }, do: s => { s.held = s.db; }, text: s => ({ ja: `${s.held}円を返す`, en: `Return ¥${s.held}` }) },
+          { edge: 'ar', name: { ja: '読んだ価格を保存する', en: 'Cache the price it read' }, do: s => { s.redis = s.held; }, text: s => ({ ja: `${s.held}円を保存`, en: `Cache ¥${s.held}` }) },
+          { edge: 'ba', back: true, name: { ja: '価格を表示する', en: 'Show the price' }, text: s => ({ ja: `${s.held}円を返す`, en: `Return ¥${s.held}` }) },
         ] },
-        { id: 'B', name: '価格を120円に更新', steps: [
-          { edge: 'ba', text: '変更を送信する' },
-          { edge: 'ad', name: 'DBを書き換える', do: s => { s.db = 120; }, text: '120円を書く' },
-          { edge: 'ar', text: 'キャッシュを消す', do: s => { s.redis = null; } },
-          { edge: 'ba', back: true, text: '完了を返す' },
+        { id: 'B', name: { ja: '価格を120円に更新', en: 'Change the price to ¥120' }, steps: [
+          { edge: 'ba', text: { ja: '変更を送信する', en: 'Send change' } },
+          { edge: 'ad', name: { ja: 'DBを書き換える', en: 'Update the DB' }, do: s => { s.db = 120; }, text: { ja: '120円を書く', en: 'Write ¥120' } },
+          { edge: 'ar', text: { ja: 'キャッシュを消す', en: 'Clear the cache' }, do: s => { s.redis = null; } },
+          { edge: 'ba', back: true, text: { ja: '完了を返す', en: 'Return OK' } },
         ] },
       ],
-      participants: [{ node: 'browser', flow: 'A', label: 'ブラウザA' }, { node: 'api', flow: 'A', label: 'API（A）' }, 'redis', 'db', { node: 'api', flow: 'B', label: 'API（B）' }, { node: 'browser', flow: 'B', label: 'ブラウザB' }],
-      show: s => ({ db: `${s.db}円`, redis: s.redis == null ? '空' : `${s.redis}円`, api: s.held ? `Aの手元：${s.held}円` : '', 'api:A': s.held ? `手元：${s.held}円` : '' }),
+      participants: [
+        { node: 'browser', flow: 'A', label: { ja: 'ブラウザA', en: 'Browser A' } },
+        { node: 'api', flow: 'A', label: { ja: 'API（A）', en: 'API (A)' } },
+        'redis', 'db',
+        { node: 'api', flow: 'B', label: { ja: 'API（B）', en: 'API (B)' } },
+        { node: 'browser', flow: 'B', label: { ja: 'ブラウザB', en: 'Browser B' } },
+      ],
+      show: s => ({
+        db: { ja: `${s.db}円`, en: `¥${s.db}` },
+        redis: s.redis == null ? { ja: '空', en: 'empty' } : { ja: `${s.redis}円`, en: `¥${s.redis}` },
+        api: s.held ? { ja: `Aの手元：${s.held}円`, en: `A holds ¥${s.held}` } : '',
+        'api:A': s.held ? { ja: `手元：${s.held}円`, en: `holds ¥${s.held}` } : '',
+      }),
       warn: s => [...(s.held && s.held !== s.db ? ['api'] : []), ...(s.redis != null && s.redis !== s.db ? ['redis'] : [])],
-      watch: [{ from: 'A3', to: 'A4', when: 'B2', text: 'この間に\nDBが更新' }],
-      result: (s, end) => s.redis != null && s.redis !== s.db
-        ? { bad: true, text: end ? `不整合。DBは${s.db}円なのに、Redisに${s.redis}円が残り続ける` : 'RedisとDBの価格が食い違っている' }
-        : { text: end ? '整合。次の閲覧には120円が表示される' : '進行中' },
+      watch: [{ from: 'A3', to: 'A4', when: 'B2', text: { ja: 'この間に\nDBが更新', en: 'DB changed\nin between' } }],
+      result: (s, end) => {
+        if (s.redis != null && s.redis !== s.db) return { bad: true, text: end
+          ? { ja: `不整合。DBは${s.db}円なのに、Redisに${s.redis}円が残り続ける`, en: `Inconsistent. The DB has ¥${s.db}, but ¥${s.redis} stays in Redis` }
+          : { ja: 'RedisとDBの価格が食い違っている', en: 'Redis and the DB disagree on the price' } };
+        return { text: end ? { ja: '整合。次の閲覧には120円が表示される', en: 'Consistent. The next view shows ¥120' } : { ja: '進行中', en: 'In progress' } };
+      },
       startAt: 'A1 A2 A3 B1 B2 B3',
-      presets: [{ name: '不整合になる直前へ', order: 'A1 A2 A3 B1 B2 B3' }],
+      presets: [{ name: { ja: '不整合になる直前へ', en: 'Jump to just before it breaks' }, order: 'A1 A2 A3 B1 B2 B3' }],
     },
     {
-      name: '注文とワーカー',
+      name: { ja: '注文とワーカー', en: 'Order and worker' },
       init: () => ({ order: false, jobs: 0, first: null }),
       flows: [
-        { id: 'A', name: '注文の受付', steps: [
-          { edge: 'ba', text: '注文を送信する' },
-          { edge: 'ad', text: '注文を書き込む', do: s => { s.order = true; } },
-          { edge: 'aq', text: '送信ジョブを積む', do: s => { s.jobs = 1; } },
-          { edge: 'ba', back: true, text: '受付完了を返す', do: s => { s.first ??= '画面'; } },
+        { id: 'A', name: { ja: '注文の受付', en: 'Accept the order' }, steps: [
+          { edge: 'ba', text: { ja: '注文を送信する', en: 'Send order' } },
+          { edge: 'ad', text: { ja: '注文を書き込む', en: 'Save the order' }, do: s => { s.order = true; } },
+          { edge: 'aq', text: { ja: '送信ジョブを積む', en: 'Queue an email' }, do: s => { s.jobs = 1; } },
+          { edge: 'ba', back: true, text: { ja: '受付完了を返す', en: 'Confirm order' }, do: s => { s.first ??= 'screen'; } },
         ] },
-        { id: 'B', name: 'ワーカーの処理', steps: [
-          { edge: 'qw', text: 'ジョブを取り出す', after: 'A3' },
-          { edge: 'wm', text: 'メールを依頼する' },
-          { edge: 'wm', back: true, text: '受付結果を返す', do: s => { s.first ??= 'メール'; } },
-          { edge: 'qw', back: true, text: '完了を記録する', do: s => { s.jobs = 0; } },
+        { id: 'B', name: { ja: 'ワーカーの処理', en: 'Process the job' }, steps: [
+          { edge: 'qw', text: { ja: 'ジョブを取り出す', en: 'Take the job' }, after: 'A3' },
+          { edge: 'wm', text: { ja: 'メールを依頼する', en: 'Request email' } },
+          { edge: 'wm', back: true, text: { ja: '受付結果を返す', en: 'Accepted' }, do: s => { s.first ??= 'mail'; } },
+          { edge: 'qw', back: true, text: { ja: '完了を記録する', en: 'Mark as done' }, do: s => { s.jobs = 0; } },
         ] },
       ],
-      show: s => ({ db: s.order ? '注文あり' : '注文なし', queue: `${s.jobs}件` }),
-      result: (s, end) => ({ text: s.first ? `${s.first}が先に完了した${end ? '。どちらが先でも注文は成立する' : ''}` : '進行中' }),
+      show: s => ({
+        db: s.order ? { ja: '注文あり', en: 'order saved' } : { ja: '注文なし', en: 'no order' },
+        queue: { ja: `${s.jobs}件`, en: s.jobs === 1 ? '1 job' : `${s.jobs} jobs` },
+      }),
+      result: (s, end) => {
+        if (!s.first) return { text: { ja: '進行中', en: 'In progress' } };
+        const ja = s.first === 'screen' ? '画面が先に完了した' : 'メールが先に完了した', en = s.first === 'screen' ? 'The screen finished first' : 'The email finished first';
+        return { text: end ? { ja: `${ja}。どちらが先でも注文は成立する`, en: `${en}. The order is valid either way` } : { ja, en } };
+      },
     },
   ],
 };

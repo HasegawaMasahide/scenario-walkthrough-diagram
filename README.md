@@ -1,5 +1,7 @@
 # scenario-walkthrough-diagram
 
+日本語 | [English](README.en.md)
+
 状態遷移図、システム構成図、シーケンス図を、シナリオとステップを選んで該当箇所だけを強調できる1枚のHTMLにする、Claude Code向けのスキルです。
 
 並行する処理は流れごとに別々に進められます。
@@ -38,8 +40,15 @@ node scripts/walkthrough.mjs build examples/price-cache.model.mjs
 ■ 閲覧と更新が競合：順序は126通り、うち不整合12通り
   × 不整合。DBは120円なのに、Redisに100円が残り続ける（12通り）
      例: A1 → A2 → A3 → B1 → B2 → B3 → A4 → A5 → B4
-  防ぐ最小の排他: A3-A4 と B2 / A3-A4 と B3
+  この2区間を同時に動かさなければ防げる: A3-A4 と B2 / A3-A4 と B3
 ```
+
+## 言語
+
+図は日本語と英語に対応しています。
+モデルに `langs: ['ja', 'en']` と書くと、画面に言語の切り替えが出ます。
+書き出したHTMLは、ブラウザの言語に合わせて開きます。URLの末尾に `?lang=en` を付けると、言語を指定できます。
+検査の出力は、`--lang ja` か `--lang en` で切り替えられます。
 
 ## 例
 
@@ -48,6 +57,8 @@ node scripts/walkthrough.mjs build examples/price-cache.model.mjs
 - [order-status](examples/order-status.html)：注文の状態遷移図
 - [price-cache](examples/price-cache.html)：構成図とシーケンス図。競合と待ち合わせ
 
+どちらも、画面の右上で日本語と英語を切り替えられます。
+
 ![注文の状態遷移図](docs/state.png)
 
 ## 構成
@@ -55,7 +66,7 @@ node scripts/walkthrough.mjs build examples/price-cache.model.mjs
 | 場所 | 内容 |
 |---|---|
 | `SKILL.md` | Claudeへの手順 |
-| `references/concept.md` | この表現方法の考え方 |
+| `references/concept.md` | この表現方法の考え方（英語版は `concept.en.md`） |
 | `references/model.d.ts` | モデルの書式 |
 | `scripts/walkthrough.mjs` | 検査とHTMLの書き出し |
 | `assets/` | 描画のプログラムとテンプレート |

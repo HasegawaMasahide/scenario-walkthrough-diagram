@@ -1,4 +1,18 @@
-// 図と検査で共有する計算部分。DOMに依存しない。
+// 図と検査で共有する計算部分。DOMに依存しない。 / Logic shared by the diagram and the checker. No DOM.
+import { UI } from './i18n.mjs';
+
+let LANG = 'ja';
+export const setLang = l => { if (UI[l]) LANG = l; };
+export const getLang = () => LANG;
+/** 決まり文句を今の言語で返す */
+export const ui = (key, ...args) => { const v = UI[LANG][key]; return typeof v === 'function' ? v(...args) : v; };
+const isText = v => v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length > 0 && Object.keys(v).every(k => k in UI);
+/** { ja, en } の形なら今の言語を選ぶ。それ以外はそのまま返す */
+export const tr = v => isText(v) ? v[LANG] ?? Object.values(v)[0] : v;
+export const langsOf = model => model.langs?.length ? model.langs : ['ja'];
+/** ステップの文言。値を含む文言は、値の更新後に作る */
+export const stepText = (step, state) => tr(typeof step.text === 'function' ? step.text(state) : step.text);
+export const stepName = step => tr(step.name) ?? (typeof step.text === 'function' ? '' : tr(step.text));
 export const W = 120, H = 52;
 const FLOW_GAP = 11;
 
@@ -10,7 +24,7 @@ export function parseRef(sc, ref) {
   const m = /^(.+?)(\d+)$/.exec(ref);
   const flow = m ? sc.flows.findIndex(f => f.id === m[1]) : -1;
   const step = m ? +m[2] - 1 : -1;
-  if (flow < 0 || !sc.flows[flow].steps[step]) throw new Error(`「${sc.name}」に ${ref} というステップはない`);
+  if (flow < 0 || !sc.flows[flow].steps[step]) throw new Error(ui('noStep', tr(sc.name), ref));
   return { flow, step };
 }
 const parseRange = (sc, s) => { const [a, b = a] = s.split('-'); const p = parseRef(sc, a), q = parseRef(sc, b); return { flow: p.flow, from: p.step, to: q.step }; };
@@ -35,9 +49,15 @@ export function replay(sc, history) {
   for (const f of history) {
     const i = counts[f]++, step = sc.flows[f].steps[i];
     step.do?.(state);
-    log.push({ f, i, step, text: typeof step.text === 'function' ? step.text(state) : step.text });
+    log.push({ f, i, step, text: stepText(step, state) });
   }
   return { state, counts, log };
+}
+/** 進められる流れから順に、最後まで進めた記録。文言の長さを見積もるのに使う */
+export function sampleRun(sc) {
+  const h = [], c = sc.flows.map(() => 0);
+  for (let f; (f = sc.flows.findIndex((x, i) => x.steps[c[i]] && !blockers(sc, c, i).length)) >= 0; c[f]++) h.push(f);
+  return replay(sc, h).log;
 }
 export const toHistory = (sc, order) => order.trim().split(/[\s→,]+/).filter(Boolean).map(r => r.replace(/\d+$/, '')).map(id => sc.flows.findIndex(f => f.id === id));
 export const label = (sc, history) => { const c = {}; return history.map(f => { const id = sc.flows[f].id; return id + (c[id] = (c[id] ?? 0) + 1); }).join(' → '); };
@@ -49,7 +69,7 @@ export function explore(sc, excl = exclusives(sc), limit = 200000) {
   const walk = (state, counts) => {
     const key = counts.join() + JSON.stringify(state);
     if (memo.has(key)) return memo.get(key);
-    if (++visited > limit) throw new Error(`状態が${limit}を超えた。流れかステップを減らす`);
+    if (++visited > limit) throw new Error(ui('tooMany', limit));
     const out = new Map(), add = (k, v) => { const o = out.get(k); o ? (o.count += v.count) : out.set(k, v); };
     let moved = false;
     sc.flows.forEach((flow, f) => {
@@ -57,15 +77,15 @@ export function explore(sc, excl = exclusives(sc), limit = 200000) {
       if (!step || blockers(sc, counts, f, excl).length) return;
       moved = true;
       const s = structuredClone(state), c = [...counts]; step.do?.(s);
-      const ref = flow.id + (c[f] + 1), t = typeof step.text === 'function' ? step.text(s) : step.text;
+      const ref = flow.id + (c[f] + 1), t = stepText(step, s);
       if (!texts.has(ref)) texts.set(ref, new Set()); texts.get(ref).add(t);
       c[f]++;
       for (const [k, v] of walk(s, c)) add(k, { ...v, example: [f, ...v.example] });
     });
     if (!moved) {
       const done = sc.flows.every((fl, i) => counts[i] === fl.steps.length);
-      const r = done ? (sc.result?.(state, true) ?? { text: '完了' }) : { text: '互いに待ち続けて進めない', bad: true, deadlock: true };
-      out.set((r.bad ? '!' : '') + r.text, { ...r, count: 1, example: [] });
+      const r = done ? { ...(sc.result?.(state, true) ?? { text: ui('done') }) } : { text: ui('deadlock'), bad: true, deadlock: true };
+      r.text = tr(r.text); out.set((r.bad ? '!' : '') + r.text, { ...r, count: 1, example: [] });
     }
     memo.set(key, out); return out;
   };
@@ -105,7 +125,7 @@ export function route(model, key, i = null, n = 1) {
     else if (kind === 'vh') p = [[a.x + sa, ay], [a.x + sa, b.y + sb], [bx, b.y + sb]];
     else if (kind === 'hvh') { const m = e.at ?? (ax + bx) / 2; p = [[ax, a.y + sa], [m, a.y + sa], [m, b.y + sb], [bx, b.y + sb]]; }
     else if (kind === 'vhv') { const m = e.at ?? (ay + by) / 2; p = [[a.x + sa, ay], [a.x + sa, m], [b.x + sb, m], [b.x + sb, by]]; }
-    else throw new Error(`線 ${key} の route「${kind}」は使えない`);
+    else throw new Error(ui('badRoute', key, kind));
   }
   const seg = p.slice(1).map((q, k) => ({ h: q[1] === p[k][1], len: Math.abs(q[0] - p[k][0]) + Math.abs(q[1] - p[k][1]), k }));
   const pts = p.map(q => [...q]);

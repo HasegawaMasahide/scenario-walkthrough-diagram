@@ -14,7 +14,7 @@ main{max-width:980px;margin:0 auto;padding:24px 20px 48px}
 h1{font-size:20px;font-weight:600;margin:0 0 4px}
 .lead,.note{color:var(--sub);margin:0 0 14px}.note{font-size:13px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.bar{justify-content:space-between;gap:8px 24px;margin:0 0 12px}
+.bar{justify-content:space-between;gap:8px 24px;margin:0 0 12px}.top{margin:0 0 4px}#langs button{font-size:13px;padding:2px 10px}.lead:empty{display:none}
 button{font:inherit;font-size:14px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px 13px;cursor:pointer}
 button:hover{border-color:var(--ink)}button:focus-visible{outline:3px solid var(--f0);outline-offset:2px}
 button[aria-pressed=true]{background:var(--f0-bg);color:var(--f0);border-color:var(--f0)}
@@ -36,8 +36,8 @@ dt{color:var(--sub)}dd{margin:0}.bad{color:var(--danger)}
 </head>
 <body>
 <main>
-<h1 id="title"></h1><p class="lead" id="lead"></p>
-<div class="row bar"><div class="row" id="scenarios"></div><div class="row" id="views"></div></div>
+<div class="row bar top"><h1 id="title"></h1><div class="row" id="langs" role="group"></div></div><p class="lead" id="lead"></p>
+<div class="row bar"><div class="row" id="scenarios"></div><div class="row" id="views" role="group"></div></div>
 <div id="stage"></div>
 <p class="note" id="legend"></p>
 <div id="panel"></div>
@@ -46,7 +46,42 @@ dt{color:var(--sub)}dd{margin:0}.bad{color:var(--danger)}
 <p class="live" id="live" aria-live="polite"></p>
 </main>
 <script>
-// 図と検査で共有する計算部分。DOMに依存しない。
+// 図に出す決まり文句 / Fixed strings shown in the diagram
+const UI = {
+  ja: {
+    langName: '日本語', state: '状態遷移図', system: '構成図', sequence: 'シーケンス図', views: '図の種類', language: '言語',
+    titled: (t, v) => `${t}の${v}`, and: 'と', down: '停止中', waiting: w => `${w}を待機中`, done: '完了', advance: id => `${id}を進める`,
+    flow: (id, n) => `${id}：${n}`, after: w => `（${w}の後）`, undo: '1つ戻す', prev: '前へ', next: '次へ', reset: '最初から',
+    step: (i, n) => `ステップ ${i} / ${n}`, notStartedOf: n => `開始前（全${n}ステップ）`, notStarted: '開始前', order: '実行順', result: '結果',
+    live: (a, b, t) => `${a}から${b}へ、${t}`,
+    legendMulti: '太い線が、それぞれの流れの現在のステップ。', legendSingle: '太い線が現在のステップ。', legendWait: '点線の丸は待ち合わせ中。', legendAsync: '破線は非同期。', legendUnused: '薄い部分は、このシナリオでは使わない。',
+    deadlock: '互いに待ち続けて進めない', noStep: (s, r) => `「${s}」に ${r} というステップはない`, tooMany: n => `状態が${n}を超えた。流れかステップを減らす`, badRoute: (k, r) => `線 ${k} の route「${r}」は使えない`,
+  },
+  en: {
+    langName: 'English', state: 'State diagram', system: 'Architecture', sequence: 'Sequence', views: 'Diagram type', language: 'Language',
+    titled: (t, v) => `${t}: ${v}`, and: ' and ', down: 'down', waiting: w => `Waiting for ${w}`, done: 'Done', advance: id => `Advance ${id}`,
+    flow: (id, n) => `${id}: ${n}`, after: w => ` (after ${w})`, undo: 'Undo', prev: 'Back', next: 'Next', reset: 'Restart',
+    step: (i, n) => `Step ${i} of ${n}`, notStartedOf: n => `Not started (${n} steps)`, notStarted: 'Not started', order: 'Order', result: 'Result',
+    live: (a, b, t) => `${a} to ${b}: ${t}`,
+    legendMulti: 'Thick lines show the current step of each flow.', legendSingle: 'The thick line shows the current step.', legendWait: 'A dotted circle is a flow that is waiting.', legendAsync: 'Dashed lines are asynchronous.', legendUnused: 'Faded parts are not used in this scenario.',
+    deadlock: 'Stuck: the flows wait for each other forever', noStep: (s, r) => `"${s}" has no step ${r}`, tooMany: n => `More than ${n} states. Use fewer flows or steps`, badRoute: (k, r) => `Edge ${k}: route "${r}" is not supported`,
+  },
+};
+// 図と検査で共有する計算部分。DOMに依存しない。 / Logic shared by the diagram and the checker. No DOM.
+
+
+let LANG = 'ja';
+const setLang = l => { if (UI[l]) LANG = l; };
+const getLang = () => LANG;
+/** 決まり文句を今の言語で返す */
+const ui = (key, ...args) => { const v = UI[LANG][key]; return typeof v === 'function' ? v(...args) : v; };
+const isText = v => v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length > 0 && Object.keys(v).every(k => k in UI);
+/** { ja, en } の形なら今の言語を選ぶ。それ以外はそのまま返す */
+const tr = v => isText(v) ? v[LANG] ?? Object.values(v)[0] : v;
+const langsOf = model => model.langs?.length ? model.langs : ['ja'];
+/** ステップの文言。値を含む文言は、値の更新後に作る */
+const stepText = (step, state) => tr(typeof step.text === 'function' ? step.text(state) : step.text);
+const stepName = step => tr(step.name) ?? (typeof step.text === 'function' ? '' : tr(step.text));
 const W = 120, H = 52;
 const FLOW_GAP = 11;
 
@@ -58,7 +93,7 @@ function parseRef(sc, ref) {
   const m = /^(.+?)(\d+)$/.exec(ref);
   const flow = m ? sc.flows.findIndex(f => f.id === m[1]) : -1;
   const step = m ? +m[2] - 1 : -1;
-  if (flow < 0 || !sc.flows[flow].steps[step]) throw new Error(`「${sc.name}」に ${ref} というステップはない`);
+  if (flow < 0 || !sc.flows[flow].steps[step]) throw new Error(ui('noStep', tr(sc.name), ref));
   return { flow, step };
 }
 const parseRange = (sc, s) => { const [a, b = a] = s.split('-'); const p = parseRef(sc, a), q = parseRef(sc, b); return { flow: p.flow, from: p.step, to: q.step }; };
@@ -83,9 +118,15 @@ function replay(sc, history) {
   for (const f of history) {
     const i = counts[f]++, step = sc.flows[f].steps[i];
     step.do?.(state);
-    log.push({ f, i, step, text: typeof step.text === 'function' ? step.text(state) : step.text });
+    log.push({ f, i, step, text: stepText(step, state) });
   }
   return { state, counts, log };
+}
+/** 進められる流れから順に、最後まで進めた記録。文言の長さを見積もるのに使う */
+function sampleRun(sc) {
+  const h = [], c = sc.flows.map(() => 0);
+  for (let f; (f = sc.flows.findIndex((x, i) => x.steps[c[i]] && !blockers(sc, c, i).length)) >= 0; c[f]++) h.push(f);
+  return replay(sc, h).log;
 }
 const toHistory = (sc, order) => order.trim().split(/[\s→,]+/).filter(Boolean).map(r => r.replace(/\d+$/, '')).map(id => sc.flows.findIndex(f => f.id === id));
 const label = (sc, history) => { const c = {}; return history.map(f => { const id = sc.flows[f].id; return id + (c[id] = (c[id] ?? 0) + 1); }).join(' → '); };
@@ -97,7 +138,7 @@ function explore(sc, excl = exclusives(sc), limit = 200000) {
   const walk = (state, counts) => {
     const key = counts.join() + JSON.stringify(state);
     if (memo.has(key)) return memo.get(key);
-    if (++visited > limit) throw new Error(`状態が${limit}を超えた。流れかステップを減らす`);
+    if (++visited > limit) throw new Error(ui('tooMany', limit));
     const out = new Map(), add = (k, v) => { const o = out.get(k); o ? (o.count += v.count) : out.set(k, v); };
     let moved = false;
     sc.flows.forEach((flow, f) => {
@@ -105,15 +146,15 @@ function explore(sc, excl = exclusives(sc), limit = 200000) {
       if (!step || blockers(sc, counts, f, excl).length) return;
       moved = true;
       const s = structuredClone(state), c = [...counts]; step.do?.(s);
-      const ref = flow.id + (c[f] + 1), t = typeof step.text === 'function' ? step.text(s) : step.text;
+      const ref = flow.id + (c[f] + 1), t = stepText(step, s);
       if (!texts.has(ref)) texts.set(ref, new Set()); texts.get(ref).add(t);
       c[f]++;
       for (const [k, v] of walk(s, c)) add(k, { ...v, example: [f, ...v.example] });
     });
     if (!moved) {
       const done = sc.flows.every((fl, i) => counts[i] === fl.steps.length);
-      const r = done ? (sc.result?.(state, true) ?? { text: '完了' }) : { text: '互いに待ち続けて進めない', bad: true, deadlock: true };
-      out.set((r.bad ? '!' : '') + r.text, { ...r, count: 1, example: [] });
+      const r = done ? { ...(sc.result?.(state, true) ?? { text: ui('done') }) } : { text: ui('deadlock'), bad: true, deadlock: true };
+      r.text = tr(r.text); out.set((r.bad ? '!' : '') + r.text, { ...r, count: 1, example: [] });
     }
     memo.set(key, out); return out;
   };
@@ -153,7 +194,7 @@ function route(model, key, i = null, n = 1) {
     else if (kind === 'vh') p = [[a.x + sa, ay], [a.x + sa, b.y + sb], [bx, b.y + sb]];
     else if (kind === 'hvh') { const m = e.at ?? (ax + bx) / 2; p = [[ax, a.y + sa], [m, a.y + sa], [m, b.y + sb], [bx, b.y + sb]]; }
     else if (kind === 'vhv') { const m = e.at ?? (ay + by) / 2; p = [[a.x + sa, ay], [a.x + sa, m], [b.x + sb, m], [b.x + sb, by]]; }
-    else throw new Error(`線 ${key} の route「${kind}」は使えない`);
+    else throw new Error(ui('badRoute', key, kind));
   }
   const seg = p.slice(1).map((q, k) => ({ h: q[1] === p[k][1], len: Math.abs(q[0] - p[k][0]) + Math.abs(q[1] - p[k][1]), k }));
   const pts = p.map(q => [...q]);
@@ -181,18 +222,19 @@ const column = (cols, node, flowId) => { const i = cols.findIndex(c => c.node ==
 /** @type {import('../references/model').Model} */
 const MODEL = {
   type: 'system',
-  title: '商品価格のキャッシュと注文処理',
-  lead: 'AとBを別々に進めて、順序によって結果がどう変わるかを確かめる。',
+  langs: ['ja', 'en'],
+  title: { ja: '商品価格のキャッシュと注文処理', en: 'Product price cache and order processing' },
+  lead: { ja: 'AとBを別々に進めて、順序によって結果がどう変わるかを確かめる。', en: 'Advance A and B separately and see how the order changes the result.' },
   nodes: {
-    browser: { label: 'ブラウザ', x: 70, y: 160, w: 96 },
-    api: { label: 'APIサーバー', x: 350, y: 160 },
+    browser: { label: { ja: 'ブラウザ', en: 'Browser' }, x: 70, y: 160, w: 96 },
+    api: { label: { ja: 'APIサーバー', en: 'API server' }, x: 350, y: 160 },
     redis: { label: 'Redis', x: 650, y: 70 },
     db: { label: 'DB', x: 650, y: 160 },
-    queue: { label: 'キュー', x: 650, y: 290 },
-    worker: { label: 'ワーカー', x: 350, y: 290 },
-    mail: { label: 'メール配信', x: 70, y: 290, w: 96 },
+    queue: { label: { ja: 'キュー', en: 'Queue' }, x: 650, y: 290 },
+    worker: { label: { ja: 'ワーカー', en: 'Worker' }, x: 350, y: 290 },
+    mail: { label: { ja: 'メール配信', en: 'Email' }, x: 70, y: 290, w: 96 },
   },
-  groups: [{ label: '自社環境', nodes: ['api', 'redis', 'db', 'queue', 'worker'] }],
+  groups: [{ label: { ja: '自社環境', en: 'Our network' }, nodes: ['api', 'redis', 'db', 'queue', 'worker'] }],
   edges: {
     ba: { from: 'browser', to: 'api' },
     ar: { from: 'api', to: 'redis', route: 'vh' },
@@ -203,58 +245,79 @@ const MODEL = {
   },
   scenarios: [
     {
-      name: '閲覧と更新が競合',
+      name: { ja: '閲覧と更新が競合', en: 'Read races with update' },
       init: () => ({ db: 100, redis: null, held: null }),
       flows: [
-        { id: 'A', name: '商品を閲覧', steps: [
-          { edge: 'ba', text: '商品を要求する' },
-          { edge: 'ar', back: true, name: 'キャッシュを見る', text: '「なし」を返す' },
-          { edge: 'ad', back: true, name: 'DBの価格を読む', do: s => { s.held = s.db; }, text: s => `${s.held}円を返す` },
-          { edge: 'ar', name: '読んだ価格を保存する', do: s => { s.redis = s.held; }, text: s => `${s.held}円を保存` },
-          { edge: 'ba', back: true, name: '価格を表示する', text: s => `${s.held}円を返す` },
+        { id: 'A', name: { ja: '商品を閲覧', en: 'View the product' }, steps: [
+          { edge: 'ba', text: { ja: '商品を要求する', en: 'Request product' } },
+          { edge: 'ar', back: true, name: { ja: 'キャッシュを見る', en: 'Look in the cache' }, text: { ja: '「なし」を返す', en: 'Cache miss' } },
+          { edge: 'ad', back: true, name: { ja: 'DBの価格を読む', en: 'Read the price from the DB' }, do: s => { s.held = s.db; }, text: s => ({ ja: `${s.held}円を返す`, en: `Return ¥${s.held}` }) },
+          { edge: 'ar', name: { ja: '読んだ価格を保存する', en: 'Cache the price it read' }, do: s => { s.redis = s.held; }, text: s => ({ ja: `${s.held}円を保存`, en: `Cache ¥${s.held}` }) },
+          { edge: 'ba', back: true, name: { ja: '価格を表示する', en: 'Show the price' }, text: s => ({ ja: `${s.held}円を返す`, en: `Return ¥${s.held}` }) },
         ] },
-        { id: 'B', name: '価格を120円に更新', steps: [
-          { edge: 'ba', text: '変更を送信する' },
-          { edge: 'ad', name: 'DBを書き換える', do: s => { s.db = 120; }, text: '120円を書く' },
-          { edge: 'ar', text: 'キャッシュを消す', do: s => { s.redis = null; } },
-          { edge: 'ba', back: true, text: '完了を返す' },
+        { id: 'B', name: { ja: '価格を120円に更新', en: 'Change the price to ¥120' }, steps: [
+          { edge: 'ba', text: { ja: '変更を送信する', en: 'Send change' } },
+          { edge: 'ad', name: { ja: 'DBを書き換える', en: 'Update the DB' }, do: s => { s.db = 120; }, text: { ja: '120円を書く', en: 'Write ¥120' } },
+          { edge: 'ar', text: { ja: 'キャッシュを消す', en: 'Clear the cache' }, do: s => { s.redis = null; } },
+          { edge: 'ba', back: true, text: { ja: '完了を返す', en: 'Return OK' } },
         ] },
       ],
-      participants: [{ node: 'browser', flow: 'A', label: 'ブラウザA' }, { node: 'api', flow: 'A', label: 'API（A）' }, 'redis', 'db', { node: 'api', flow: 'B', label: 'API（B）' }, { node: 'browser', flow: 'B', label: 'ブラウザB' }],
-      show: s => ({ db: `${s.db}円`, redis: s.redis == null ? '空' : `${s.redis}円`, api: s.held ? `Aの手元：${s.held}円` : '', 'api:A': s.held ? `手元：${s.held}円` : '' }),
+      participants: [
+        { node: 'browser', flow: 'A', label: { ja: 'ブラウザA', en: 'Browser A' } },
+        { node: 'api', flow: 'A', label: { ja: 'API（A）', en: 'API (A)' } },
+        'redis', 'db',
+        { node: 'api', flow: 'B', label: { ja: 'API（B）', en: 'API (B)' } },
+        { node: 'browser', flow: 'B', label: { ja: 'ブラウザB', en: 'Browser B' } },
+      ],
+      show: s => ({
+        db: { ja: `${s.db}円`, en: `¥${s.db}` },
+        redis: s.redis == null ? { ja: '空', en: 'empty' } : { ja: `${s.redis}円`, en: `¥${s.redis}` },
+        api: s.held ? { ja: `Aの手元：${s.held}円`, en: `A holds ¥${s.held}` } : '',
+        'api:A': s.held ? { ja: `手元：${s.held}円`, en: `holds ¥${s.held}` } : '',
+      }),
       warn: s => [...(s.held && s.held !== s.db ? ['api'] : []), ...(s.redis != null && s.redis !== s.db ? ['redis'] : [])],
-      watch: [{ from: 'A3', to: 'A4', when: 'B2', text: 'この間に\nDBが更新' }],
-      result: (s, end) => s.redis != null && s.redis !== s.db
-        ? { bad: true, text: end ? `不整合。DBは${s.db}円なのに、Redisに${s.redis}円が残り続ける` : 'RedisとDBの価格が食い違っている' }
-        : { text: end ? '整合。次の閲覧には120円が表示される' : '進行中' },
+      watch: [{ from: 'A3', to: 'A4', when: 'B2', text: { ja: 'この間に\nDBが更新', en: 'DB changed\nin between' } }],
+      result: (s, end) => {
+        if (s.redis != null && s.redis !== s.db) return { bad: true, text: end
+          ? { ja: `不整合。DBは${s.db}円なのに、Redisに${s.redis}円が残り続ける`, en: `Inconsistent. The DB has ¥${s.db}, but ¥${s.redis} stays in Redis` }
+          : { ja: 'RedisとDBの価格が食い違っている', en: 'Redis and the DB disagree on the price' } };
+        return { text: end ? { ja: '整合。次の閲覧には120円が表示される', en: 'Consistent. The next view shows ¥120' } : { ja: '進行中', en: 'In progress' } };
+      },
       startAt: 'A1 A2 A3 B1 B2 B3',
-      presets: [{ name: '不整合になる直前へ', order: 'A1 A2 A3 B1 B2 B3' }],
+      presets: [{ name: { ja: '不整合になる直前へ', en: 'Jump to just before it breaks' }, order: 'A1 A2 A3 B1 B2 B3' }],
     },
     {
-      name: '注文とワーカー',
+      name: { ja: '注文とワーカー', en: 'Order and worker' },
       init: () => ({ order: false, jobs: 0, first: null }),
       flows: [
-        { id: 'A', name: '注文の受付', steps: [
-          { edge: 'ba', text: '注文を送信する' },
-          { edge: 'ad', text: '注文を書き込む', do: s => { s.order = true; } },
-          { edge: 'aq', text: '送信ジョブを積む', do: s => { s.jobs = 1; } },
-          { edge: 'ba', back: true, text: '受付完了を返す', do: s => { s.first ??= '画面'; } },
+        { id: 'A', name: { ja: '注文の受付', en: 'Accept the order' }, steps: [
+          { edge: 'ba', text: { ja: '注文を送信する', en: 'Send order' } },
+          { edge: 'ad', text: { ja: '注文を書き込む', en: 'Save the order' }, do: s => { s.order = true; } },
+          { edge: 'aq', text: { ja: '送信ジョブを積む', en: 'Queue an email' }, do: s => { s.jobs = 1; } },
+          { edge: 'ba', back: true, text: { ja: '受付完了を返す', en: 'Confirm order' }, do: s => { s.first ??= 'screen'; } },
         ] },
-        { id: 'B', name: 'ワーカーの処理', steps: [
-          { edge: 'qw', text: 'ジョブを取り出す', after: 'A3' },
-          { edge: 'wm', text: 'メールを依頼する' },
-          { edge: 'wm', back: true, text: '受付結果を返す', do: s => { s.first ??= 'メール'; } },
-          { edge: 'qw', back: true, text: '完了を記録する', do: s => { s.jobs = 0; } },
+        { id: 'B', name: { ja: 'ワーカーの処理', en: 'Process the job' }, steps: [
+          { edge: 'qw', text: { ja: 'ジョブを取り出す', en: 'Take the job' }, after: 'A3' },
+          { edge: 'wm', text: { ja: 'メールを依頼する', en: 'Request email' } },
+          { edge: 'wm', back: true, text: { ja: '受付結果を返す', en: 'Accepted' }, do: s => { s.first ??= 'mail'; } },
+          { edge: 'qw', back: true, text: { ja: '完了を記録する', en: 'Mark as done' }, do: s => { s.jobs = 0; } },
         ] },
       ],
-      show: s => ({ db: s.order ? '注文あり' : '注文なし', queue: `${s.jobs}件` }),
-      result: (s, end) => ({ text: s.first ? `${s.first}が先に完了した${end ? '。どちらが先でも注文は成立する' : ''}` : '進行中' }),
+      show: s => ({
+        db: s.order ? { ja: '注文あり', en: 'order saved' } : { ja: '注文なし', en: 'no order' },
+        queue: { ja: `${s.jobs}件`, en: s.jobs === 1 ? '1 job' : `${s.jobs} jobs` },
+      }),
+      result: (s, end) => {
+        if (!s.first) return { text: { ja: '進行中', en: 'In progress' } };
+        const ja = s.first === 'screen' ? '画面が先に完了した' : 'メールが先に完了した', en = s.first === 'screen' ? 'The screen finished first' : 'The email finished first';
+        return { text: end ? { ja: `${ja}。どちらが先でも注文は成立する`, en: `${en}. The order is valid either way` } : { ja, en } };
+      },
     },
   ],
 };
 
-// 画面の描画と操作。計算は core.mjs の関数を使う。
-const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg', VIEWS = { graph: MODEL.type === 'state' ? '状態遷移図' : '構成図', sequence: 'シーケンス図' };
+// 画面の描画と操作。計算は core.mjs の関数を使う。 / Rendering and controls. Calculations live in core.mjs.
+const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg', viewName = v => ui(v === 'graph' ? MODEL.type : 'sequence'), LANGS = langsOf(MODEL);
 const views = MODEL.views ?? (MODEL.type === 'state' ? ['graph'] : ['graph', 'sequence']);
 let sc, hist = [], view = views[0];
 const color = f => `var(--f${f % 4})`;
@@ -272,8 +335,8 @@ function drawGraph(r) {
   const groups = (MODEL.groups ?? []).map(g => { const bs = g.nodes.map(n => box(N[n])), x = Math.min(...bs.map(b => b.x)) - 22, y = Math.min(...bs.map(b => b.y)) - 34; return { ...g, x, y, w: Math.max(...bs.map(b => b.x + b.w)) + 22 - x, h: Math.max(...bs.map(b => b.y + b.h)) + 26 - y }; });
   const all = [...Object.values(N).map(box), ...groups, ...Object.keys(MODEL.edges).flatMap(k => route(MODEL, k).pts.map(p => ({ x: p[0], y: p[1], w: 0, h: 0 })))];
   const x0 = Math.min(...all.map(b => b.x)) - 24, y0 = Math.min(...all.map(b => b.y)) - 30, x1 = Math.max(...all.map(b => b.x + b.w)) + 24, y1 = Math.max(...all.map(b => b.y + b.h)) + 34;
-  const s = canvas(x1 - x0, y1 - y0, `${MODEL.title}の${VIEWS.graph}`, x0, y0);
-  groups.forEach(g => { el(s, 'rect', { x: g.x, y: g.y, width: g.w, height: g.h, rx: 12, fill: 'none', stroke: 'var(--line)', 'stroke-dasharray': '6 4', 'stroke-width': .8 }); el(s, 'text', { class: 's', x: g.x + 12, y: g.y + 18 }, g.label); });
+  const s = canvas(x1 - x0, y1 - y0, ui('titled', tr(MODEL.title), viewName('graph')), x0, y0);
+  groups.forEach(g => { el(s, 'rect', { x: g.x, y: g.y, width: g.w, height: g.h, rx: 12, fill: 'none', stroke: 'var(--line)', 'stroke-dasharray': '6 4', 'stroke-width': .8 }); el(s, 'text', { class: 's', x: g.x + 12, y: g.y + 18 }, tr(g.label)); });
   for (const k in MODEL.edges) {
     const e = MODEL.edges[k], now = cur.some(c => c?.step.edge === k);
     if (now && !multi) continue;
@@ -281,13 +344,13 @@ function drawGraph(r) {
     el(s, 'path', { d: route(MODEL, k).d, fill: 'none', stroke: c, 'stroke-width': did ? 1.8 : 1, 'stroke-dasharray': e.async ? '5 4' : null, 'marker-end': now ? null : 'url(#arw)', opacity: usedE.has(k) ? null : .25 });
   }
   for (const k in N) {
-    const n = N[k], b = box(n), here = pos.includes(k), v = show[k], hot = here && !multi;
+    const n = N[k], b = box(n), here = pos.includes(k), v = tr(show[k]), hot = here && !multi;
     const g = el(s, 'g', { opacity: used.has(k) || down.has(k) ? null : .3 });
     el(g, 'rect', { x: b.x, y: b.y, width: b.w, height: b.h, rx: n.shape === 'end' ? b.h / 2 : 8, fill: down.has(k) ? 'var(--danger-bg)' : hot ? 'var(--f0-bg)' : 'var(--card)', stroke: down.has(k) ? 'var(--danger)' : hot || (!multi && doneN.has(k)) ? color(0) : here ? 'var(--ink)' : 'var(--line)', 'stroke-width': here ? 2.2 : 1, 'stroke-dasharray': down.has(k) ? '4 3' : null });
     const two = v != null && v !== '';
-    el(g, 'text', { class: 'b', x: n.x, y: n.y + (two ? -4 : 5), 'text-anchor': 'middle' }, n.label);
+    el(g, 'text', { class: 'b', x: n.x, y: n.y + (two ? -4 : 5), 'text-anchor': 'middle' }, tr(n.label));
     if (two) el(g, 'text', { class: 's', x: n.x, y: n.y + 15, 'text-anchor': 'middle', style: warn.has(k) ? 'fill:var(--danger);font-weight:600' : null }, v);
-    if (down.has(k)) el(g, 'text', { class: 's', x: n.x, y: b.y + b.h + 16, 'text-anchor': 'middle', style: 'fill:var(--danger)' }, '停止中');
+    if (down.has(k)) el(g, 'text', { class: 's', x: n.x, y: b.y + b.h + 16, 'text-anchor': 'middle', style: 'fill:var(--danger)' }, ui('down'));
   }
   sc.flows.forEach((f, i) => {
     const c = cur[i], next = f.steps[r.counts[i]], wait = blockers(sc, r.counts, i), tone = c?.step.fail ? 'var(--danger)' : color(i);
@@ -296,7 +359,7 @@ function drawGraph(r) {
       el(s, 'path', { d: g.d, fill: 'none', stroke: tone, 'stroke-width': 3, 'stroke-dasharray': e.async ? '6 4' : null, [c.step.back ? 'marker-start' : 'marker-end']: 'url(#arw)' });
       halo(el(s, 'text', { class: 'b', x: g.label.x, y: g.label.y, 'text-anchor': g.label.anchor, style: `fill:${tone}` }, c.text));
     }
-    if (next && wait.length && next.edge !== c?.step.edge) { const g = route(MODEL, next.edge, i, sc.flows.length).label; halo(el(s, 'text', { x: g.x, y: g.y, 'text-anchor': g.anchor, style: 'fill:var(--sub)' }, `${wait.join('と')}を待機中`)); }
+    if (next && wait.length && next.edge !== c?.step.edge) { const g = route(MODEL, next.edge, i, sc.flows.length).label; halo(el(s, 'text', { x: g.x, y: g.y, 'text-anchor': g.anchor, style: 'fill:var(--sub)' }, ui('waiting', wait.join(ui('and'))))); }
     if (multi) {
       const b = box(N[pos[i]]), x = i % 4 < 2 ? b.x : b.x + b.w, y = i % 2 ? b.y + b.h : b.y;
       el(s, 'circle', { cx: x, cy: y, r: 10, fill: 'var(--card)', stroke: color(i), 'stroke-width': 2, 'stroke-dasharray': next && wait.length ? '3 3' : null });
@@ -309,23 +372,22 @@ function drawSequence(r) {
   const cols = participants(MODEL, sc), total = sc.flows.reduce((a, f) => a + f.steps.length, 0), col = (n, f) => column(cols, n, sc.flows[f].id);
   let gap = 118;
   const fit = (t, a, b) => { if (a !== b) gap = Math.max(gap, (textWidth(t) + 22) / Math.abs(a - b)); };
-  sc.flows.forEach((f, i) => f.steps.forEach(x => { const [p, q] = ends(MODEL, x); fit(typeof x.text === 'string' ? x.text : x.name, col(p, i), col(q, i)); }));
-  r.log.forEach(l => { const [p, q] = ends(MODEL, l.step); fit(l.text, col(p, l.f), col(q, l.f)); });
+  [...sampleRun(sc), ...r.log].forEach(l => { const [p, q] = ends(MODEL, l.step); fit(l.text, col(p, l.f), col(q, l.f)); });
   const X = i => 64 + i * gap, Y = k => 88 + k * 32, at = ref => { const p = parseRef(sc, ref); return r.log.findIndex(l => l.f === p.flow && l.i === p.step); };
-  const right = X(cols.length - 1) + 60, w = right + (sc.watch ? 120 : 10), h = Y(total) + 4, s = canvas(w, h, `${MODEL.title}のシーケンス図`), last = r.log.length - 1;
+  const right = X(cols.length - 1) + 60, w = right + (sc.watch ? 120 : 10), h = Y(total) + 4, s = canvas(w, h, ui('titled', tr(MODEL.title), viewName('sequence'))), last = r.log.length - 1;
   for (const b of sc.watch ?? []) {
     const a = at(b.from), z = at(b.to), m = at(b.when); if (a < 0 || m < a || (z >= 0 && m > z)) continue;
     const y1 = Y(a) + 4, y2 = z < 0 ? Y(last) + 12 : Y(z) - 4;
     el(s, 'rect', { x: 8, y: y1, width: w - 16, height: y2 - y1, rx: 4, fill: 'var(--danger)', 'fill-opacity': .09 });
-    b.text.split('\n').forEach((t, i, all) => el(s, 'text', { class: 's', x: w - 16, y: (y1 + y2) / 2 + 4 + (i - (all.length - 1) / 2) * 15, 'text-anchor': 'end', style: 'fill:var(--danger);font-weight:600' }, t));
+    tr(b.text).split('\n').forEach((t, i, all) => el(s, 'text', { class: 's', x: w - 16, y: (y1 + y2) / 2 + 4 + (i - (all.length - 1) / 2) * 15, 'text-anchor': 'end', style: 'fill:var(--danger);font-weight:600' }, t));
   }
   const show = sc.show?.(r.state) ?? {}, warn = new Set(sc.warn?.(r.state) ?? []), down = new Set(sc.down ?? []);
   cols.forEach((c, i) => {
     const users = sc.flows.map((f, k) => f.steps.some(x => ends(MODEL, x).some(n => col(n, k) === i)) ? k : -1).filter(k => k >= 0), own = users.length === 1 ? users[0] : null;
     el(s, 'line', { x1: X(i), x2: X(i), y1: 52, y2: h - 6, stroke: 'var(--line)', 'stroke-dasharray': '3 4' });
     el(s, 'rect', { x: X(i) - 54, y: 6, width: 108, height: 46, rx: 8, fill: down.has(c.node) ? 'var(--danger-bg)' : 'var(--card)', stroke: down.has(c.node) ? 'var(--danger)' : own != null && sc.flows.length > 1 ? color(own) : 'var(--line)' });
-    const v = down.has(c.node) ? '停止中' : show[c.node + (c.flow ? ':' + c.flow : '')] ?? (c.flow ? '' : show[c.node]);
-    el(s, 'text', { class: 'b', x: X(i), y: v ? 25 : 34, 'text-anchor': 'middle' }, c.label ?? MODEL.nodes[c.node].label);
+    const v = down.has(c.node) ? ui('down') : tr(show[c.node + (c.flow ? ':' + c.flow : '')] ?? (c.flow ? '' : show[c.node]));
+    el(s, 'text', { class: 'b', x: X(i), y: v ? 25 : 34, 'text-anchor': 'middle' }, tr(c.label ?? MODEL.nodes[c.node].label));
     if (v) el(s, 'text', { class: 's', x: X(i), y: 43, 'text-anchor': 'middle', style: warn.has(c.node) || down.has(c.node) ? 'fill:var(--danger);font-weight:600' : null }, v);
     if (own == null) return;
     const hit = r.log.map((l, k) => l.f === own && ends(MODEL, l.step).some(n => col(n, own) === i) ? k : -1).filter(k => k >= 0); if (!hit.length) return;
@@ -340,39 +402,44 @@ function drawSequence(r) {
 }
 
 function draw() {
-  const focus = document.activeElement, host = focus?.closest?.('#scenarios,#views,#panel,#tools'), at = host ? [...host.querySelectorAll('button')].indexOf(focus) : -1;
+  const focus = document.activeElement, host = focus?.closest?.('#scenarios,#views,#langs,#panel,#tools'), at = host ? [...host.querySelectorAll('button')].indexOf(focus) : -1;
   const r = replay(sc, hist), multi = sc.flows.length > 1, last = r.log.at(-1), end = sc.flows.every((f, i) => r.counts[i] === f.steps.length);
-  ['stage', 'scenarios', 'views', 'panel', 'tools', 'info'].forEach(i => $(i).replaceChildren());
-  MODEL.scenarios.forEach(x => btn($('scenarios'), x.name, () => { pick(x); draw(); }, x === sc));
-  if (views.length > 1) views.forEach(v => btn($('views'), VIEWS[v], () => { view = v; draw(); }, v === view));
+  ['stage', 'scenarios', 'views', 'langs', 'panel', 'tools', 'info'].forEach(i => $(i).replaceChildren());
+  document.documentElement.lang = getLang(); document.title = $('title').textContent = tr(MODEL.title); $('lead').textContent = tr(MODEL.lead) ?? '';
+  $('views').setAttribute('aria-label', ui('views')); $('langs').setAttribute('aria-label', ui('language'));
+  if (LANGS.length > 1) LANGS.forEach(l => { btn($('langs'), UI[l].langName, () => { setLang(l); draw(); }, l === getLang()).lang = l; });
+  MODEL.scenarios.forEach(x => btn($('scenarios'), tr(x.name), () => { pick(x); draw(); }, x === sc));
+  if (views.length > 1) views.forEach(v => btn($('views'), viewName(v), () => { view = v; draw(); }, v === view));
   (view === 'graph' ? drawGraph : drawSequence)(r);
   const asy = Object.values(MODEL.edges).some(e => e.async);
-  $('legend').textContent = [multi ? '太い線が、それぞれの流れの現在のステップ。' : '太い線が現在のステップ。', multi && view === 'graph' && sc.flows.some((f, i) => f.steps.some(x => x.after) || sc.exclusive) ? '点線の丸は待ち合わせ中。' : '', asy ? '破線は非同期。' : '', view === 'graph' ? '薄い部分は、このシナリオでは使わない。' : ''].join('');
+  const waits = sc.exclusive || sc.flows.some(f => f.steps.some(x => x.after));
+  $('legend').textContent = [multi ? 'legendMulti' : 'legendSingle', multi && view === 'graph' && waits && 'legendWait', asy && 'legendAsync', view === 'graph' && 'legendUnused'].filter(Boolean).map(k => ui(k)).join(getLang() === 'ja' ? '' : ' ');
   const go = i => { hist.push(i); draw(); }, undo = () => { hist.pop(); draw(); };
   if (multi) {
     const lanes = document.createElement('div'); lanes.className = 'lanes'; $('panel').appendChild(lanes);
     sc.flows.forEach((f, i) => {
       const d = document.createElement('section'), hd = document.createElement('header'), nm = document.createElement('span'), ol = document.createElement('ol'), wait = blockers(sc, r.counts, i), next = f.steps[r.counts[i]];
-      d.className = 'lane'; nm.textContent = `${f.id}：${f.name}`; nm.style.color = color(i); hd.appendChild(nm); d.append(hd, ol); lanes.appendChild(d);
-      const b = btn(hd, !next ? '完了' : wait.length ? `${wait.join('と')}を待機中` : `${f.id}を進める`, () => go(i)); b.disabled = !next || wait.length > 0; b.dataset.flow = f.id;
-      f.steps.forEach((x, k) => { const li = document.createElement('li'), after = [x.after ?? []].flat(); li.textContent = `${f.id}${k + 1} ${x.name ?? x.text}${after.length ? `（${after.join('と')}の後）` : ''}`; li.className = k === r.counts[i] - 1 ? 'did cur' : k < r.counts[i] ? 'did' : ''; ol.appendChild(li); });
+      d.className = 'lane'; nm.textContent = ui('flow', f.id, tr(f.name)); nm.style.color = color(i); hd.appendChild(nm); d.append(hd, ol); lanes.appendChild(d);
+      const b = btn(hd, !next ? ui('done') : wait.length ? ui('waiting', wait.join(ui('and'))) : ui('advance', f.id), () => go(i)); b.disabled = !next || wait.length > 0; b.dataset.flow = f.id;
+      f.steps.forEach((x, k) => { const li = document.createElement('li'), after = [x.after ?? []].flat(); li.textContent = `${f.id}${k + 1} ${stepName(x)}${after.length ? ui('after', after.join(ui('and'))) : ''}`; li.className = k === r.counts[i] - 1 ? 'did cur' : k < r.counts[i] ? 'did' : ''; ol.appendChild(li); });
     });
   }
   const T = $('tools');
-  const back = btn(T, multi ? '1つ戻す' : '前へ', undo); back.disabled = !hist.length;
-  if (!multi) { const n = btn(T, '次へ', () => go(0)); n.disabled = end; n.id = 'next'; }
-  btn(T, '最初から', () => { hist = []; draw(); });
-  (sc.presets ?? []).forEach(p => btn(T, p.name, () => { hist = toHistory(sc, p.order); draw(); }));
-  if (!multi) { const c = document.createElement('span'); c.textContent = hist.length ? `ステップ ${hist.length} / ${sc.flows[0].steps.length}` : `開始前（全${sc.flows[0].steps.length}ステップ）`; c.style.color = 'var(--sub)'; T.appendChild(c); }
+  const back = btn(T, ui(multi ? 'undo' : 'prev'), undo); back.disabled = !hist.length;
+  if (!multi) { const n = btn(T, ui('next'), () => go(0)); n.disabled = end; n.id = 'next'; }
+  btn(T, ui('reset'), () => { hist = []; draw(); });
+  (sc.presets ?? []).forEach(p => btn(T, tr(p.name), () => { hist = toHistory(sc, p.order); draw(); }));
+  if (!multi) { const c = document.createElement('span'); c.textContent = hist.length ? ui('step', hist.length, sc.flows[0].steps.length) : ui('notStartedOf', sc.flows[0].steps.length); c.style.color = 'var(--sub)'; T.appendChild(c); }
   const info = (k, v, bad) => { if (v == null || v === '') return; const a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = k; b.textContent = v; if (bad) b.className = 'bad'; $('info').append(a, b); };
-  if (multi) info('実行順', hist.length ? label(sc, hist) : '開始前');
-  for (const [k, v] of Object.entries(last?.step.info ?? {})) info(k, v);
-  const res = sc.result?.(r.state, end); if (res && (end || res.text)) info('結果', res.text, res.bad);
-  $('live').textContent = last ? `${ends(MODEL, last.step).map(n => MODEL.nodes[n].label).join('から')}へ、${last.text}` : '開始前';
+  if (multi) info(ui('order'), hist.length ? label(sc, hist) : ui('notStarted'));
+  for (const [k, v] of Object.entries(tr(last?.step.info) ?? {})) info(k, tr(v));
+  const res = sc.result?.(r.state, end); if (res && (end || res.text)) info(ui('result'), tr(res.text), res.bad);
+  $('live').textContent = last ? ui('live', ...ends(MODEL, last.step).map(n => tr(MODEL.nodes[n].label)), last.text) : ui('notStarted');
   if (at >= 0) host.querySelectorAll('button')[at]?.focus();
 }
 function pick(x) { sc = x; hist = x.startAt ? toHistory(x, x.startAt) : []; }
-$('title').textContent = MODEL.title; $('lead').textContent = MODEL.lead ?? '';
+// 言語は ?lang= の指定、ブラウザの設定、英語、モデルの先頭の順に決める / Language: ?lang=, the browser, English, then the first in the model
+setLang([new URLSearchParams(location.search).get('lang'), ...(navigator.languages ?? []).map(l => l.slice(0, 2)), 'en', LANGS[0]].find(l => LANGS.includes(l)));
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const i = sc.flows.length > 1 ? sc.flows.findIndex(f => f.id.toLowerCase() === e.key.toLowerCase()) : e.key === 'ArrowRight' ? 0 : -1, c = replay(sc, hist).counts;

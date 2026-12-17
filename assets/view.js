@@ -1,5 +1,5 @@
-// 画面の描画と操作。計算は core.mjs の関数を使う。
-const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg', VIEWS = { graph: MODEL.type === 'state' ? '状態遷移図' : '構成図', sequence: 'シーケンス図' };
+// 画面の描画と操作。計算は core.mjs の関数を使う。 / Rendering and controls. Calculations live in core.mjs.
+const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg', viewName = v => ui(v === 'graph' ? MODEL.type : 'sequence'), LANGS = langsOf(MODEL);
 const views = MODEL.views ?? (MODEL.type === 'state' ? ['graph'] : ['graph', 'sequence']);
 let sc, hist = [], view = views[0];
 const color = f => `var(--f${f % 4})`;
@@ -17,8 +17,8 @@ function drawGraph(r) {
   const groups = (MODEL.groups ?? []).map(g => { const bs = g.nodes.map(n => box(N[n])), x = Math.min(...bs.map(b => b.x)) - 22, y = Math.min(...bs.map(b => b.y)) - 34; return { ...g, x, y, w: Math.max(...bs.map(b => b.x + b.w)) + 22 - x, h: Math.max(...bs.map(b => b.y + b.h)) + 26 - y }; });
   const all = [...Object.values(N).map(box), ...groups, ...Object.keys(MODEL.edges).flatMap(k => route(MODEL, k).pts.map(p => ({ x: p[0], y: p[1], w: 0, h: 0 })))];
   const x0 = Math.min(...all.map(b => b.x)) - 24, y0 = Math.min(...all.map(b => b.y)) - 30, x1 = Math.max(...all.map(b => b.x + b.w)) + 24, y1 = Math.max(...all.map(b => b.y + b.h)) + 34;
-  const s = canvas(x1 - x0, y1 - y0, `${MODEL.title}の${VIEWS.graph}`, x0, y0);
-  groups.forEach(g => { el(s, 'rect', { x: g.x, y: g.y, width: g.w, height: g.h, rx: 12, fill: 'none', stroke: 'var(--line)', 'stroke-dasharray': '6 4', 'stroke-width': .8 }); el(s, 'text', { class: 's', x: g.x + 12, y: g.y + 18 }, g.label); });
+  const s = canvas(x1 - x0, y1 - y0, ui('titled', tr(MODEL.title), viewName('graph')), x0, y0);
+  groups.forEach(g => { el(s, 'rect', { x: g.x, y: g.y, width: g.w, height: g.h, rx: 12, fill: 'none', stroke: 'var(--line)', 'stroke-dasharray': '6 4', 'stroke-width': .8 }); el(s, 'text', { class: 's', x: g.x + 12, y: g.y + 18 }, tr(g.label)); });
   for (const k in MODEL.edges) {
     const e = MODEL.edges[k], now = cur.some(c => c?.step.edge === k);
     if (now && !multi) continue;
@@ -26,13 +26,13 @@ function drawGraph(r) {
     el(s, 'path', { d: route(MODEL, k).d, fill: 'none', stroke: c, 'stroke-width': did ? 1.8 : 1, 'stroke-dasharray': e.async ? '5 4' : null, 'marker-end': now ? null : 'url(#arw)', opacity: usedE.has(k) ? null : .25 });
   }
   for (const k in N) {
-    const n = N[k], b = box(n), here = pos.includes(k), v = show[k], hot = here && !multi;
+    const n = N[k], b = box(n), here = pos.includes(k), v = tr(show[k]), hot = here && !multi;
     const g = el(s, 'g', { opacity: used.has(k) || down.has(k) ? null : .3 });
     el(g, 'rect', { x: b.x, y: b.y, width: b.w, height: b.h, rx: n.shape === 'end' ? b.h / 2 : 8, fill: down.has(k) ? 'var(--danger-bg)' : hot ? 'var(--f0-bg)' : 'var(--card)', stroke: down.has(k) ? 'var(--danger)' : hot || (!multi && doneN.has(k)) ? color(0) : here ? 'var(--ink)' : 'var(--line)', 'stroke-width': here ? 2.2 : 1, 'stroke-dasharray': down.has(k) ? '4 3' : null });
     const two = v != null && v !== '';
-    el(g, 'text', { class: 'b', x: n.x, y: n.y + (two ? -4 : 5), 'text-anchor': 'middle' }, n.label);
+    el(g, 'text', { class: 'b', x: n.x, y: n.y + (two ? -4 : 5), 'text-anchor': 'middle' }, tr(n.label));
     if (two) el(g, 'text', { class: 's', x: n.x, y: n.y + 15, 'text-anchor': 'middle', style: warn.has(k) ? 'fill:var(--danger);font-weight:600' : null }, v);
-    if (down.has(k)) el(g, 'text', { class: 's', x: n.x, y: b.y + b.h + 16, 'text-anchor': 'middle', style: 'fill:var(--danger)' }, '停止中');
+    if (down.has(k)) el(g, 'text', { class: 's', x: n.x, y: b.y + b.h + 16, 'text-anchor': 'middle', style: 'fill:var(--danger)' }, ui('down'));
   }
   sc.flows.forEach((f, i) => {
     const c = cur[i], next = f.steps[r.counts[i]], wait = blockers(sc, r.counts, i), tone = c?.step.fail ? 'var(--danger)' : color(i);
@@ -41,7 +41,7 @@ function drawGraph(r) {
       el(s, 'path', { d: g.d, fill: 'none', stroke: tone, 'stroke-width': 3, 'stroke-dasharray': e.async ? '6 4' : null, [c.step.back ? 'marker-start' : 'marker-end']: 'url(#arw)' });
       halo(el(s, 'text', { class: 'b', x: g.label.x, y: g.label.y, 'text-anchor': g.label.anchor, style: `fill:${tone}` }, c.text));
     }
-    if (next && wait.length && next.edge !== c?.step.edge) { const g = route(MODEL, next.edge, i, sc.flows.length).label; halo(el(s, 'text', { x: g.x, y: g.y, 'text-anchor': g.anchor, style: 'fill:var(--sub)' }, `${wait.join('と')}を待機中`)); }
+    if (next && wait.length && next.edge !== c?.step.edge) { const g = route(MODEL, next.edge, i, sc.flows.length).label; halo(el(s, 'text', { x: g.x, y: g.y, 'text-anchor': g.anchor, style: 'fill:var(--sub)' }, ui('waiting', wait.join(ui('and'))))); }
     if (multi) {
       const b = box(N[pos[i]]), x = i % 4 < 2 ? b.x : b.x + b.w, y = i % 2 ? b.y + b.h : b.y;
       el(s, 'circle', { cx: x, cy: y, r: 10, fill: 'var(--card)', stroke: color(i), 'stroke-width': 2, 'stroke-dasharray': next && wait.length ? '3 3' : null });
@@ -54,23 +54,22 @@ function drawSequence(r) {
   const cols = participants(MODEL, sc), total = sc.flows.reduce((a, f) => a + f.steps.length, 0), col = (n, f) => column(cols, n, sc.flows[f].id);
   let gap = 118;
   const fit = (t, a, b) => { if (a !== b) gap = Math.max(gap, (textWidth(t) + 22) / Math.abs(a - b)); };
-  sc.flows.forEach((f, i) => f.steps.forEach(x => { const [p, q] = ends(MODEL, x); fit(typeof x.text === 'string' ? x.text : x.name, col(p, i), col(q, i)); }));
-  r.log.forEach(l => { const [p, q] = ends(MODEL, l.step); fit(l.text, col(p, l.f), col(q, l.f)); });
+  [...sampleRun(sc), ...r.log].forEach(l => { const [p, q] = ends(MODEL, l.step); fit(l.text, col(p, l.f), col(q, l.f)); });
   const X = i => 64 + i * gap, Y = k => 88 + k * 32, at = ref => { const p = parseRef(sc, ref); return r.log.findIndex(l => l.f === p.flow && l.i === p.step); };
-  const right = X(cols.length - 1) + 60, w = right + (sc.watch ? 120 : 10), h = Y(total) + 4, s = canvas(w, h, `${MODEL.title}のシーケンス図`), last = r.log.length - 1;
+  const right = X(cols.length - 1) + 60, w = right + (sc.watch ? 120 : 10), h = Y(total) + 4, s = canvas(w, h, ui('titled', tr(MODEL.title), viewName('sequence'))), last = r.log.length - 1;
   for (const b of sc.watch ?? []) {
     const a = at(b.from), z = at(b.to), m = at(b.when); if (a < 0 || m < a || (z >= 0 && m > z)) continue;
     const y1 = Y(a) + 4, y2 = z < 0 ? Y(last) + 12 : Y(z) - 4;
     el(s, 'rect', { x: 8, y: y1, width: w - 16, height: y2 - y1, rx: 4, fill: 'var(--danger)', 'fill-opacity': .09 });
-    b.text.split('\n').forEach((t, i, all) => el(s, 'text', { class: 's', x: w - 16, y: (y1 + y2) / 2 + 4 + (i - (all.length - 1) / 2) * 15, 'text-anchor': 'end', style: 'fill:var(--danger);font-weight:600' }, t));
+    tr(b.text).split('\n').forEach((t, i, all) => el(s, 'text', { class: 's', x: w - 16, y: (y1 + y2) / 2 + 4 + (i - (all.length - 1) / 2) * 15, 'text-anchor': 'end', style: 'fill:var(--danger);font-weight:600' }, t));
   }
   const show = sc.show?.(r.state) ?? {}, warn = new Set(sc.warn?.(r.state) ?? []), down = new Set(sc.down ?? []);
   cols.forEach((c, i) => {
     const users = sc.flows.map((f, k) => f.steps.some(x => ends(MODEL, x).some(n => col(n, k) === i)) ? k : -1).filter(k => k >= 0), own = users.length === 1 ? users[0] : null;
     el(s, 'line', { x1: X(i), x2: X(i), y1: 52, y2: h - 6, stroke: 'var(--line)', 'stroke-dasharray': '3 4' });
     el(s, 'rect', { x: X(i) - 54, y: 6, width: 108, height: 46, rx: 8, fill: down.has(c.node) ? 'var(--danger-bg)' : 'var(--card)', stroke: down.has(c.node) ? 'var(--danger)' : own != null && sc.flows.length > 1 ? color(own) : 'var(--line)' });
-    const v = down.has(c.node) ? '停止中' : show[c.node + (c.flow ? ':' + c.flow : '')] ?? (c.flow ? '' : show[c.node]);
-    el(s, 'text', { class: 'b', x: X(i), y: v ? 25 : 34, 'text-anchor': 'middle' }, c.label ?? MODEL.nodes[c.node].label);
+    const v = down.has(c.node) ? ui('down') : tr(show[c.node + (c.flow ? ':' + c.flow : '')] ?? (c.flow ? '' : show[c.node]));
+    el(s, 'text', { class: 'b', x: X(i), y: v ? 25 : 34, 'text-anchor': 'middle' }, tr(c.label ?? MODEL.nodes[c.node].label));
     if (v) el(s, 'text', { class: 's', x: X(i), y: 43, 'text-anchor': 'middle', style: warn.has(c.node) || down.has(c.node) ? 'fill:var(--danger);font-weight:600' : null }, v);
     if (own == null) return;
     const hit = r.log.map((l, k) => l.f === own && ends(MODEL, l.step).some(n => col(n, own) === i) ? k : -1).filter(k => k >= 0); if (!hit.length) return;
@@ -85,39 +84,44 @@ function drawSequence(r) {
 }
 
 function draw() {
-  const focus = document.activeElement, host = focus?.closest?.('#scenarios,#views,#panel,#tools'), at = host ? [...host.querySelectorAll('button')].indexOf(focus) : -1;
+  const focus = document.activeElement, host = focus?.closest?.('#scenarios,#views,#langs,#panel,#tools'), at = host ? [...host.querySelectorAll('button')].indexOf(focus) : -1;
   const r = replay(sc, hist), multi = sc.flows.length > 1, last = r.log.at(-1), end = sc.flows.every((f, i) => r.counts[i] === f.steps.length);
-  ['stage', 'scenarios', 'views', 'panel', 'tools', 'info'].forEach(i => $(i).replaceChildren());
-  MODEL.scenarios.forEach(x => btn($('scenarios'), x.name, () => { pick(x); draw(); }, x === sc));
-  if (views.length > 1) views.forEach(v => btn($('views'), VIEWS[v], () => { view = v; draw(); }, v === view));
+  ['stage', 'scenarios', 'views', 'langs', 'panel', 'tools', 'info'].forEach(i => $(i).replaceChildren());
+  document.documentElement.lang = getLang(); document.title = $('title').textContent = tr(MODEL.title); $('lead').textContent = tr(MODEL.lead) ?? '';
+  $('views').setAttribute('aria-label', ui('views')); $('langs').setAttribute('aria-label', ui('language'));
+  if (LANGS.length > 1) LANGS.forEach(l => { btn($('langs'), UI[l].langName, () => { setLang(l); draw(); }, l === getLang()).lang = l; });
+  MODEL.scenarios.forEach(x => btn($('scenarios'), tr(x.name), () => { pick(x); draw(); }, x === sc));
+  if (views.length > 1) views.forEach(v => btn($('views'), viewName(v), () => { view = v; draw(); }, v === view));
   (view === 'graph' ? drawGraph : drawSequence)(r);
   const asy = Object.values(MODEL.edges).some(e => e.async);
-  $('legend').textContent = [multi ? '太い線が、それぞれの流れの現在のステップ。' : '太い線が現在のステップ。', multi && view === 'graph' && sc.flows.some((f, i) => f.steps.some(x => x.after) || sc.exclusive) ? '点線の丸は待ち合わせ中。' : '', asy ? '破線は非同期。' : '', view === 'graph' ? '薄い部分は、このシナリオでは使わない。' : ''].join('');
+  const waits = sc.exclusive || sc.flows.some(f => f.steps.some(x => x.after));
+  $('legend').textContent = [multi ? 'legendMulti' : 'legendSingle', multi && view === 'graph' && waits && 'legendWait', asy && 'legendAsync', view === 'graph' && 'legendUnused'].filter(Boolean).map(k => ui(k)).join(getLang() === 'ja' ? '' : ' ');
   const go = i => { hist.push(i); draw(); }, undo = () => { hist.pop(); draw(); };
   if (multi) {
     const lanes = document.createElement('div'); lanes.className = 'lanes'; $('panel').appendChild(lanes);
     sc.flows.forEach((f, i) => {
       const d = document.createElement('section'), hd = document.createElement('header'), nm = document.createElement('span'), ol = document.createElement('ol'), wait = blockers(sc, r.counts, i), next = f.steps[r.counts[i]];
-      d.className = 'lane'; nm.textContent = `${f.id}：${f.name}`; nm.style.color = color(i); hd.appendChild(nm); d.append(hd, ol); lanes.appendChild(d);
-      const b = btn(hd, !next ? '完了' : wait.length ? `${wait.join('と')}を待機中` : `${f.id}を進める`, () => go(i)); b.disabled = !next || wait.length > 0; b.dataset.flow = f.id;
-      f.steps.forEach((x, k) => { const li = document.createElement('li'), after = [x.after ?? []].flat(); li.textContent = `${f.id}${k + 1} ${x.name ?? x.text}${after.length ? `（${after.join('と')}の後）` : ''}`; li.className = k === r.counts[i] - 1 ? 'did cur' : k < r.counts[i] ? 'did' : ''; ol.appendChild(li); });
+      d.className = 'lane'; nm.textContent = ui('flow', f.id, tr(f.name)); nm.style.color = color(i); hd.appendChild(nm); d.append(hd, ol); lanes.appendChild(d);
+      const b = btn(hd, !next ? ui('done') : wait.length ? ui('waiting', wait.join(ui('and'))) : ui('advance', f.id), () => go(i)); b.disabled = !next || wait.length > 0; b.dataset.flow = f.id;
+      f.steps.forEach((x, k) => { const li = document.createElement('li'), after = [x.after ?? []].flat(); li.textContent = `${f.id}${k + 1} ${stepName(x)}${after.length ? ui('after', after.join(ui('and'))) : ''}`; li.className = k === r.counts[i] - 1 ? 'did cur' : k < r.counts[i] ? 'did' : ''; ol.appendChild(li); });
     });
   }
   const T = $('tools');
-  const back = btn(T, multi ? '1つ戻す' : '前へ', undo); back.disabled = !hist.length;
-  if (!multi) { const n = btn(T, '次へ', () => go(0)); n.disabled = end; n.id = 'next'; }
-  btn(T, '最初から', () => { hist = []; draw(); });
-  (sc.presets ?? []).forEach(p => btn(T, p.name, () => { hist = toHistory(sc, p.order); draw(); }));
-  if (!multi) { const c = document.createElement('span'); c.textContent = hist.length ? `ステップ ${hist.length} / ${sc.flows[0].steps.length}` : `開始前（全${sc.flows[0].steps.length}ステップ）`; c.style.color = 'var(--sub)'; T.appendChild(c); }
+  const back = btn(T, ui(multi ? 'undo' : 'prev'), undo); back.disabled = !hist.length;
+  if (!multi) { const n = btn(T, ui('next'), () => go(0)); n.disabled = end; n.id = 'next'; }
+  btn(T, ui('reset'), () => { hist = []; draw(); });
+  (sc.presets ?? []).forEach(p => btn(T, tr(p.name), () => { hist = toHistory(sc, p.order); draw(); }));
+  if (!multi) { const c = document.createElement('span'); c.textContent = hist.length ? ui('step', hist.length, sc.flows[0].steps.length) : ui('notStartedOf', sc.flows[0].steps.length); c.style.color = 'var(--sub)'; T.appendChild(c); }
   const info = (k, v, bad) => { if (v == null || v === '') return; const a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = k; b.textContent = v; if (bad) b.className = 'bad'; $('info').append(a, b); };
-  if (multi) info('実行順', hist.length ? label(sc, hist) : '開始前');
-  for (const [k, v] of Object.entries(last?.step.info ?? {})) info(k, v);
-  const res = sc.result?.(r.state, end); if (res && (end || res.text)) info('結果', res.text, res.bad);
-  $('live').textContent = last ? `${ends(MODEL, last.step).map(n => MODEL.nodes[n].label).join('から')}へ、${last.text}` : '開始前';
+  if (multi) info(ui('order'), hist.length ? label(sc, hist) : ui('notStarted'));
+  for (const [k, v] of Object.entries(tr(last?.step.info) ?? {})) info(k, tr(v));
+  const res = sc.result?.(r.state, end); if (res && (end || res.text)) info(ui('result'), tr(res.text), res.bad);
+  $('live').textContent = last ? ui('live', ...ends(MODEL, last.step).map(n => tr(MODEL.nodes[n].label)), last.text) : ui('notStarted');
   if (at >= 0) host.querySelectorAll('button')[at]?.focus();
 }
 function pick(x) { sc = x; hist = x.startAt ? toHistory(x, x.startAt) : []; }
-$('title').textContent = MODEL.title; $('lead').textContent = MODEL.lead ?? '';
+// 言語は ?lang= の指定、ブラウザの設定、英語、モデルの先頭の順に決める / Language: ?lang=, the browser, English, then the first in the model
+setLang([new URLSearchParams(location.search).get('lang'), ...(navigator.languages ?? []).map(l => l.slice(0, 2)), 'en', LANGS[0]].find(l => LANGS.includes(l)));
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const i = sc.flows.length > 1 ? sc.flows.findIndex(f => f.id.toLowerCase() === e.key.toLowerCase()) : e.key === 'ArrowRight' ? 0 : -1, c = replay(sc, hist).counts;
