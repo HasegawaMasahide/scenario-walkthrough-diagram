@@ -223,6 +223,17 @@ Switch the language at the top right.
 
 The search covers what you wrote in the model. Whether your code behaves like the model is something to confirm in the code and with tests.
 
+## Where the idea came from, and related work
+
+The idea of playing a diagram by scenario and step came from a post on social media. It is not our invention.
+We have not been able to find the post again, but it was probably by someone trying out [architecture-diagram-skill](https://github.com/konraddzbik/architecture-diagram-skill).
+
+- Tools that play a diagram: [architecture-diagram-skill](https://github.com/konraddzbik/architecture-diagram-skill), [archify](https://github.com/tt-a1i/archify), [prototype in mattpocock/skills](https://github.com/mattpocock/skills/blob/main/docs/engineering/prototype.md), [Flows in IcePanel](https://docs.icepanel.io/features/flows)
+- Tools that search every order: model checkers such as [TLA+](https://lamport.azurewebsites.net/tla/tla.html), and [statechart](https://github.com/cursor/plugins/blob/main/harness/pstack/claude-code/skills/statechart/SKILL.md)
+- Ideas: the [dynamic diagram](https://c4model.com/diagrams/dynamic) of the C4 model, and [Using Claude Code: The unreasonable effectiveness of HTML](https://claude.com/blog/using-claude-code-the-unreasonable-effectiveness-of-html) by Thariq Shihipar
+
+What each one does, and what this skill adds, is in [references/concept.en.md](references/concept.en.md#where-the-idea-came-from-and-related-work).
+
 ## License
 
 [MIT License](LICENSE)

@@ -243,6 +243,17 @@ chapters: [
 順序の全列挙で確かめるのは、モデルに書いた範囲です。
 実装がモデルどおりに動くかどうかは、コードとテストで確かめてください。
 
+## 着想元と先行例
+
+図をシナリオごと、ステップごとに動かす見せ方は、SNSの投稿で知ったもので、作者の発明ではありません。
+投稿そのものは見つけられていませんが、おそらく [architecture-diagram-skill](https://github.com/konraddzbik/architecture-diagram-skill) を試した人のものです。
+
+- 図を動かして見せるもの：[architecture-diagram-skill](https://github.com/konraddzbik/architecture-diagram-skill)、[archify](https://github.com/tt-a1i/archify)、[mattpocock/skillsのprototype](https://github.com/mattpocock/skills/blob/main/docs/engineering/prototype.md)、[IcePanelのFlows](https://docs.icepanel.io/features/flows)
+- 順序を調べ尽くすもの：[TLA+](https://lamport.azurewebsites.net/tla/tla.html)などのモデル検査、[statechart](https://github.com/cursor/plugins/blob/main/harness/pstack/claude-code/skills/statechart/SKILL.md)
+- 考え方：C4モデルの[Dynamic diagram](https://c4model.com/diagrams/dynamic)、Thariq Shihiparの記事「[Using Claude Code: The unreasonable effectiveness of HTML](https://claude.com/blog/using-claude-code-the-unreasonable-effectiveness-of-html)」
+
+それぞれの内容と、このスキルで足した点は [references/concept.md](references/concept.md#着想元と先行例) にあります。
+
 ## ライセンス
 
 [MIT License](LICENSE)
