@@ -36,12 +36,14 @@
 |---|---|
 | `SKILL.md` | 図を作る手順。`description` が、スキルを使うかどうかの判断に使われる |
 | `references/model.d.ts` | モデルの書式 |
+| `references/guide.md` | 機能ごとの使い方 |
 | `references/terms.md` | 用語 |
 | `examples/*.model.mjs` | モデルの例 |
 | `scripts/walkthrough.mjs` | チェック（`check`）、HTMLの書き出し（`build`）、ローカルのライブエディター（`edit`） |
 | `scripts/edit.mjs`、`scripts/agent.mjs` | ライブエディターのサーバーと、会話欄からClaude Codeを呼ぶ部分 |
 | `assets/` | 描画、チェック、レイアウト調整のプログラム |
 | `docs/` | デモページ（GitHub Pages） |
+| `tests/` | 試験。外部パッケージは使わない |
 
 ## このリポジトリを直すとき
 
@@ -57,9 +59,12 @@
 直したら、次が全部通ることを確かめる。
 
 ```sh
-for f in examples/*.model.mjs; do node scripts/walkthrough.mjs check "$f" || echo "NG: $f"; done
+node --test "tests/*.test.mjs"
 node scripts/site.mjs && git diff --stat docs/   # コミット後なら差分は出ない
-claude plugin validate .                         # .claude-plugin/ を直したとき
 ```
 
-画面の動きは自動では確かめていない。描画を変えたら、ブラウザで各シナリオを最後まで進めて見る。
+pushとプルリクエストのたびに、同じ内容がLinux、Windows、macOSで自動で実行される（`.github/workflows/test.yml`）。
+動きを変えたら、先に `tests/` に試験を足す。文書のリンク切れや、日英の見出しのずれも試験で見つかる。
+
+ブラウザの画面の動きは、自動では確かめていない。描画を変えたら、ブラウザで各シナリオを最後まで進めて見る。
+コードの整形は `npx prettier@3 --write "assets/*.{js,mjs}" "scripts/*.mjs" "tests/*.mjs"` で揃える。

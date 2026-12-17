@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=ja"><picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/hero.png">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/hero.webp">
     <img src="docs/hero.svg" width="960" alt="Scenario Walkthrough Diagram。ブラウザ、APIサーバー、Redis、DBの構成図の上で、閲覧（A）と更新（B）の9ステップを順に再生している。更新のあとに、閲覧が古い100円をRedisへ書いてしまう">
   </picture></a>
 </p>
@@ -110,128 +110,16 @@ node scripts/walkthrough.mjs edit 注文処理.model.mjs
 - サーバーはこのパソコンの中からだけ開けます。モデルの中身は、会話欄で頼んだときにClaudeへ渡るほかは、外に送られません。
 - 確かめたのはLinuxとChromiumの組み合わせだけです。Windows向けの処理も入れてありますが、まだ試していません。
 
-## レイアウトを調整する
+## 図でできること
 
-図の右下の「レイアウトを調整」を押すと、ノードとエッジをドラッグで動かせます。
-大まかに置けば、ほかのノードの中心か、10刻みの位置に揃います。エッジはノードに付いていき、届かなくなるとルートが変わります。
-
-| 操作 | 結果 |
-|---|---|
-| ノードをドラッグ | ノードが動く |
-| エッジをドラッグ | 線分が、向きと直角に動く |
-| エッジをダブルクリック | ルートが変わる |
-| Tabで選び、矢印キーとEnter | キーボードで同じ操作をする |
-
-動かしたレイアウトは、画面を閉じると元に戻ります。残すには、次のどちらかを行います。
-
-- 「変更をコピー」を押し、Claudeに渡すか、モデルに自分で写す
-- 「HTMLを保存」を押し、そのレイアウトのHTMLを保存する
-
-デモページでは、動かすとモデルのコードも書き換わります。
-
-## まとめて表示する
-
-図の上の切り替えで、表示のしかたを選べます。構成図、状態遷移図、シーケンス図のどれでも使えます。
-
-| 表示 | 見えるもの | 向いている場面 |
-|---|---|---|
-| ステップごと | 現在のステップ | 動きを順に追う |
-| 全部 | シナリオの全ステップ | 処理の全体をつかむ、印刷や画像にする |
-| 選択 | 一覧で選んだステップ | 離れたステップの関係を1枚で説明する |
-
-「全部」と「選択」では、エッジに`A3`のような番号が付きます。テキストがノードなどに重なるところは番号だけになり、内容は下の一覧で分かります。
-ノードの中の値は、`100円 → 120円`のように、表示中のステップによる変化になります。
-値やテキストは順序によって変わるので、「ステップごと」で進めた順序を使い、残りは先頭のタスクから順に補います。
-
-最初から特定の表示で開くには、シナリオに`display`を書くか、URLで指定します。
-
-```js
-display: ['A3-A4', 'B2'], // 全部なら 'all'
-```
-
-URLでは `?display=all` や `?display=A3-A4,B2` のように書きます。
-たとえば[この図](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/price-cache.html?lang=ja&display=A3-A4,B2-B3)は、古い価格がキャッシュに残る原因の4ステップを選んで開きます。
-
-## ノードの中にロールを書く
-
-ノードに`sub`と`roles`を書くと、台数やミドルウェア、ロールがノードの中に常に出ます。
-使っているロールの行には、呼ばれてから応答を返すまで色が付きます。
-進める前は全体が同じ濃さで見えるので、ふつうの構成図としても読めます。
-
-```js
-nodes: {
-  web: { label: 'Webサーバー', sub: '2台', x: 60, y: 100, w: 180, roles: { page: '画面を返す', call: '在庫APIを呼ぶ' } },
-  api: { label: 'APIサーバー', sub: '1台', x: 400, y: 100, w: 180, roles: { stock: '在庫API', report: '帳票の作成' } },
-},
-edges: {
-  wa: { from: 'web', to: 'api', roles: { web: 'call', api: 'stock' } },
-},
-```
-
-同じエッジでも処理によってロールが違うときは、タスクかステップの`roles`で上書きします。
-ロードバランサーのようにエッジが通り抜けるノードは、エッジの`via`に書きます。
-
-## 今ある図の色やグループに合わせる
+- [レイアウトの調整](references/guide.md#レイアウトを調整する)：ノードとエッジをドラッグで動かす
+- [まとめて表示](references/guide.md#まとめて表示する)：シナリオの全ステップや、選んだステップを1枚に重ねる
+- [ロール](references/guide.md#ノードの中にロールを書く)：台数やミドルウェア、受け持つ仕事をノードの中に書く
+- [今ある図に合わせる](references/guide.md#今ある図の色やグループに合わせる)：色、破線、凡例、入れ子のグループを元の図に揃える
+- [章ごとの出し分け](references/guide.md#章ごとに出し分ける)：1つの構成図を、資料の章ごとに違うシナリオで見せる
+- [日本語と英語](references/guide.md#言語)：1つのモデルに両方を書き、画面で切り替える
 
 ![エッジの種類、ロール、入れ子のグループを、元の構成図に合わせた例](docs/photo-share.png)
-
-この図は[ブラウザで動かせます](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/photo-share.html?lang=ja)（[モデル](examples/photo-share.model.mjs)）。
-
-`styles`にスタイルを名前付きで定義し、ノード、エッジ、グループ、ノードの中の行の`style`から指します。
-色、塗り、太さ、破線、太字を変えられます。`legend`を書いたスタイルは、図の下に凡例として並びます。
-
-```js
-styles: {
-  server: { color: { light: '#1d2530', dark: '#e3e8ef' }, width: 1.5 },
-  queue: { color: 'green', text: 'green', width: 2, legend: 'キュー' },
-  note: { color: 'orange', bold: true },
-  scaling: { color: 'gray', dash: true, bold: true },
-},
-nodes: {
-  web: { label: 'Webサーバー', style: 'server', sub: ['PHP 8.3', { text: 'バッチは置かない', style: 'note' }], x: 120, y: 120, w: 180 },
-  queue: { label: 'キュー', x: 420, y: 120 },
-},
-edges: { wq: { from: 'web', to: 'queue', style: 'queue' } },
-groups: [
-  { label: '社内のネットワーク', nodes: ['web', 'queue'] },
-  { label: '自動で増減（1〜2台）', nodes: ['web'], style: 'scaling' },
-],
-```
-
-色は`ink`、`gray`、`blue`、`orange`、`green`、`purple`、`red`の名前か、CSSの値で書きます。
-スタイルの色は、進めても変わりません。現在のステップは、エッジとノードの外側に付くハイライトで示します。「全部」と「選択」では、表示中のステップのエッジにハイライトが付きます。
-
-`groups`のグループは入れ子にできます。あるグループのノードが別のグループにすべて含まれていれば、その内側に描きます。
-
-## 章ごとに出し分ける
-
-1つの構成図をもとに、章ごとに違う論点を扱う資料では、モデルに`chapters`を書きます。
-構成図は共通のまま、章ごとに出すシナリオと見出しを変えられます。
-
-```js
-chapters: [
-  { id: 'cache', title: '1章 古い価格がキャッシュに残る', scenarios: ['race'] },
-  { id: 'email', title: '2章 注文の受付とメール送信', scenarios: ['worker'] },
-],
-```
-
-出し方は3通りあります。
-
-| やりたいこと | 方法 |
-|---|---|
-| 章の数だけHTMLを書き出す | `build <モデル> [出力先フォルダ] --chapters` |
-| その場でシナリオを選んで1つ書き出す | `build <モデル> --only race` |
-| 1つのHTMLを、章ごとにリンクや埋め込みで使う | URLの末尾に `?chapter=cache` か `?only=race` を付ける |
-
-チェックは、どの方法でもモデル全体に対して行います。
-選ばなかったシナリオも、HTMLのソースには残ります。見せてはいけない内容があるときは、モデルを分けてください。
-
-## 言語
-
-図は日本語と英語に対応しています。
-モデルに `langs: ['ja', 'en']` と書くと、画面に言語の切り替えが出ます。
-書き出したHTMLは、ブラウザの言語に合わせて開きます。URLの末尾に `?lang=en` を付けると、言語を指定できます。
-チェックの出力は、`--lang ja` か `--lang en` で切り替えられます。
 
 ## 例
 
@@ -252,12 +140,14 @@ chapters: [
 | `.claude-plugin/` | プラグインとして入れるための定義 |
 | `references/concept.md` | この表現方法の考え方（英語版は `concept.en.md`） |
 | `references/terms.md` | 用語（英語版は `terms.en.md`） |
+| `references/guide.md` | 使い方の詳しい説明（英語版は `guide.en.md`） |
 | `references/model.d.ts` | モデルの書式 |
 | `scripts/walkthrough.mjs` | チェック、HTMLの書き出し、ローカルのライブエディターの起動 |
 | `assets/` | 描画のプログラムとテンプレート |
 | `examples/` | モデルの例 |
 | `docs/` | デモページとライブエディター（GitHub Pages） |
 | `scripts/site.mjs` | `docs/` を作り直す。`assets/` か `examples/` を変えたら実行する |
+| `tests/` | 試験。`node --test "tests/*.test.mjs"` で実行する |
 
 ## 確かめられること、確かめられないこと
 

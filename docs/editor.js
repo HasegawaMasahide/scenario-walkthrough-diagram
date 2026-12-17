@@ -321,7 +321,7 @@ class Figure {
         srcdoc: KIT.compose(KIT.files, g.src, {
           title: g.title,
           lang: this.lang,
-          pick: { ...this.pick, lang: this.lang, live: true, ...(this.at ? { at: this.at } : {}) },
+          pick: { ...this.pick, lang: this.lang, live: true, ...this.extra, ...(this.at ? { at: this.at } : {}) },
         }),
       });
     frame.source = g.src;

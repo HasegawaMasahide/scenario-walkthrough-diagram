@@ -722,7 +722,7 @@ function draw() {
   document.documentElement.lang = getLang();
   document.title = $('title').textContent = tr(MODEL.title);
   $('lead').textContent = tr(MODEL.lead) ?? '';
-  if (LANGS.length > 1)
+  if (LANGS.length > 1 && !PICK.framed)
     toggle(
       $('langs'),
       ui('language'),

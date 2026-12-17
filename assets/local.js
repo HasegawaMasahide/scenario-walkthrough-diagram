@@ -247,6 +247,10 @@ class FileModel extends Model {
 }
 
 class LocalFigure extends Figure {
+  /** 言語は画面の上のボタンで切り替えるので、図の中には出さない */
+  get extra() {
+    return { framed: true };
+  }
   buildPane() {
     super.buildPane();
     this.saveModel.remove();
