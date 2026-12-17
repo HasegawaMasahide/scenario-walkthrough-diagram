@@ -1,7 +1,7 @@
 // モデルの検査。Node.js とブラウザの両方で動く / Checks a model. Runs in Node.js and in browsers
 import { UI } from './i18n.mjs';
 import { MSG } from './messages.mjs';
-import { blockers, box, detail, ends, exclusives, explore, getLang, idOf, inUse, label, labelBox, langsOf, parseRef, playable, replay, route, select, setLang, stepName, suggest, textWidth, toHistory, tr } from './core.mjs';
+import { PALETTE, blockers, box, detail, ends, exclusives, explore, frames, getLang, idOf, inUse, label, labelBox, langsOf, parseRef, playable, replay, route, select, setLang, stepName, suggest, textWidth, toHistory, tr } from './core.mjs';
 
 const hit = (a, b, pad = 0) => a.x < b.x + b.w + pad && b.x < a.x + a.w + pad && a.y < b.y + b.h + pad && b.y < a.y + a.h + pad;
 
@@ -17,6 +17,16 @@ export function check(model, opt = {}) {
   const badRole = (n, r) => r != null && !Object.hasOwn(model.nodes[n]?.roles ?? {}, r);
   const roleRefs = (where, roles) => Object.entries(roles ?? {}).forEach(([n, r]) => typeof r !== 'function' && badRole(n, r) && say(errors, M.noRole(where, n, r)));
 
+  const styled = () => [...Object.entries(model.nodes).flatMap(([k, n]) => [[k, n], ...(Array.isArray(n.sub) ? n.sub : []).map(x => [k, x]), ...Object.values(n.roles ?? {}).map(x => [k, x])]), ...Object.entries(model.edges), ...(model.groups ?? []).map(g => [T(g.label), g])].filter(([, x]) => x?.style != null);
+  function styles() {
+    const all = model.styles ?? {}, plain = c => typeof c === 'string' && (Object.hasOwn(PALETTE, c) || /^(#[0-9a-f]{3,8}|[a-z-]+\(.+\))$/i.test(c));
+    for (const [k, x] of styled()) if (!Object.hasOwn(all, x.style)) say(errors, M.noStyle(k, x.style));
+    for (const [k, st] of Object.entries(all)) {
+      for (const key of ['color', 'fill', 'text']) { const c = st?.[key]; if (c != null && !plain(c) && !(plain(c.light) && plain(c.dark))) say(errors, M.badColor(k, key, Object.keys(PALETTE).join(', '))); }
+      if (!styled().some(([, x]) => x.style === k)) say(warns, M.unusedStyle(k));
+    }
+  }
+
   function structure() {
     for (const k of ['title', 'nodes', 'edges', 'scenarios']) if (!model?.[k]) say(errors, M.missing(k));
     for (const l of langs) if (!UI[l]) say(errors, M.langs(l));
@@ -26,6 +36,7 @@ export function check(model, opt = {}) {
     for (const [k, n] of Object.entries(model.nodes)) if (!n || n.label == null || !Number.isFinite(n.x) || !Number.isFinite(n.y)) say(errors, M.badNode(k));
     for (const [k, e] of Object.entries(model.edges)) { for (const n of [e.from, e.to, ...e.via ?? []]) if (!model.nodes[n]) say(errors, M.edgeNode(k, n)); roleRefs(k, e.roles); }
     for (const g of model.groups ?? []) for (const n of g.nodes ?? []) if (!model.nodes[n]) say(errors, M.groupNode(T(g.label), n));
+    if (!errors.length) styles();
     for (const sc of model.scenarios) {
       const name = T(sc?.name) ?? '?';
       if (!sc?.flows?.length) { say(errors, M.noFlows(name)); continue; }
@@ -99,7 +110,7 @@ export function check(model, opt = {}) {
   }
 
   function unusedRoles() {
-    for (const k in model.nodes) for (const [r, t] of Object.entries(model.nodes[k].roles ?? {})) if (!lit.has(`${k} ${r}`)) say(warns, M.unusedRole(T(model.nodes[k].label), T(t)));
+    for (const k in model.nodes) for (const { key, text } of detail(model.nodes[k]).roles) if (!lit.has(`${k} ${key}`)) say(warns, M.unusedRole(T(model.nodes[k].label), text));
   }
 
   /** 今の言語で、文言と図の重なりを調べる */
@@ -108,8 +119,14 @@ export function check(model, opt = {}) {
     names.forEach((a, i) => {
       if (textWidth(name(a)) + 12 > boxes[a].w) say(warns, M.nodeWide(name(a)));
       const { sub, roles } = detail(model.nodes[a]);
-      [...sub.map(t => [t, 12]), ...roles.map(x => [T(x[1]), 36])].forEach(([t, pad]) => textWidth(t, 12) + pad > boxes[a].w && say(warns, M.rowWide(name(a), t)));
+      [...sub.map(x => [x.text, 12]), ...roles.map(x => [x.text, 36])].forEach(([t, pad]) => textWidth(t, 12) + pad > boxes[a].w && say(warns, M.rowWide(name(a), t)));
       names.slice(i + 1).forEach(b => hit(boxes[a], boxes[b], 8) && say(warns, M.nodeNear(name(a), name(b))));
+    });
+    const fs = frames(model), inside = (a, b) => a.nodes.every(n => b.nodes.includes(n));
+    fs.forEach((f, i) => {
+      if (textWidth(T(f.label), 12) + 24 > f.w) say(warns, M.frameLabel(T(f.label)));
+      for (const n of names) if (!f.nodes.includes(n) && hit(f, boxes[n])) say(warns, M.frameOver(T(f.label), name(n)));
+      fs.slice(i + 1).forEach(g => hit(f, g) && !inside(f, g) && !inside(g, f) && say(warns, M.frameCross(T(f.label), T(g.label))));
     });
     for (const [k, e] of Object.entries(model.edges)) {
       const p = route(model, k).pts;
@@ -119,7 +136,7 @@ export function check(model, opt = {}) {
       }
     }
     const ja = /[ぁ-んァ-ヶ一-龠]/, seen = t => { if (getLang() === 'en' && ja.test(String(t ?? ''))) say(warns, M.untranslated(t)); };
-    [model.title, model.lead, ...(model.chapters ?? []).flatMap(c => [c.title, c.lead]), ...names.flatMap(k => [model.nodes[k].label, model.nodes[k].sub, ...Object.values(model.nodes[k].roles ?? {})]), ...(model.groups ?? []).map(g => g.label)].forEach(t => seen(T(t)));
+    [model.title, model.lead, ...(model.chapters ?? []).flatMap(c => [c.title, c.lead]), ...Object.values(model.styles ?? {}).map(x => x.legend), ...names.flatMap(k => { const { sub, roles } = detail(model.nodes[k]); return [model.nodes[k].label, ...sub.map(x => x.text), ...roles.map(x => x.text)]; }), ...(model.groups ?? []).map(g => g.label)].forEach(t => seen(T(t)));
     for (const sc of model.scenarios) {
       const r = explore(sc), labels = [], title = T(sc.name);
       [sc.name, ...sc.flows.map(f => f.name), ...(sc.presets ?? []).map(p => p.name), ...(sc.watch ?? []).map(w => w.text), ...(sc.participants ?? []).map(p => p.label)].forEach(t => seen(T(t)));

@@ -72,6 +72,34 @@ edges: {
 同じ線でも処理によって役割が違うときは、流れかステップの`roles`で上書きします。
 ロードバランサーのように線が通り抜ける要素は、線の`via`に書きます。
 
+## 今ある図の色や枠に合わせる
+
+`styles`に見た目の種類を名前付きで定義し、要素、線、枠、箱の中の行の`style`から指します。
+色、塗り、太さ、破線、太字を変えられます。`legend`を書いた種類は、図の下に凡例として並びます。
+
+```js
+styles: {
+  server: { color: { light: '#1d2530', dark: '#e3e8ef' }, width: 1.5 },
+  queue: { color: 'green', text: 'green', width: 2, legend: 'キュー' },
+  note: { color: 'orange', bold: true },
+  scaling: { color: 'gray', dash: true, bold: true },
+},
+nodes: {
+  web: { label: 'Webサーバー', style: 'server', sub: ['PHP 8.3', { text: 'バッチは置かない', style: 'note' }], x: 120, y: 120, w: 180 },
+  queue: { label: 'キュー', x: 420, y: 120 },
+},
+edges: { wq: { from: 'web', to: 'queue', style: 'queue' } },
+groups: [
+  { label: '社内のネットワーク', nodes: ['web', 'queue'] },
+  { label: '自動で増減（1〜2台）', nodes: ['web'], style: 'scaling' },
+],
+```
+
+色は`ink`、`gray`、`blue`、`orange`、`green`、`purple`、`red`の名前か、CSSの値で書きます。
+種類の色は、進めても変わりません。今のステップは、線と箱の外側に付く色の帯で示します。
+
+`groups`の枠は入れ子にできます。ある枠の要素が別の枠にすべて含まれていれば、その内側に描きます。
+
 ## 章ごとに出し分ける
 
 1つの構成図をもとに、章ごとに違う論点を扱う資料では、モデルに`chapters`を書きます。

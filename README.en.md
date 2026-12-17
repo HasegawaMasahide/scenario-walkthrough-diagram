@@ -65,6 +65,32 @@ edges: {
 
 When the same edge uses different roles, override them with `roles` on a flow or a step. For something the line only passes through, such as a load balancer, use `via` on the edge.
 
+## Match the colors and frames of an existing diagram
+
+Define named looks in `styles`, and refer to them with `style` on nodes, edges, frames, and rows in a box. You can set the color, the background, the width, dashes, and bold text. Styles with a `legend` are listed under the diagram.
+
+```js
+styles: {
+  server: { color: { light: '#1d2530', dark: '#e3e8ef' }, width: 1.5 },
+  queue: { color: 'green', text: 'green', width: 2, legend: 'Queue' },
+  note: { color: 'orange', bold: true },
+  scaling: { color: 'gray', dash: true, bold: true },
+},
+nodes: {
+  web: { label: 'Web server', style: 'server', sub: ['PHP 8.3', { text: 'No batch jobs here', style: 'note' }], x: 120, y: 120, w: 180 },
+  queue: { label: 'Queue', x: 420, y: 120 },
+},
+edges: { wq: { from: 'web', to: 'queue', style: 'queue' } },
+groups: [
+  { label: 'Internal network', nodes: ['web', 'queue'] },
+  { label: 'Auto scaling (1-2)', nodes: ['web'], style: 'scaling' },
+],
+```
+
+A color is a name (`ink`, `gray`, `blue`, `orange`, `green`, `purple`, `red`) or a CSS value. These colors stay the same as you step through. A colored band around the line and the box shows the current step.
+
+Frames in `groups` can be nested. A frame whose nodes are all in another frame is drawn inside it.
+
 ## One diagram, several chapters
 
 For a document that discusses different points on the same architecture diagram, add `chapters` to the model. The diagram stays the same, and each chapter has its own scenarios and headings.

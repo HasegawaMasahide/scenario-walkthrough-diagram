@@ -12,7 +12,8 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.7 system-ui,"Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif}
 main{max-width:980px;margin:0 auto;padding:24px 20px 48px}
-main.wide{max-width:1240px}.wide svg{min-width:960px}
+main.wide{max-width:1240px}
+.keys{display:flex;flex-wrap:wrap;gap:4px 20px;list-style:none;margin:0 0 6px;padding:0;font-size:13px;color:var(--sub)}.keys:empty{display:none}.keys li{display:flex;align-items:center;gap:6px}.keys svg{width:28px;min-width:0;height:14px;flex:none}
 h1{font-size:20px;font-weight:600;margin:0 0 4px}
 .lead,.note{color:var(--sub);margin:0 0 14px}.note{font-size:13px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -44,6 +45,7 @@ dt{color:var(--sub)}dd{margin:0}.bad{color:var(--danger)}
 <div class="row bar top"><h1 id="title"></h1><div class="row" id="langs"></div></div><p class="lead" id="lead"></p>
 <div class="row bar"><div class="row" id="scenarios"></div><div class="row" id="views"></div></div>
 <div id="stage"></div>
+<ul class="keys" id="keys"></ul>
 <p class="note" id="legend"></p>
 <div id="panel"></div>
 <div class="row" id="tools"></div>

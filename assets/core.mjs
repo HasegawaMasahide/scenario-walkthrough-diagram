@@ -31,9 +31,24 @@ export const W = 120, H = 52;
 const FLOW_GAP = 11;
 
 /** 箱の中に常に出す記述。sub は名前の下の行、roles は役割の行 */
-export const detail = n => ({ sub: n.sub == null ? [] : String(tr(n.sub)).split('\n'), roles: Object.entries(n.roles ?? {}) });
+const row = v => v && typeof v === 'object' && 'text' in v ? { text: String(tr(v.text)), style: v.style } : { text: String(tr(v)) };
+export const detail = n => ({ sub: n.sub == null ? [] : Array.isArray(n.sub) ? n.sub.map(row) : String(tr(n.sub)).split('\n').map(text => ({ text })), roles: Object.entries(n.roles ?? {}).map(([key, v]) => ({ key, ...row(v) })) });
 const autoH = n => { const { sub, roles } = detail(n); return sub.length + roles.length ? 46 + sub.length * 16 + (roles.length ? roles.length * 20 + 14 : 0) : H; };
 export const box = n => { const w = n.w ?? W, h = n.h ?? autoH(n); return { x: n.x - w / 2, y: n.y - h / 2, w, h }; };
+/** スタイルの色に使える名前。明暗の両方で読める色にしてある */
+export const PALETTE = { ink: 'var(--ink)', gray: 'var(--line)', blue: 'var(--f0)', orange: 'var(--f1)', green: 'var(--f2)', purple: 'var(--f3)', red: 'var(--danger)' };
+/** 枠の位置。要素がすべて別の枠に含まれる枠は、その内側に描く。外側の枠から順に返す */
+export function frames(model) {
+  const list = (model.groups ?? []).map(g => ({ ...g, set: new Set(g.nodes) })), within = (a, b) => a !== b && a.set.size < b.set.size && [...a.set].every(n => b.set.has(n)), done = new Map();
+  const frame = g => {
+    if (done.has(g)) return done.get(g);
+    const inner = list.filter(x => within(x, g)), depth = list.filter(x => within(g, x)).length, [side, top, bottom] = depth ? [10, 31, 10] : [22, 34, 26];
+    const bs = [...g.nodes.map(n => box(model.nodes[n])), ...inner.map(frame)], x = Math.min(...bs.map(b => b.x)) - side, y = Math.min(...bs.map(b => b.y)) - top;
+    const f = { ...g, depth, x, y, w: Math.max(...bs.map(b => b.x + b.w)) + side - x, h: Math.max(...bs.map(b => b.y + b.h)) + bottom - y };
+    done.set(g, f); return f;
+  };
+  return list.map(frame).sort((a, b) => a.depth - b.depth);
+}
 export const textWidth = (s, size = 14) => [...String(s)].reduce((a, c) => a + (c.charCodeAt(0) < 0x2000 ? 0.58 : 1), 0) * size;
 
 /** "A3" を { flow: 流れの番号, step: ステップの添字 } に直す */

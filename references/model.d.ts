@@ -21,8 +21,16 @@ export interface Model {
   /** 見出しの下に出す1文 / One sentence under the title */
   lead?: Text;
   nodes: Record<string, Node>;
-  /** 点線の枠。社内と社外の境界などに使う / Dashed frame, such as the boundary of your own network */
-  groups?: { label: Text; nodes: string[] }[];
+  /**
+   * 枠。社内と社外の境界や、冗長構成のまとまりに使う。ある枠の要素が別の枠にすべて含まれるときは、内側に入れ子で描く。style を省くと点線
+   * Frames, such as the boundary of your own network or a set of redundant servers. A frame whose nodes are all in another frame is nested inside it. Dashed unless it has a style
+   */
+  groups?: { label: Text; nodes: string[]; style?: string }[];
+  /**
+   * 見た目の種類。名前を付けて定義し、要素、線、枠、箱の中の行の style から指す。色は種類の区別だけに使い、今のステップは太い帯で示す
+   * Named looks. Nodes, edges, frames, and rows in a box refer to them by name. Colors tell kinds apart; the current step is shown with a wide band
+   */
+  styles?: Record<string, Style>;
   edges: Record<string, Edge>;
   scenarios: Scenario[];
   /**
@@ -44,8 +52,36 @@ export interface Chapter {
   scenarios: string[];
 }
 
+/**
+ * ink、gray、blue、orange、green、purple、red のどれか、または CSS の色。既存の図に合わせるときは、明暗の両方の値を書く。1つだけ書くと、ダークモードでも同じ色になる
+ * A name (ink, gray, blue, orange, green, purple, red) or a CSS color. To match an existing diagram, give both values. A single value is used in dark mode too
+ */
+export type Color = string | { light: string; dark: string };
+
+export interface Style {
+  /** 線と枠線の色。箱の中の行では文字の色 / Line or border. For a row in a box, the text */
+  color?: Color;
+  /** 箱と枠の塗り / Background of a box or frame */
+  fill?: Color;
+  /** 文字の色。線では、そばに出す文言の色 / Text. For an edge, the text next to it */
+  text?: Color;
+  /** 線の太さ。1〜2が目安 / Line width, usually 1 to 2 */
+  width?: number;
+  /** 破線にする / Dashed */
+  dash?: boolean;
+  /** 太字にする。箱の中の行と枠の見出しに効く / Bold text in rows and frame labels */
+  bold?: boolean;
+  /** 凡例の文言。書いたものだけが図の下に並ぶ / Legend text. Only styles with one are listed under the diagram */
+  legend?: Text;
+}
+
+/** 箱の中の1行。見た目を変えるときだけ { text, style } で書く / One row in a box. Use { text, style } to change its look */
+export type Row = Text | { text: Text; style: string };
+
 export interface Node {
   label: Text;
+  /** styles の名前 / Name in styles */
+  style?: string;
   /**
    * 中心の座標。横は270〜300、縦は120〜160の間隔を空けると、文言が収まりやすい
    * Center. Leave 270-300 between columns and 120-160 between rows so that texts fit
@@ -55,13 +91,13 @@ export interface Node {
   /** 既定は 120 × 52。sub か roles があると、高さは行数から決まる / Default: 120 x 52. With sub or roles, the height follows the number of rows */
   w?: number;
   h?: number;
-  /** 名前の下に常に出す行。台数やミドルウェアなど。\n で改行できる / Rows always shown under the name, such as the number of servers. Break lines with \n */
-  sub?: Text;
+  /** 名前の下に常に出す行。台数やミドルウェアなど。\n で改行できる。行ごとに見た目を変えるときは配列にする / Rows always shown under the name, such as the number of servers. Break lines with \n, or use an array to style each row */
+  sub?: Text | Row[];
   /**
    * 箱の中に常に出す役割。キーは、線・流れ・ステップの roles から指す。使っている間は色が付く
    * Roles always listed in the box. Edges, flows and steps point to the keys. A role is highlighted while it is in use
    */
-  roles?: Record<string, Text>;
+  roles?: Record<string, Row>;
   /** end：終了状態。角を丸くする / end: final state, drawn with round ends */
   shape?: 'end';
 }
@@ -73,6 +109,8 @@ export interface Edge {
    */
   from: string;
   to: string;
+  /** styles の名前 / Name in styles */
+  style?: string;
   /** 線が通り抜ける要素。ロードバランサーなど / Nodes the line passes through, such as a load balancer */
   via?: string[];
   /** 線の両端で使う役割。例：{ web: 'call', api: 'orders' } / Roles used at the two ends */
