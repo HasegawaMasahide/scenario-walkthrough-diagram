@@ -1,7 +1,7 @@
 <p align="center">
   <a href="https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=en"><picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/hero.en.png">
-    <img src="docs/hero.en.svg" width="960" alt="Step through the diagram. 126 ways a read and an update can interleave, drawn as a bundle of lines, with the 12 that leave a stale price in red. One of them is replayed step by step on an architecture diagram">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/hero.png">
+    <img src="docs/hero.svg" width="960" alt="Scenario Walkthrough Diagram. The nine steps of a read (A) and an update (B) play on an architecture diagram with a browser, an API server, Redis, and a DB. After the update, the read writes the old ¥100 to Redis">
   </picture></a>
 </p>
 
@@ -23,7 +23,7 @@
 
 ---
 
-Concurrent work is split into tasks that you advance separately. The skill also runs through every possible order, finds the ones that give a wrong result, and tells you which ranges to make exclusive. The red lines in the picture above are the broken orders it found in one of the examples (`examples/price-cache.model.mjs`).
+Concurrent work is split into tasks that you advance separately. The skill also runs through every possible order, finds the ones that give a wrong result, and tells you which ranges to make exclusive. The picture above plays one of the broken orders it found in an example (`examples/price-cache.model.mjs`). The DB has ¥120, but ¥100 stays in Redis.
 
 The generated page looks like this.
 

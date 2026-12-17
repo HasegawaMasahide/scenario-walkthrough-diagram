@@ -1,7 +1,7 @@
 <p align="center">
   <a href="https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=ja"><picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/hero.png">
-    <img src="docs/hero.svg" width="960" alt="1ステップずつ、図を動かす。閲覧と更新の進め方126通りを線の束で描き、古い価格が残る12通りを赤で示した図。そのうち1通りを、構成図の上で1ステップずつ再生している">
+    <img src="docs/hero.svg" width="960" alt="Scenario Walkthrough Diagram。ブラウザ、APIサーバー、Redis、DBの構成図の上で、閲覧（A）と更新（B）の9ステップを順に再生している。更新のあとに、閲覧が古い100円をRedisへ書いてしまう">
   </picture></a>
 </p>
 
@@ -25,7 +25,7 @@
 
 並行する処理はタスクごとに別々に進められます。
 実行順序を全列挙して、結果が壊れる順序と、それを防ぐための排他区間も探します。
-上の図の赤い線が、例題（`examples/price-cache.model.mjs`）で実際に見つかった、壊れる順序です。
+上の図は、例題（`examples/price-cache.model.mjs`）で見つかった、壊れる順序の1つを再生しています。DBは120円なのに、Redisに100円が残ります。
 
 できあがるHTMLは、次のような画面です。
 
