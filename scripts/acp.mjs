@@ -6,15 +6,13 @@ import { inside, readable, role, same } from './scope.mjs';
 
 const KIND = { read: 'Read', edit: 'Edit', search: 'Grep' };
 
-export function acp({ file, args, env, path, cwd, write }) {
+export function acp({ file, args, env, path, cwd, write }, launch = start) {
   const roots = readable(cwd, path);
   let child = null,
-    opening = null,
     session = null,
     seq = 0,
     briefed = false,
-    turn = null,
-    err = '';
+    turn = null;
   const waiting = new Map(),
     calls = new Map();
 
@@ -128,13 +126,23 @@ export function acp({ file, args, env, path, cwd, write }) {
   }
 
   /** 起動して、会話を1つ始める。2回目からは、その会話を続ける */
-  async function open() {
-    child = start(file, args?.(roots) ?? [], { cwd, env: { ...process.env, ...env?.(roots) } });
-    let rest = '';
+  async function open(signal) {
+    const current = launch(file, args?.(roots) ?? [], { cwd, env: { ...process.env, ...env?.(roots) } });
+    child = current;
+    let rest = '',
+      err = '',
+      closed = null;
+    const check = () => {
+      signal.throwIfAborted();
+      if (closed) throw closed;
+    };
     const gone = e => {
+      // 起動に失敗して頼み直した後に、前のプロセスの終了が届くことがある
+      if (child !== current) return;
+      closed = e;
       for (const w of waiting.values()) w.ng(e);
       waiting.clear();
-      child = opening = session = null;
+      child = session = null;
       briefed = false;
     };
     child.on('error', gone);
@@ -142,6 +150,7 @@ export function acp({ file, args, env, path, cwd, write }) {
     child.stdin.on('error', () => {});
     child.stderr.setEncoding('utf8').on('data', d => (err = (err + d).slice(-4000)));
     child.stdout.setEncoding('utf8').on('data', d => {
+      if (child !== current) return;
       const lines = (rest + d).split('\n');
       rest = lines.pop();
       lines.filter(l => l.trim()).forEach(take);
@@ -151,11 +160,14 @@ export function acp({ file, args, env, path, cwd, write }) {
       clientCapabilities: { fs: { readTextFile: true, writeTextFile: true }, terminal: false },
       clientInfo: { name: 'scenario-walkthrough-diagram', title: 'Scenario Walkthrough Diagram', version: '1.0.0' },
     });
+    check();
     if (hello.protocolVersion !== 1) throw new Error(`ACP version ${hello.protocolVersion} is not supported`);
     const more = hello.agentCapabilities?.sessionCapabilities?.additionalDirectories
       ? { additionalDirectories: roots.slice(1) }
       : {};
-    session = (await request('session/new', { cwd, mcpServers: [], ...more })).sessionId;
+    const created = await request('session/new', { cwd, mcpServers: [], ...more });
+    check();
+    session = created.sessionId;
   }
 
   return {
@@ -165,6 +177,7 @@ export function acp({ file, args, env, path, cwd, write }) {
       const now = (turn = { onEvent, denied: [], spoke: false, gap: false, message: undefined, stopped: false });
       const done = extra => {
         turn = null;
+        calls.clear();
         return { ok: false, error: null, denied: now.denied, ...(now.stopped ? { stopped: true } : {}), ...extra };
       };
       const halt = () => {
@@ -177,7 +190,8 @@ export function acp({ file, args, env, path, cwd, write }) {
       signal.addEventListener('abort', halt, { once: true });
       try {
         if (signal.aborted) return done({ stopped: true });
-        await (opening ??= open());
+        if (!session) await open(signal);
+        signal.throwIfAborted();
         const text = briefed ? prompt : `${role(path)}\n---\n\n${prompt}`;
         briefed = true;
         const r = await request('session/prompt', { sessionId: session, prompt: [{ type: 'text', text }] });
@@ -187,7 +201,7 @@ export function acp({ file, args, env, path, cwd, write }) {
       } catch (e) {
         if (child && !session) {
           stop(child);
-          opening = null;
+          child = null;
         }
         return done(now.stopped ? {} : { error: e.message });
       } finally {
