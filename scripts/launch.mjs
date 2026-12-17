@@ -4,6 +4,7 @@ import { accessSync, constants, statSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 
 const WINDOWS = process.platform === 'win32';
+const groups = new WeakSet();
 
 /** PATH から実行ファイルを探す。なければ null */
 export function find(command) {
@@ -20,7 +21,14 @@ export function find(command) {
 /** Windows では、npm が作る .cmd を直接は起動できない。cmd.exe を通す */
 export function start(file, args, options) {
   options = { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, ...options };
-  if (!WINDOWS || /\.exe$/i.test(file)) return spawn(file, args, options);
+  if (!WINDOWS) {
+    // エディターとは別のプロセスグループにして、起動用コマンドの先にも停止を伝える
+    const child = spawn(file, args, { ...options, detached: true });
+    if (child.pid > 1) groups.add(child);
+    child.once('close', () => groups.delete(child));
+    return child;
+  }
+  if (/\.exe$/i.test(file)) return spawn(file, args, options);
   const line = [file, ...args].map(a => `"${String(a).replace(/"/g, '""')}"`).join(' ');
   return spawn(process.env.ComSpec ?? 'cmd.exe', ['/d', '/s', '/c', `"${line}"`], {
     ...options,
@@ -29,8 +37,20 @@ export function start(file, args, options) {
 }
 /** 起動したものを、その先で動いているものごと止める */
 export function stop(child) {
-  if (child.exitCode !== null || child.signalCode !== null) return;
-  if (WINDOWS) spawn('taskkill', ['/pid', String(child.pid), '/t', '/f'], { windowsHide: true });
-  else child.kill('SIGINT');
-  setTimeout(() => child.exitCode === null && child.kill('SIGKILL'), 4000).unref();
+  if (WINDOWS) {
+    if (!child.pid || child.exitCode !== null || child.signalCode !== null) return;
+    spawn('taskkill', ['/pid', String(child.pid), '/t', '/f'], { windowsHide: true });
+    setTimeout(() => child.exitCode === null && child.kill('SIGKILL'), 4000).unref();
+    return;
+  }
+  const send = signal => {
+    if (!groups.has(child)) return;
+    try {
+      process.kill(-child.pid, signal);
+    } catch (e) {
+      if (e.code !== 'ESRCH') throw e;
+    }
+  };
+  send('SIGINT');
+  setTimeout(() => send('SIGKILL'), 4000).unref();
 }

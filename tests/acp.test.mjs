@@ -1,8 +1,11 @@
 // Agent Client Protocol で話すエージェントとのやりとり / Talking to an agent over the Agent Client Protocol
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import { readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
+import { PassThrough } from 'node:stream';
 import test from 'node:test';
+import { acp as connect } from '../scripts/acp.mjs';
 import { AGENTS } from '../scripts/agent.mjs';
 import { command, editor, workspace } from './helpers.mjs';
 
@@ -120,6 +123,71 @@ test('ログインが要るときは、その理由を伝える', async t => {
     e = await editor(t, model, acp(dir, '--locked'));
   const reply = await e.talk('こんにちは');
   assert.deepEqual([reply.state, reply.error], ['failed', 'Authentication required']);
+});
+
+// 終了の知らせや返事が届く順番を、実際のプロセスの速さに頼らず決める
+function processStub(onRequest) {
+  const child = Object.assign(new EventEmitter(), {
+    stdin: new PassThrough(),
+    stdout: new PassThrough(),
+    stderr: new PassThrough(),
+    exitCode: 0,
+  });
+  child.stdin.on('data', data => {
+    const { id, method } = JSON.parse(data);
+    const result = {
+      initialize: { protocolVersion: 1 },
+      'session/new': { sessionId: 's1' },
+      'session/prompt': { stopReason: 'end_turn' },
+    }[method];
+    child.stdout.write(JSON.stringify({ id, ...(onRequest(method) ?? { result }) }) + '\n');
+  });
+  return child;
+}
+
+test('ログイン後に頼み直したとき、前のプロセスの出力と終了を新しい会話に混ぜない', async () => {
+  const old = processStub(method => {
+    if (method === 'session/new') return { error: { message: 'Authentication required' } };
+  });
+  const next = processStub(method => {
+    if (method !== 'session/prompt') return;
+    const update = { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: '前の会話' } };
+    old.stdout.write(JSON.stringify({ method: 'session/update', params: { update } }) + '\n');
+    old.emit('close', 0);
+  });
+  const children = [old, next],
+    agent = connect({ cwd: process.cwd(), path: 'example.model.mjs' }, () => children.shift()),
+    events = [];
+  const ask = () =>
+    agent.ask({ prompt: 'こんにちは', signal: new AbortController().signal, onEvent: e => events.push(e) });
+  assert.equal((await ask()).error, 'Authentication required');
+  assert.equal((await ask()).ok, true);
+  assert.deepEqual(events, []);
+});
+
+test('会話を始めている間に止めたら、返事が届いても依頼を送らない', async () => {
+  for (const expected of [['initialize'], ['initialize', 'session/new']]) {
+    const controller = new AbortController(),
+      methods = [];
+    const child = processStub(method => {
+      methods.push(method);
+      if (method === expected.at(-1)) controller.abort();
+    });
+    const agent = connect({ cwd: process.cwd(), path: 'example.model.mjs' }, () => child);
+    assert.ok((await agent.ask({ prompt: '取り消す', signal: controller.signal })).stopped);
+    assert.deepEqual(methods, expected);
+  }
+});
+
+test('会話を始めた直後にエージェントが終了しても、次の依頼で起動し直す', async () => {
+  const old = processStub(method => {
+    if (method === 'session/new') queueMicrotask(() => old.emit('close', 1));
+  });
+  const children = [old, processStub(() => {})],
+    agent = connect({ cwd: process.cwd(), path: 'example.model.mjs' }, () => children.shift());
+  const ask = () => agent.ask({ prompt: '続き', signal: new AbortController().signal });
+  assert.equal((await ask()).ok, false);
+  assert.equal((await ask()).ok, true);
 });
 
 test('断られて自分から中断したのと、利用者が止めたのを分ける', async t => {

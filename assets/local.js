@@ -212,40 +212,34 @@ class FileModel extends Model {
     clearTimeout(this.timer);
     this.timer = setTimeout(() => this.push(), 400);
   }
-  async push(force) {
-    if (this.src === this.saved || this.clash) return status();
-    if (this.sending) {
-      this.again = true;
-      return;
-    }
-    this.sending = true;
-    const src = this.src;
-    let r;
-    try {
-      r = await call('PUT', 'model', { src, base: this.hash, force });
-    } catch {
-      r = { status: 0 };
-    }
-    this.sending = false;
-    if (r.status === 200) {
-      this.saved = src;
-      this.hash = r.hash;
-    } else if (r.status === 409) this.conflict(r.src, r.hash);
-    else setTimeout(() => this.push(force), 1500);
-    status();
-    if (this.again) {
-      this.again = false;
-      this.push();
-    }
-  }
-  /** 未保存の変更を書き終えるまで待つ。書けなければ false */
-  async flush() {
+  /** 会話や書き出しの前には、保存中に加わった変更まで待つ */
+  push() {
     clearTimeout(this.timer);
-    for (let i = 0; i < 50 && this.src !== this.saved && !this.clash; i++) {
-      await this.push();
-      if (this.src !== this.saved) await new Promise(done => setTimeout(done, 100));
+    return (this.sending ??= this.flush().finally(() => {
+      this.sending = null;
+    }));
+  }
+  async flush() {
+    while (!this.clash && this.src !== this.saved) {
+      const src = this.src,
+        base = this.hash;
+      // 応答が途切れると、書き換えが済んだかは分からない。元の内容に戻しても再確認する
+      this.saved = null;
+      const r = await call('PUT', 'model', { src, base, page: this.page }).catch(() => ({ status: 0 }));
+      // 応答より先に届いた、別の画面や外での変更を巻き戻さない
+      if (this.saved !== null || this.clash) continue;
+      if (r.status === 200 || (r.status === 409 && r.src === src)) {
+        this.saved = src;
+        this.hash = r.hash;
+      } else if (r.status === 409 && !r.busy) this.take(r.src, r.hash);
+      else {
+        status('bad', say().held);
+        this.timer = setTimeout(() => this.push(), 1500);
+        return false;
+      }
     }
-    return this.src === this.saved;
+    status();
+    return !this.clash;
   }
   /** ファイルが外で変わった。画面に未保存の変更がなければ、そのまま受け取る */
   take(src, hash) {
@@ -256,7 +250,8 @@ class FileModel extends Model {
       notice(null);
       return status();
     }
-    if (this.src !== this.saved) return this.conflict(src, hash);
+    if (!this.sending && !this.clash && hash === this.hash) return;
+    if (this.clash || this.src !== this.saved) return this.conflict(src, hash);
     this.accept(src, hash);
   }
   accept(src, hash) {
@@ -276,7 +271,9 @@ class FileModel extends Model {
         say().mine,
         () => {
           this.clash = false;
-          this.push(true);
+          this.saved = src;
+          this.hash = hash;
+          this.push();
         },
       ],
     );
@@ -659,7 +656,7 @@ class Chat {
 /** 図で入力中の分も含めて、保存し終えるまで待つ */
 async function settle() {
   await figure.settle();
-  return file.flush();
+  return file.push();
 }
 function words() {
   document.documentElement.lang = lang;
@@ -705,6 +702,7 @@ const hear = {
       el.dataset.model = m.name;
       figure = new LocalFigure(el, () => file, lang);
     } else file.take(m.src, m.hash);
+    file.page = m.page;
     figure.chat.entries = m.chat;
     figure.chat.offer(m.model);
     words();

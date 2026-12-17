@@ -6,6 +6,7 @@ import {
   adopt,
   blockers,
   box,
+  column,
   detail,
   ends,
   exclusives,
@@ -20,6 +21,7 @@ import {
   langsOf,
   parseDisplay,
   parseRef,
+  participants,
   playable,
   replay,
   route,
@@ -122,6 +124,11 @@ export function check(model, opt = {}) {
       const ids = sc.tasks.map(f => f.id);
       if (new Set(ids).size !== ids.length || ids.some(i => /\d$/.test(i))) say(errors, M.taskIds(name));
       if (sc.tasks.length > 4) say(warns, M.manyTasks(name, sc.tasks.length));
+      const cols = sc.participants && participants(model, sc);
+      for (const c of cols ?? []) {
+        if (!Object.hasOwn(model.nodes, c?.node)) say(errors, M.valueNode(name, 'participants', c?.node));
+        if (c?.task != null && !ids.includes(c.task)) say(errors, M.badTask(name, `participants (${c.task})`));
+      }
       for (const f of sc.tasks) {
         let here = f.start;
         roleRefs(M.ref(name, f.id), f.roles);
@@ -135,6 +142,7 @@ export function check(model, opt = {}) {
           if (!model.edges[s.edge]) return say(errors, M.noEdge(ref, s.edge));
           if (s.text == null || (typeof s.text === 'function' && !s.name)) say(errors, M.noText(ref));
           const [a, b] = errors.length ? [] : ends(model, s);
+          if (cols && a && b) for (const n of [a, b]) if (column(cols, n, f.id) < 0) say(errors, M.noColumn(ref, n));
           if (model.type === 'state') {
             if (s.back) say(errors, M.back(ref));
             if (here && a && a !== here)
@@ -191,7 +199,7 @@ export function check(model, opt = {}) {
         ...(sc.presets ?? []).map(p => [`"${T(p.name)}"`, p.order]),
       ]) {
         if (!order) continue;
-        const h = toHistory(sc, order),
+        const h = toHistory(sc, order, ref => say(errors, M.badOrder(name, label, ref))),
           ok = playable(sc, h);
         if (h.includes(-1)) say(errors, M.badTask(name, label));
         else if (ok.length < h.length) {
@@ -199,7 +207,7 @@ export function check(model, opt = {}) {
           say(errors, M.badOrder(name, label, sc.tasks[f].id + (replay(sc, ok).counts[f] + 1)));
         }
       }
-      const r = explore(sc),
+      const r = explore(sc, undefined, undefined, (state, moving) => display(sc, name, state, moving)),
         multi = sc.tasks.length > 1;
       const fix = multi && r.bad && !r.outcomes.some(o => o.deadlock) ? suggest(sc) : null;
       scenarios.push({
@@ -210,18 +218,34 @@ export function check(model, opt = {}) {
         fix,
         outcomes: r.outcomes.map(o => ({ text: o.text, bad: !!o.bad, count: o.count, order: label(sc, o.example) })),
       });
-      if (multi && r.outcomes.some(o => o.deadlock)) say(errors, M.deadlock(name));
-      display(sc, name, r.outcomes);
+      if (r.outcomes.some(o => o.deadlock)) say(errors, M.deadlock(name));
+      usedRoles(sc, name, r.outcomes);
     }
   }
 
-  /** 値の表示に使う関数を、実際の順序で最後まで動かしてみる */
-  function display(sc, name, outcomes) {
-    const known = k => model.nodes[k.split(':')[0]];
+  /** 同じ結果に至る順序でも、途中で表示する値は異なることがある */
+  function display(sc, name, state, moving) {
+    for (const [key, list] of [
+      ['show', () => Object.keys(sc.show?.(state) ?? {})],
+      ['warn', () => sc.warn?.(state) ?? []],
+    ])
+      attempt(
+        () =>
+          list().forEach(k => Object.hasOwn(model.nodes, k.split(':')[0]) || say(errors, M.valueNode(name, key, k))),
+        e => M.threw(name, key, e),
+      );
+    // 完了時の result は explore が集計のために呼んでいる
+    if (moving)
+      attempt(
+        () => sc.result?.(state, false),
+        e => M.threw(name, 'result', e),
+      );
+  }
+
+  function usedRoles(sc, name, outcomes) {
     for (const o of outcomes)
       for (let n = 0; n <= o.example.length; n++) {
-        const run = replay(sc, o.example.slice(0, n)),
-          { state } = run;
+        const run = replay(sc, o.example.slice(0, n));
         attempt(
           () =>
             Object.keys(inUse(model, sc, run)).forEach(k => {
@@ -230,14 +254,6 @@ export function check(model, opt = {}) {
             }),
           e => M.threw(name, 'roles', e),
         );
-        for (const [key, list] of [
-          ['show', () => Object.keys(sc.show?.(state) ?? {})],
-          ['warn', () => sc.warn?.(state) ?? []],
-        ])
-          attempt(
-            () => list().forEach(k => known(k) || say(errors, M.valueNode(name, key, k))),
-            e => M.threw(name, key, e),
-          );
       }
   }
 
@@ -307,7 +323,11 @@ export function check(model, opt = {}) {
       ...(model.groups ?? []).map(g => g.label),
     ].forEach(seen);
     for (const sc of model.scenarios) {
-      const r = explore(sc),
+      // ノードの中の値と結果は、途中の分も画面に出る
+      const r = explore(sc, undefined, undefined, (state, moving) => {
+          Object.values(sc.show?.(state) ?? {}).forEach(seen);
+          if (moving) seen(sc.result?.(state, false)?.text);
+        }),
         labels = [],
         title = T(sc.name);
       [
@@ -317,15 +337,7 @@ export function check(model, opt = {}) {
         ...(sc.watch ?? []).map(w => w.text),
         ...(sc.participants ?? []).map(p => p.label),
       ].forEach(seen);
-      // ノードの中の値と結果は、途中の分も画面に出る
-      for (const o of r.outcomes) {
-        seen(o.text);
-        for (let n = 0; n <= o.example.length; n++) {
-          const { state } = replay(sc, o.example.slice(0, n));
-          Object.values(sc.show?.(state) ?? {}).forEach(seen);
-          seen(sc.result?.(state, n === o.example.length)?.text);
-        }
-      }
+      r.outcomes.forEach(o => seen(o.text));
       sc.tasks.forEach((f, i) =>
         f.steps.forEach((s, j) => {
           const ref = f.id + (j + 1);
