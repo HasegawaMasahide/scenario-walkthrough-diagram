@@ -168,6 +168,9 @@ class Figure {
     this.model = models(root.dataset.model);
     this.model.figures.push(this);
     this.at = null;
+    this.past = []; // 図の上での編集。1つ戻すのに使う
+    this.paused = null; // 図の上での編集を止めている理由
+    this.broken = null; // エラーになったコード
     this.title = root.dataset.title ?? '';
     this.stage = make('div', { className: 'stage' });
     this.pane = make('div', { className: 'pane', hidden: true });
@@ -266,7 +269,10 @@ class Figure {
   open(on) {
     this.pane.hidden = !on;
     this.root.classList.toggle('editing', on);
-    if (!on) return this.words();
+    if (!on) {
+      this.sync();
+      return this.words();
+    }
     const draft = store.get(this.model.name);
     if (draft != null && this.model.src === this.model.original) {
       this.model.src = draft;
@@ -303,20 +309,88 @@ class Figure {
     clearTimeout(this.timer);
     this.timer = setTimeout(() => this.run(), 350);
     this.words();
+    this.sync();
   }
 
   // ---- チェックして、動いたら図を差し替える
-  async run() {
+  async run(again) {
     const src = this.model.src,
       turn = (this.turn = (this.turn ?? 0) + 1),
       r = await examine(this.model.name + (this.pick.chapter ?? ''), src, { lang: this.lang, pick: this.pick }, this.t);
     if (turn !== this.turn) return;
+    this.broken = r.errors.length ? src : null;
     this.tell(r);
-    if (r.errors.length) return;
+    if (r.errors.length) return this.sync();
     this.good = { src, title: r.title, langs: r.langs };
     this.saveHtml.disabled = false;
-    if (this.quiet !== src) this.render();
-    this.quiet = null;
+    const f = this.next ?? this.frame,
+      fits = f?.now === src && (this.pane.hidden || (f.source != null && f.langs === String(r.langs)));
+    if (again || !fits) this.render();
+    else this.sync();
+  }
+  // ---- 図の上での編集
+  /** 図の上で編集できるか。図とコードが食い違っている間に編集すると、新しいほうを消してしまう */
+  stateOf(shown) {
+    if (this.pane.hidden) return 'closed';
+    if (this.paused) return this.paused;
+    if (this.broken != null && this.broken === this.model.src) return 'errors';
+    return shown === this.model.src ? 'on' : 'wait';
+  }
+  get undoable() {
+    return this.past.at(-1)?.after === this.model.src;
+  }
+  /** 編集できるかどうかを、図に伝える */
+  sync() {
+    const f = this.frame;
+    if (f?.source == null) return;
+    f.contentWindow.postMessage({ walkthroughState: { edit: this.stateOf(f.now), undo: this.undoable } }, '*');
+  }
+  /** 図での編集を、コードに反映する。図はもう新しい内容を見せているので、描き直さない */
+  commit(src) {
+    if (src === this.model.src) return;
+    this.past.push({ before: this.model.src, after: src });
+    this.frame.now = src;
+    this.area.value = src;
+    this.draw();
+    this.model.update(src, this);
+  }
+  undo() {
+    if (!this.undoable || this.stateOf(this.frame.now) !== 'on') return;
+    const { before } = this.past.pop();
+    this.area.value = before;
+    this.draw();
+    this.model.update(before, this);
+    clearTimeout(this.timer);
+    this.run();
+  }
+  /** 図で入力中のテキストを確定させ、コードに入るまで待つ */
+  settle() {
+    if (this.frame?.source == null) return null;
+    return new Promise(done => {
+      this.settled = done;
+      setTimeout(done, 500);
+      this.frame.contentWindow.postMessage({ walkthroughSettle: true }, '*');
+    });
+  }
+  /** 図の上でテキストを直した、コードを開いた、1つ戻した */
+  direct({ text, code, undo, settled }) {
+    if (settled) return this.settled?.();
+    if (undo) return this.undo();
+    if (code) return this.reveal(code);
+    if (!text || this.stateOf(this.frame.now) !== 'on') return;
+    const put = src => KIT.patchText(src, text.path, text.lang, text.value),
+      source = put(this.frame.source),
+      src = put(this.model.src);
+    if (source == null || src == null) {
+      this.reveal(text.path);
+      return this.render();
+    }
+    this.frame.source = source;
+    this.commit(src);
+  }
+  /** 書き戻す先が1つに決まらない値は、コードのその行を見せる */
+  reveal(path) {
+    this.jump(KIT.lineOf(this.model.src, path));
   }
   render() {
     const g = this.good,
@@ -324,10 +398,19 @@ class Figure {
         srcdoc: KIT.compose(KIT.files, g.src, {
           title: g.title,
           lang: this.lang,
-          pick: { ...this.pick, langs: g.langs, lang: this.lang, live: true, ...(this.at ? { at: this.at } : {}) },
+          pick: {
+            ...this.pick,
+            langs: g.langs,
+            lang: this.lang,
+            live: true,
+            edit: this.stateOf(g.src),
+            ...(this.at ? { at: this.at } : {}),
+          },
         }),
       });
-    frame.source = g.src;
+    // source は図のもとになったコード、now はその後の編集も含めた、図が見せているコード
+    frame.source = frame.now = g.src;
+    frame.langs = String(g.langs);
     frame.setAttribute('sandbox', 'allow-scripts');
     this.show(frame);
   }
@@ -343,6 +426,8 @@ class Figure {
     this.stage.append(frame);
   }
   hear(e) {
+    const asked = e.data?.walkthroughEdit;
+    if (asked && e.source === this.frame?.contentWindow && this.frame.source != null) return this.direct(asked);
     const w = e.data?.walkthrough;
     if (!w) return;
     if (this.next && e.source === this.next.contentWindow) {
@@ -367,13 +452,24 @@ class Figure {
       this.frame.moved = moved;
       this.adjust(w.layout);
     }
+    if (w.edit != null && (w.edit !== this.stateOf(this.frame.now) || w.undo !== this.undoable)) this.sync();
   }
   /** 図の上で動かしたレイアウトを、モデルのコードに書き戻す。動かした図は描き直さない */
   adjust(layout) {
+    const f = this.frame;
+    if (f.source != null && !this.pane.hidden) {
+      if (this.stateOf(f.now) !== 'on') return;
+      const src = KIT.patchLayout(f.source, layout);
+      if (src != null) return this.commit(src);
+      // 場所が分からない書き方なら、動かした図を元に戻す
+      const [g, k] = ['nodes', 'edges'].flatMap(g => Object.keys(layout[g]).map(k => [g, k]))[0];
+      this.reveal([g, k]);
+      return this.render();
+    }
     const draft = this.model.src === this.model.original ? store.get(this.model.name) : null,
       src = KIT.patchLayout(draft ?? this.frame.source ?? this.model.original, layout);
     if (!src || src === this.model.src) return;
-    this.quiet = draft == null ? src : null;
+    this.frame.now = draft == null ? src : null;
     this.area.value = src;
     this.draw();
     this.model.update(src, this);
@@ -471,7 +567,7 @@ class Figure {
     if (this.at) this.at.lang = null;
     this.words();
     if (first) return;
-    if (this.model.src !== this.model.original || !this.pane.hidden) this.run();
+    if (this.model.src !== this.model.original || !this.pane.hidden) this.run(true);
     else this.show(make('iframe', { src: this.page() }));
   }
 }

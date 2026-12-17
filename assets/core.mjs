@@ -76,7 +76,7 @@ export const PALETTE = {
 };
 /** グループの位置。ノードがすべて別のグループに含まれるグループは、その内側に描く。外側のグループから順に返す */
 export function frames(model) {
-  const list = (model.groups ?? []).map(g => ({ ...g, set: new Set(g.nodes) })),
+  const list = (model.groups ?? []).map((g, index) => ({ ...g, index, set: new Set(g.nodes) })),
     within = (a, b) => a !== b && a.set.size < b.set.size && [...a.set].every(n => b.set.has(n)),
     done = new Map();
   const frame = g => {
@@ -519,7 +519,7 @@ export function bundle(model, sc, items, frame) {
               ...t,
             },
       );
-    const full = lay(g.rows.map(i => ({ text: `${i.ref} ${i.text}`, f: i.f, fail: i.step.fail }))),
+    const full = lay(g.rows.map(i => ({ text: `${i.ref} ${i.text}`, f: i.f, i: i.i, fail: i.step.fail }))),
       rects = full.map(l => labelBox(l, l.text));
     const bad = rects.some(
       b =>

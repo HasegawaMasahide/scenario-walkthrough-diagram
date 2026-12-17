@@ -6,7 +6,7 @@ The parts of a model you are likely to need. The full format is in [model.d.ts](
 
 ## Adjust the layout
 
-Press Adjust layout at the bottom right of the diagram to drag nodes and edges. Rough placement is enough. A node lines up with the center of another node or with a grid of 10. Edges follow the nodes, and take another route when they would no longer reach.
+In the HTML you write out, press Adjust layout at the bottom right of the diagram to drag nodes and edges. In the live editor you can drag them at any time ([Edit on the diagram](#edit-on-the-diagram)). Rough placement is enough. A node lines up with the center of another node or with a grid of 10. Edges follow the nodes, and take another route when they would no longer reach.
 
 | Action | Effect |
 |---|---|
@@ -21,6 +21,24 @@ Closing the page discards the changes. To keep them, do one of these.
 - Press Save HTML to get a page with the new layout
 
 On the demo page, moving things also updates the code of the model.
+
+## Edit on the diagram
+
+In the live editor, and on the demo page while Edit the model is open, you can change the diagram directly without switching modes. The code of the model follows right away.
+
+| Action | Effect |
+|---|---|
+| Drag a node or an edge | Moves it, as described in Adjust the layout |
+| Double-click a text | Edits it in place. Enter keeps the change, Esc discards it |
+| Select a node and press Enter | Starts editing its label from the keyboard |
+| Undo edit | Takes back moves and text changes, newest first |
+
+You can edit the title and the lead, the labels of nodes and groups, the names of scenarios, tasks, and steps, and the text beside an edge. A frame appears when the pointer is over them. In a model with both Japanese and English, only the language on screen changes.
+A text written as a function, such as `text: s => ...`, or through a variable cannot be edited in place. Double-click it to open that line of the code.
+
+- Nothing but the changed value is touched. Comments and formatting stay as they are.
+- You cannot edit on the diagram while the code has errors or while the agent is working.
+- On a touch screen, press Adjust layout before dragging, so that you can still scroll over the nodes.
 
 ## Show steps together
 

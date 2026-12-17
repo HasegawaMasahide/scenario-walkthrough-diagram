@@ -64,6 +64,14 @@ export const UI = {
     adjustKeep:
       'この画面を閉じると元に戻る。残すには、次の変更をモデルに写すか、HTMLを保存する。変更の文は、そのままエージェントに渡せる。',
     adjustLive: '動かすと、モデルのコードも書き換わる。',
+    editHelp:
+      'ノードとエッジは、ドラッグで動かせる。テキストは、ダブルクリックで直せる。ノードを選んで Enter でも直せる。エッジの線をダブルクリックすると、ルートが変わる。',
+    editHelpText: 'テキストは、ダブルクリックで直せる。',
+    editText: 'ダブルクリックで編集',
+    editCode: '関数や変数で書かれている。ダブルクリックでコードを開く',
+    editUndo: '編集を1つ戻す',
+    editBusy: 'エージェントが作業している間は、図を編集できない。',
+    editErrors: 'コードにエラーがある間は、図を編集できない。',
     adjustHead: t => `「${t}」のレイアウトの変更。モデルの次の値を書き換える`,
     noScenario: (id, all) => `シナリオ ${id} はない。使えるのは ${all}`,
     noChapter: (id, all) => `章 ${id} はない。使えるのは ${all || '（chapters が未定義）'}`,
@@ -136,6 +144,14 @@ export const UI = {
     adjustKeep:
       'Closing this page discards the changes. To keep them, copy them into the model or save the HTML. You can also paste them to your agent.',
     adjustLive: 'Moving things also updates the code of the model.',
+    editHelp:
+      'Drag nodes and edges to move them. Double-click a text to edit it, or select a node and press Enter. Double-click the line of an edge to change its route.',
+    editHelpText: 'Double-click a text to edit it.',
+    editText: 'Double-click to edit',
+    editCode: 'Written as a function or a variable. Double-click to open the code',
+    editUndo: 'Undo edit',
+    editBusy: 'The diagram cannot be edited while the agent is working.',
+    editErrors: 'The diagram cannot be edited while the code has errors.',
     adjustHead: t => `Layout changes for "${t}". Set these values in the model`,
     noScenario: (id, all) => `No scenario ${id}. Available: ${all}`,
     noChapter: (id, all) => `No chapter ${id}. Available: ${all || '(no chapters defined)'}`,

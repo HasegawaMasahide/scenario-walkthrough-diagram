@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
+import { Script } from 'node:vm';
 import { parseDisplay } from '../assets/core.mjs';
+import { kit } from '../scripts/kit.mjs';
 import { cli, root, workspace } from './helpers.mjs';
 
 const example = name => join(root, 'examples', `${name}.model.mjs`);
@@ -75,6 +77,15 @@ const offered = (t, name, change = s => s) => {
   const pick = /^const PICK = (.*);$/m.exec(readFileSync(join(dir, 'out.html'), 'utf8'))[1];
   return { langs: JSON.parse(pick).langs, out: r.stdout };
 };
+
+test('まとめて埋め込んだスクリプトに、名前の重なりも書式の誤りもない', t => {
+  const { dir, model } = workspace(t);
+  cli('build', model, join(dir, 'out.html'));
+  const html = readFileSync(join(dir, 'out.html'), 'utf8');
+  const read = f => readFileSync(join(root, 'assets', f), 'utf8');
+  new Script(html.match(/<script>([\s\S]*)<\/script>/)[1]);
+  new Script([kit({}), read('editor.js'), read('local.js')].join('\n'));
+});
 
 test('訳が揃っているときだけ、言語を切り替えられる', t => {
   assert.deepEqual(offered(t, 'price-cache').langs, ['ja', 'en']);

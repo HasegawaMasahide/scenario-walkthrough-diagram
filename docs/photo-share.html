@@ -44,6 +44,10 @@ dt{color:var(--sub)}dd{margin:0}.bad{color:var(--danger)}
 .adjust textarea{display:block;width:100%;margin:8px 0 0;padding:8px 10px;font:12px/1.6 ui-monospace,Consolas,Menlo,monospace;color:var(--ink);background:var(--card);border:1px solid var(--rule);border-radius:8px;resize:vertical}
 .grips [data-grip]{touch-action:none;outline:0}.grips path{fill:none;stroke:transparent;stroke-width:16;pointer-events:stroke}.grips rect{fill:transparent;stroke:var(--f0);stroke-dasharray:3 3;cursor:move}.grips .ns{cursor:ns-resize}.grips .ew{cursor:ew-resize}
 .grips path:hover,.grips path:focus-visible{stroke:var(--f0);stroke-opacity:.3}.grips rect:hover,.grips rect:focus-visible{stroke-width:2.5;stroke-dasharray:none}.grips circle{fill:var(--bg);stroke:var(--f0);stroke-width:1.5;pointer-events:none}.grips .guide{stroke:var(--f0);stroke-width:1;pointer-events:none}
+[data-text]:not(rect):hover{outline:1px dashed var(--f0);outline-offset:3px;border-radius:4px}[data-text]:not(rect,button){cursor:text}
+.words rect,.grips .word{fill:transparent;stroke:transparent;stroke-width:1;stroke-dasharray:3 2;cursor:text}.words rect:hover,.grips rect:is(:hover,:focus)+.word{stroke:var(--f0)}.words .code{cursor:pointer}.words .code:hover,.grips rect:is(:hover,:focus)+.word.code{stroke:var(--sub)}.grips .word{pointer-events:none}
+.quiet rect[data-grip]{stroke:transparent}.quiet rect[data-grip]:is(:hover,:focus){stroke:var(--f0);stroke-width:1.5}.quiet circle{opacity:0}.quiet path:is(:hover,:focus-visible)+circle{opacity:1}.quiet:not(.hold) [data-grip]{touch-action:auto}
+.write{position:absolute;z-index:1;margin:0;padding:4px 7px;font-family:inherit;line-height:1.4;color:var(--ink);background:var(--card);border:2px solid var(--f0);border-radius:8px;resize:none;overflow:hidden}.write:focus{outline:0}
 @media print{button,.adjust{display:none}}
 </style>
 </head>
@@ -127,6 +131,14 @@ const UI = {
     adjustKeep:
       'この画面を閉じると元に戻る。残すには、次の変更をモデルに写すか、HTMLを保存する。変更の文は、そのままエージェントに渡せる。',
     adjustLive: '動かすと、モデルのコードも書き換わる。',
+    editHelp:
+      'ノードとエッジは、ドラッグで動かせる。テキストは、ダブルクリックで直せる。ノードを選んで Enter でも直せる。エッジの線をダブルクリックすると、ルートが変わる。',
+    editHelpText: 'テキストは、ダブルクリックで直せる。',
+    editText: 'ダブルクリックで編集',
+    editCode: '関数や変数で書かれている。ダブルクリックでコードを開く',
+    editUndo: '編集を1つ戻す',
+    editBusy: 'エージェントが作業している間は、図を編集できない。',
+    editErrors: 'コードにエラーがある間は、図を編集できない。',
     adjustHead: t => `「${t}」のレイアウトの変更。モデルの次の値を書き換える`,
     noScenario: (id, all) => `シナリオ ${id} はない。使えるのは ${all}`,
     noChapter: (id, all) => `章 ${id} はない。使えるのは ${all || '（chapters が未定義）'}`,
@@ -199,6 +211,14 @@ const UI = {
     adjustKeep:
       'Closing this page discards the changes. To keep them, copy them into the model or save the HTML. You can also paste them to your agent.',
     adjustLive: 'Moving things also updates the code of the model.',
+    editHelp:
+      'Drag nodes and edges to move them. Double-click a text to edit it, or select a node and press Enter. Double-click the line of an edge to change its route.',
+    editHelpText: 'Double-click a text to edit it.',
+    editText: 'Double-click to edit',
+    editCode: 'Written as a function or a variable. Double-click to open the code',
+    editUndo: 'Undo edit',
+    editBusy: 'The diagram cannot be edited while the agent is working.',
+    editErrors: 'The diagram cannot be edited while the code has errors.',
     adjustHead: t => `Layout changes for "${t}". Set these values in the model`,
     noScenario: (id, all) => `No scenario ${id}. Available: ${all}`,
     noChapter: (id, all) => `No chapter ${id}. Available: ${all || '(no chapters defined)'}`,
@@ -286,7 +306,7 @@ const PALETTE = {
 };
 /** グループの位置。ノードがすべて別のグループに含まれるグループは、その内側に描く。外側のグループから順に返す */
 function frames(model) {
-  const list = (model.groups ?? []).map(g => ({ ...g, set: new Set(g.nodes) })),
+  const list = (model.groups ?? []).map((g, index) => ({ ...g, index, set: new Set(g.nodes) })),
     within = (a, b) => a !== b && a.set.size < b.set.size && [...a.set].every(n => b.set.has(n)),
     done = new Map();
   const frame = g => {
@@ -729,7 +749,7 @@ function bundle(model, sc, items, frame) {
               ...t,
             },
       );
-    const full = lay(g.rows.map(i => ({ text: `${i.ref} ${i.text}`, f: i.f, fail: i.step.fail }))),
+    const full = lay(g.rows.map(i => ({ text: `${i.ref} ${i.text}`, f: i.f, i: i.i, fail: i.step.fail }))),
       rects = full.map(l => labelBox(l, l.text));
     const bad = rects.some(
       b =>
@@ -769,8 +789,157 @@ const column = (cols, node, taskId) => {
   const i = cols.findIndex(c => c.node === node && c.task === taskId);
   return i >= 0 ? i : cols.findIndex(c => c.node === node && !c.task);
 };
-// レイアウトの調整。ノードとエッジを大まかに動かし、モデルの x、y、route、shift、at に書き戻す
-// Adjusting the layout. Moves boxes and edges roughly, and writes x, y, route, shift, and at back to the model
+// モデルの文章の読み取りと書き戻し。変わった値だけを書き換え、コメントや整形は変えない
+// Reads the text of a model and writes values back, leaving comments and formatting as they are
+
+const literal = v => (Array.isArray(v) ? `[${v.join(', ')}]` : typeof v === 'string' ? `'${v}'` : String(v));
+
+/** 文章の中で、値がどこに書かれているかを調べる。path は ['nodes', 'web', 'label'] や ['scenarios', 0, 'name'] の形 */
+function outline(src) {
+  const seen = new Map();
+  // 文字列か注釈の始まりなら、その終わりの次の位置を返す
+  const pass = i => {
+    const c = src[i];
+    const d = src[i + 1];
+    let j = i + 1;
+    if (c === '/' && d === '/') return (j = src.indexOf('\n', i)) < 0 ? src.length : j;
+    if (c === '/' && d === '*') return (j = src.indexOf('*/', i + 2)) < 0 ? src.length : j + 2;
+    if (!'\'"`'.includes(c)) return i;
+    for (; j < src.length && src[j] !== c; j++)
+      if (src[j] === '\\') j++;
+      else if (c === '`' && src[j] === '$' && src[j + 1] === '{') j = close(j + 1) - 1;
+    return j + 1;
+  };
+  const step = i => {
+    const j = pass(i);
+    return j !== i ? j : '([{'.includes(src[i]) ? close(i) : i + 1;
+  };
+  const close = i => {
+    for (let j = i + 1; j < src.length; j = step(j)) if (')]}'.includes(src[j])) return j + 1;
+    throw new Error('unclosed');
+  };
+  /** from から始まる値の範囲。後ろの空白と注釈は含めない */
+  const value = (from, end) => {
+    let next = from;
+    let to = from;
+    while (next < end && src[next] !== ',') {
+      const j = step(next);
+      if (!/\s/.test(src[next]) && !/^\/[/*]/.test(src.slice(next, next + 2))) to = j;
+      next = j;
+    }
+    return { from, to, next };
+  };
+  /** 括弧の中を、値ごとに分ける。オブジェクトなら名前、配列なら番号で引ける */
+  const parts = open => {
+    if (seen.has(open)) return seen.get(open);
+    const out = {};
+    const end = close(open) - 1;
+    const list = src[open] === '[';
+    for (let j = open + 1, n = 0; j < end;) {
+      if (/[\s,]/.test(src[j])) {
+        j++;
+        continue;
+      }
+      if (/^\/[/*]/.test(src.slice(j, j + 2))) {
+        j = pass(j);
+        continue;
+      }
+      // 展開（...）の後は、番号が分からない
+      if (list && src.startsWith('...', j)) break;
+      const m = list
+        ? null
+        : /^(?:([\p{L}_$][\p{L}\p{N}_$]*)|'([^'\\]*)'|"([^"\\]*)"|(\d+))\s*:\s*/u.exec(src.slice(j, j + 200));
+      const v = value(j + (m?.[0].length ?? 0), end);
+      if (list) out[n++] = v;
+      else if (m) out[m[1] ?? m[2] ?? m[3] ?? m[4]] = v;
+      j = Math.max(v.next, j + 1);
+    }
+    seen.set(open, out);
+    return out;
+  };
+  const child = (at, key) =>
+    '{['.includes(src[at.from]) && close(at.from) === at.to && Object.hasOwn(parts(at.from), key)
+      ? parts(at.from)[key]
+      : null;
+  const top = () => {
+    const m = /^(?:export default|return) *\{/m.exec(src);
+    const from = m.index + m[0].length - 1;
+    return { from, to: close(from) };
+  };
+  /** たどれたところまでの範囲を、外側から順に返す */
+  const walk = path => {
+    const all = [top()];
+    for (const key of path) {
+      const next = child(all.at(-1), key);
+      if (!next) break;
+      all.push(next);
+    }
+    return all;
+  };
+  const guard = f => {
+    try {
+      return f();
+    } catch {
+      return null;
+    }
+  };
+  return {
+    /** 値の範囲。場所が分からなければ null */
+    find: path => guard(() => (walk(path).length > path.length ? walk(path).at(-1) : null)),
+    /** 波括弧の中の、名前ごとの範囲 */
+    members: at => guard(() => (src[at.from] === '{' ? parts(at.from) : null)),
+    /** そのまま書かれた文字列の範囲。{ ja, en } なら lang のほう。関数や変数、式なら null */
+    text: (path, lang) =>
+      guard(() => {
+        const all = walk(path);
+        let at = all.length > path.length ? all.at(-1) : null;
+        if (at && src[at.from] === '{') at = child(at, lang);
+        if (!at || !'\'"`'.includes(src[at.from]) || pass(at.from) !== at.to) return null;
+        const inner = src.slice(at.from + 1, at.to - 1);
+        return src[at.from] === '`' && /(?:^|[^\\])(?:\\\\)*\$\{/.test(inner) ? null : at;
+      }),
+    /** 値が書かれている行の番号。場所が分からなければ、たどれたところまでの行 */
+    line: path => src.slice(0, guard(() => walk(path).at(-1).from) ?? 0).split('\n').length,
+  };
+}
+
+const splice = (src, edits) =>
+  edits.sort((a, b) => b.from - a.from).reduce((s, e) => s.slice(0, e.from) + e.text + s.slice(e.to), src);
+
+/** 動かしたレイアウトを書き戻す。場所が分からない書き方があれば null */
+function patchLayout(src, layout) {
+  const model = outline(src);
+  const edits = [];
+  for (const g of ['nodes', 'edges'])
+    for (const k in layout[g]) {
+      const at = model.find([g, k]);
+      const own = at && model.members(at);
+      if (!own) return null;
+      const add = [];
+      for (const [p, v] of Object.entries(layout[g][k]))
+        own[p] ? edits.push({ ...own[p], text: literal(v) }) : add.push(`, ${p}: ${literal(v)}`);
+      const end = Math.max(...Object.values(own).map(m => m.to));
+      if (add.length) edits.push({ from: end, to: end, text: add.join('') });
+    }
+  return model.find([]) ? splice(src, edits) : null;
+}
+
+/** テキストを1つ書き戻す。{ ja, en } なら lang のほうだけを変える。そのまま書かれた文字列でなければ null */
+function patchText(src, path, lang, value) {
+  const at = outline(src).text(path, lang);
+  if (!at) return null;
+  const quote = src[at.from];
+  const text = String(value)
+    .replace(/\r\n?/g, '\n')
+    .replaceAll('\\', '\\\\')
+    .replaceAll(quote, '\\' + quote)
+    .replaceAll('\n', '\\n');
+  return splice(src, [{ ...at, text: quote + (quote === '`' ? text.replaceAll('${', '\\${') : text) + quote }]);
+}
+const lineOf = (src, path) => outline(src).line(path);
+// レイアウトの調整。ノードとエッジを大まかに動かし、x、y、route、shift、at を決める。モデルの文章への書き戻しは source.mjs にある
+// Adjusting the layout. Moves boxes and edges roughly and decides x, y, route, shift, and at. source.mjs writes them to the model
+
 
 
 const copy = x => JSON.parse(JSON.stringify(x)),
@@ -926,7 +1095,6 @@ function turnEdge(model, base, layout, k) {
   return prune(base, next);
 }
 
-const literal = v => (Array.isArray(v) ? `[${v.join(', ')}]` : typeof v === 'string' ? `'${v}'` : String(v));
 /** 変更を、モデルのキーで書いた一覧にする */
 const listLayout = layout =>
   ['nodes', 'edges']
@@ -939,77 +1107,6 @@ const listLayout = layout =>
       ),
     )
     .join('\n');
-
-/** モデルの文章のうち、変わった値だけを書き換える。書き方が特殊で場所が分からなければ null */
-function patchLayout(src, layout) {
-  // 文字列か注釈の始まりなら、その終わりの次の位置を返す
-  const pass = i => {
-    const c = src[i],
-      d = src[i + 1];
-    let j = i + 1;
-    if (c === '/' && d === '/') return (j = src.indexOf('\n', i)) < 0 ? src.length : j;
-    if (c === '/' && d === '*') return (j = src.indexOf('*/', i + 2)) < 0 ? src.length : j + 2;
-    if (!'\'"`'.includes(c)) return i;
-    for (; j < src.length && src[j] !== c; j++)
-      if (src[j] === '\\') j++;
-      else if (c === '`' && src[j] === '$' && src[j + 1] === '{') j = close(j + 1) - 1;
-    return j + 1;
-  };
-  const step = i => {
-    const j = pass(i);
-    return j !== i ? j : '([{'.includes(src[i]) ? close(i) : i + 1;
-  };
-  const close = i => {
-    for (let j = i + 1; j < src.length; j = step(j)) if (')]}'.includes(src[j])) return j + 1;
-    throw new Error('unclosed');
-  };
-  const members = open => {
-    const out = {},
-      end = close(open) - 1;
-    if (src[open] !== '{') throw new Error('not an object');
-    for (let j = open + 1; j < end;) {
-      if (/[\s,]/.test(src[j])) {
-        j++;
-        continue;
-      }
-      if (src[j] === '/') {
-        j = step(j);
-        continue;
-      }
-      const m = /^(?:([\p{L}_$][\p{L}\p{N}_$]*)|'([^'\\]*)'|"([^"\\]*)"|(\d+))\s*:\s*/u.exec(src.slice(j, j + 200)),
-        from = j + (m?.[0].length ?? 0);
-      let to = from;
-      let solid = from; // 後ろの空白と注釈は値に含めない
-      while (to < end && src[to] !== ',') {
-        const j = step(to);
-        if (!/\s/.test(src[to]) && !/^\/[/*]/.test(src.slice(to, to + 2))) solid = j;
-        to = j;
-      }
-      if (m) out[m[1] ?? m[2] ?? m[3] ?? m[4]] = { from, to: solid };
-      j = Math.max(to, j + 1);
-    }
-    return out;
-  };
-  try {
-    const root = /^(?:export default|return) *\{/m.exec(src),
-      top = members(root.index + root[0].length - 1),
-      edits = [];
-    for (const g of ['nodes', 'edges']) {
-      const all = members(top[g].from);
-      for (const k in layout[g]) {
-        const own = members(all[k].from),
-          end = Math.max(...Object.values(own).map(m => m.to)),
-          add = Object.entries(layout[g][k]).filter(
-            ([p, v]) => !own[p] || !edits.push({ ...own[p], text: literal(v) }),
-          );
-        if (add.length) edits.push({ from: end, to: end, text: add.map(([p, v]) => `, ${p}: ${literal(v)}`).join('') });
-      }
-    }
-    return edits.sort((a, b) => b.from - a.from).reduce((s, e) => s.slice(0, e.from) + e.text + s.slice(e.to), src);
-  } catch {
-    return null;
-  }
-}
 
 const SOURCE = (() => { 'use strict';
 /** @type {import('../references/model').Model} */
@@ -1155,6 +1252,20 @@ const MODEL = (() => {
     return select(SOURCE, PICK);
   }
 })();
+/** モデルの中の場所。図に出ているテキストを、モデルのどの値に書き戻すかを決める */
+const where = {
+  chapter: key => {
+    const i = (SOURCE.chapters ?? []).findIndex(c => c.id === (params.get('chapter') ?? PICK.chapter));
+    return MODEL !== SOURCE && SOURCE.chapters?.[i]?.[key] != null ? ['chapters', i, key] : [key];
+  },
+  scenario: (sc, ...rest) => ['scenarios', SOURCE.scenarios.indexOf(sc), ...rest],
+  task: (f, ...rest) => where.scenario(sc, sc.flows && sc.flows === sc.tasks ? 'flows' : 'tasks', f, ...rest),
+  step: (f, i, key) => where.task(f, 'steps', i, key),
+  stepName: (f, i) => where.step(f, i, sc.tasks[f].steps[i].name == null ? 'text' : 'name'),
+  column: (c, i) => (c.label == null ? ['nodes', c.node, 'label'] : where.scenario(sc, 'participants', i, 'label')),
+};
+/** 図の上で編集できるテキストの印。編集できないときは付けない */
+const tag = path => (edit === 'on' ? JSON.stringify(path) : null);
 const $ = id => document.getElementById(id),
   NS = 'http://www.w3.org/2000/svg',
   viewName = v => ui(v === 'graph' ? MODEL.type : 'sequence'),
@@ -1175,6 +1286,16 @@ let adjusting = false,
   layout = { nodes: {}, edges: {} },
   frozen = null,
   guide = null;
+// 編集欄の中の図だけが受け取る、編集の状態。null：編集欄のない画面。closed：編集欄を閉じている。on：図の上で編集できる。
+// busy：エージェントの作業中。errors：コードにエラーがある。wait：コードが先に変わった。ended：サーバーが終わった
+// Editing state, sent only to a diagram inside an editor. null means there is no editor
+let edit = PICK.edit ?? null,
+  undoable = false,
+  writing = null, // 編集中のテキスト
+  halt = null; // ドラッグをやめさせる関数
+const coarse = matchMedia('(any-pointer: coarse)').matches,
+  inEditor = () => edit !== null && edit !== 'closed',
+  send = walkthroughEdit => parent.postMessage({ walkthroughEdit }, '*');
 const BASE = baseOf(MODEL),
   past = [],
   live = !!PICK.live || params.has('live');
@@ -1344,7 +1465,8 @@ function drawGraph(r, o) {
     touched.forEach(n => doneN.add(n));
   }
   // サブラベルかロールがあるときは、進める前は全体を見せ、進めたら使わない部分を薄くする
-  const all0 = adjusting || (detailed && !(o ? o.items : hist).length),
+  const bold = adjusting && !inEditor(),
+    all0 = bold || (detailed && !(o ? o.items : hist).length),
     faded = detailed ? 0.45 : 0.3,
     using = o ? o.roles : inUse(MODEL, sc, r);
   const groups = frames(MODEL);
@@ -1353,7 +1475,7 @@ function drawGraph(r, o) {
     ...groups,
     ...Object.keys(MODEL.edges).flatMap(k => route(MODEL, k).pts.map(p => ({ x: p[0], y: p[1], w: 0, h: 0 }))),
   ];
-  const room = adjusting ? 40 : 0,
+  const room = bold ? 40 : 0,
     x0 = Math.min(...all.map(b => b.x)) - 24 - room,
     y0 = Math.min(...all.map(b => b.y)) - 30 - room,
     x1 = Math.max(...all.map(b => b.x + b.w)) + 24 + room,
@@ -1381,6 +1503,7 @@ function drawGraph(r, o) {
         x: g.x + 12,
         y: g.y + 18,
         style: st && (st.text || st.bold) ? ink({ text: st.text, bold: st.bold }) : null,
+        'data-text': tag(['groups', g.index, 'label']),
       },
       tr(g.label),
     );
@@ -1526,7 +1649,7 @@ function drawGraph(r, o) {
     if (sub.length + roles.length) {
       const top = roles.length ? b.y + 21 : n.y - (sub.length * 16 + (two ? 18 : 0)) / 2 + 5,
         y0 = top + sub.length * 16 + 9;
-      el(g, 'text', { class: 'b', x: n.x, y: top, 'text-anchor': 'middle', style: name }, tr(n.label));
+      el(g, 'text', { class: 'b', x: n.x, y: top, 'text-anchor': 'middle', style: name, 'data-name': k }, tr(n.label));
       sub.forEach((t, i) =>
         el(
           g,
@@ -1580,7 +1703,12 @@ function drawGraph(r, o) {
       if (down.has(k)) stopped();
       continue;
     }
-    el(g, 'text', { class: 'b', x: n.x, y: n.y + (two ? -4 : 5), 'text-anchor': 'middle', style: name }, tr(n.label));
+    el(
+      g,
+      'text',
+      { class: 'b', x: n.x, y: n.y + (two ? -4 : 5), 'text-anchor': 'middle', style: name, 'data-name': k },
+      tr(n.label),
+    );
     if (two)
       el(
         g,
@@ -1613,6 +1741,7 @@ function drawGraph(r, o) {
               y: l.y,
               'text-anchor': l.anchor,
               style: `fill:${l.fail ? 'var(--danger)' : st && !multi ? (st.text ?? 'var(--ink)') : color(l.f)}`,
+              'data-text': l.i == null ? null : tag(where.step(l.f, l.i, 'text')),
             },
             l.text,
           ),
@@ -1640,6 +1769,7 @@ function drawGraph(r, o) {
             y: g.label.y,
             'text-anchor': g.label.anchor,
             style: `fill:${st && !multi && !c.step.fail ? (st.text ?? 'var(--ink)') : tone}`,
+            'data-text': tag(where.step(i, c.i, 'text')),
           },
           c.text,
         ),
@@ -1761,7 +1891,14 @@ function drawSequence(r, o) {
     el(
       s,
       'text',
-      { class: 'b', x: X(i), y: v ? 25 : 34, 'text-anchor': 'middle', style: st?.text ? `fill:${st.text}` : null },
+      {
+        class: 'b',
+        x: X(i),
+        y: v ? 25 : 34,
+        'text-anchor': 'middle',
+        style: st?.text ? `fill:${st.text}` : null,
+        'data-text': tag(where.column(c, i)),
+      },
       tr(c.label ?? MODEL.nodes[c.node].label),
     );
     if (v)
@@ -1831,6 +1968,7 @@ function drawSequence(r, o) {
           y: Y(k) - (now ? 8 : 6),
           'text-anchor': 'middle',
           opacity: pale,
+          'data-text': tag(where.step(l.f, l.i, 'text')),
           style:
             st && !multi && !l.step.fail
               ? now
@@ -1853,17 +1991,34 @@ const multiTask = () => sc.tasks.length > 1,
     e.append(...kids);
     return e;
   };
+/** 編集できる印を付けたテキスト。編集できないときは、ただの文 */
+const word = (text, path) => {
+  const key = text && tag(path);
+  return key ? mark(node('span', '', text), key) : (text ?? '');
+};
+const mark = (e, key) => {
+  if (key) {
+    e.dataset.text = key;
+    e.title = ui(plainly(key) ? 'editText' : 'editCode');
+  } else {
+    delete e.dataset.text;
+    e.removeAttribute('title');
+  }
+  return e;
+};
 function draw() {
   const focus = document.activeElement,
     host = focus?.closest?.('#scenarios,#modes,#views,#langs,#adjust,#panel,#tools'),
     grip = focus?.dataset?.grip,
-    at = host ? [...host.querySelectorAll('button,input')].indexOf(focus) : -1;
+    place = host ? [...host.querySelectorAll('button,input')].indexOf(focus) : -1;
   ['stage', 'scenarios', 'modes', 'views', 'langs', 'adjust', 'panel', 'tools', 'info'].forEach(i =>
     $(i).replaceChildren(),
   );
   document.documentElement.lang = getLang();
   document.title = $('title').textContent = tr(MODEL.title);
   $('lead').textContent = tr(MODEL.lead) ?? '';
+  mark($('title'), tag(where.chapter('title')));
+  mark($('lead'), MODEL.lead == null ? null : tag(where.chapter('lead')));
   if (LANGS.length > 1)
     toggle(
       $('langs'),
@@ -1877,17 +2032,20 @@ function draw() {
     );
   if (MODEL.scenarios.length > 1)
     MODEL.scenarios.forEach(x =>
-      btn(
-        $('scenarios'),
-        tr(x.name),
-        () => {
-          pick(x);
-          draw();
-        },
-        x === sc,
+      mark(
+        btn(
+          $('scenarios'),
+          tr(x.name),
+          () => {
+            pick(x);
+            draw();
+          },
+          x === sc,
+        ),
+        tag(where.scenario(x, 'name')),
       ),
     );
-  else $('scenarios').append(node('strong', '', tr(sc.name)));
+  else $('scenarios').append(mark(node('strong', '', tr(sc.name)), tag(where.scenario(sc, 'name'))));
   segmented(
     $('modes'),
     ui('display'),
@@ -1911,13 +2069,14 @@ function draw() {
     );
   (mode === 'step' ? drawSteps : drawTogether)();
   keys();
-  if (view === 'graph') adjuster();
+  if (inEditor()) editor();
+  else if (view === 'graph') adjuster();
   if (grip)
     (
       $('stage').querySelector(`[data-grip="${CSS.escape(grip)}"]`) ??
       $('stage').querySelector(`[data-grip^="${CSS.escape(grip.split(':').slice(0, 2).join(':'))}"]`)
     )?.focus({ preventScroll: true });
-  if (at >= 0) host.querySelectorAll('button,input')[at]?.focus();
+  if (place >= 0) host.querySelectorAll('button,input')[place]?.focus();
   report();
 }
 const say = keys => {
@@ -1938,7 +2097,7 @@ const afterText = x => {
 function lane(f, i) {
   const d = node('section', 'lane'),
     hd = node('header'),
-    nm = node('span', '', multiTask() ? ui('named', f.id, tr(f.name)) : tr(f.name)),
+    nm = node('span', '', multiTask() ? ui('named', f.id, '') : '', word(tr(f.name), where.task(i, 'name'))),
     ol = node('ol');
   if (multiTask()) nm.style.color = color(i);
   hd.append(nm);
@@ -1995,7 +2154,9 @@ function drawSteps() {
           node(
             'li',
             k === r.counts[i] - 1 ? 'did cur' : k < r.counts[i] ? 'did' : '',
-            `${f.id}${k + 1} ${stepName(x)}${afterText(x)}`,
+            `${f.id}${k + 1} `,
+            word(stepName(x), where.stepName(i, k)),
+            afterText(x),
           ),
         ),
       );
@@ -2067,8 +2228,12 @@ function drawTogether() {
       const key = `${i}:${k}`,
         name = stepName(x),
         t = texts.get(key),
-        line = `${refOf(sc, i, k)} ${name}${t && t !== name ? ui('detail', t) : ''}${afterText(x)}`;
-      if (!mine) return ol.append(node('li', 'on', line));
+        line = [
+          `${refOf(sc, i, k)} `,
+          word(name, where.stepName(i, k)),
+          `${t && t !== name ? ui('detail', t) : ''}${afterText(x)}`,
+        ];
+      if (!mine) return ol.append(node('li', 'on', ...line));
       const box = node('input');
       box.type = 'checkbox';
       box.checked = mine.has(key);
@@ -2076,7 +2241,7 @@ function drawTogether() {
         box.checked ? mine.add(key) : mine.delete(key);
         draw();
       };
-      ol.append(node('li', box.checked ? 'on' : '', node('label', '', box, line)));
+      ol.append(node('li', box.checked ? 'on' : '', node('label', '', box, ...line)));
     });
   });
   if (mine) {
@@ -2153,6 +2318,8 @@ function report() {
           lang: told,
           layout,
           adjust: adjusting,
+          edit,
+          undo: undoable,
         },
       },
       '*',
@@ -2227,9 +2394,175 @@ function adjuster() {
     });
   p.append(Object.assign(node('p', '', ui('adjustKeep')), { style: 'margin:8px 0 0' }), area);
 }
+// ---- 編集欄の中の図。モードを切り替えずに、動かすのもテキストを直すのも、いつでもできる / Inside an editor
+/** 図の下の案内と、つかむ所 */
+function editor() {
+  const p = $('adjust'),
+    row = node('div', 'row'),
+    graph = view === 'graph',
+    svg = $('stage').firstChild;
+  if (edit === 'busy' || edit === 'errors')
+    return p.append(node('p', '', ui(edit === 'busy' ? 'editBusy' : 'editErrors')));
+  if (edit === 'ended') return;
+  if (edit === 'on') {
+    if (graph) grips(svg);
+    words(svg);
+  }
+  p.append(node('p', '', ui(graph ? 'editHelp' : 'editHelpText')), row);
+  // 指で触る画面では、ノードの上でもスクロールできるように、動かすときだけ切り替える
+  if (graph && coarse)
+    btn(row, ui(adjusting ? 'adjustEnd' : 'adjust'), () => {
+      adjusting = !adjusting;
+      draw();
+    });
+  btn(row, ui('editUndo'), () => send({ undo: true })).disabled = edit !== 'on' || !undoable;
+}
+/** そのまま書かれた文字列か。関数や変数なら、書き戻す先が1つに決まらない */
+const plainly = key => {
+  const known = `${getLang()} ${key}`;
+  if (!plainly.memo.has(known)) plainly.memo.set(known, !!TEXTS().text(JSON.parse(key), getLang()));
+  return plainly.memo.get(known);
+};
+plainly.memo = new Map();
+let texts = null;
+/** この画面のもとになったモデルの文章 */
+const modelText = () => {
+  const from = PAGE.indexOf('const SOURCE = (');
+  return PAGE.slice(from, PAGE.indexOf('\nconst PICK = ', from));
+};
+const TEXTS = () => (texts ??= outline(modelText()));
+/** 図の中の編集できるテキストに、枠を重ねる。エッジの線より手前に置き、線の上のダブルクリックと分ける */
+function words(s) {
+  const g = el(s, 'g', { class: 'words' });
+  for (const t of s.querySelectorAll('text[data-text]')) frameOf(g, t, t.dataset.text);
+}
+function frameOf(g, t, key) {
+  const b = t.getBBox(),
+    r = el(g, 'rect', {
+      class: plainly(key) ? 'word' : 'word code',
+      x: b.x - 4,
+      y: b.y - 1,
+      width: b.width + 8,
+      height: b.height + 2,
+      rx: 4,
+      'data-text': key,
+    });
+  el(r, 'title', {}, ui(plainly(key) ? 'editText' : 'editCode'));
+  return r;
+}
+/** path にある値。{ ja, en } なら今の言語 */
+const valueAt = path => {
+  const v = path.reduce((x, k) => x[k], SOURCE);
+  return typeof v === 'string' ? v : v[getLang()];
+};
+/** テキストの場所に入力欄を重ねる。box は、重ねる相手 */
+function write(key, box, back) {
+  if (writing?.key === key) return;
+  finish(true);
+  const path = JSON.parse(key);
+  if (!plainly(key)) return send({ code: path });
+  const svg = box.ownerSVGElement,
+    r = box.getBoundingClientRect(),
+    look = getComputedStyle(box),
+    size = svg ? 14 * svg.getScreenCTM().a : parseFloat(look.fontSize),
+    area = node('textarea', 'write'),
+    was = valueAt(path);
+  Object.assign(area, { value: was, rows: 1, spellcheck: false });
+  area.setAttribute('aria-label', ui('editText'));
+  Object.assign(area.style, {
+    fontSize: size + 'px',
+    fontWeight: svg ? 600 : look.fontWeight,
+    textAlign: svg ? 'center' : 'left',
+  });
+  const fit = () => {
+    const long = Math.max(...area.value.split('\n').map(l => textWidth(l, size))),
+      w = Math.min(Math.max(long + 28, r.width + 12, 90), innerWidth - 16),
+      x = svg ? r.left + r.width / 2 - w / 2 : r.left - 8;
+    area.style.width = w + 'px';
+    area.style.left = scrollX + Math.max(8, Math.min(x, innerWidth - w - 8)) + 'px';
+    area.style.height = 'auto';
+    area.style.height = area.scrollHeight + 2 + 'px';
+    area.style.top = scrollY + r.top + r.height / 2 - Math.min(area.offsetHeight, r.height + 14) / 2 + 'px';
+  };
+  area.oninput = fit;
+  area.onblur = () => finish(true);
+  area.onkeydown = e => {
+    e.stopPropagation();
+    // 日本語の変換を確定する Enter では、確定しない
+    if (e.isComposing || e.keyCode === 229) return;
+    if (e.key !== 'Enter' && e.key !== 'Escape') return;
+    e.preventDefault();
+    finish(e.key === 'Enter');
+  };
+  document.body.append(area);
+  writing = { key, path, area, was, back };
+  fit();
+  area.focus({ preventScroll: true });
+  area.select();
+}
+/** 入力欄を閉じる。空にしたときは、図から選べなくなるので元に戻す */
+function finish(keep) {
+  if (!writing) return;
+  const { path, area, was, back } = writing,
+    value = area.value,
+    lang = getLang();
+  writing = null;
+  area.remove();
+  if (keep && value.trim() && value !== was) {
+    const last = path.at(-1),
+      owner = path.slice(0, -1).reduce((x, k) => x[k], SOURCE);
+    if (typeof owner[last] === 'string') owner[last] = value;
+    else owner[last][lang] = value;
+    // 章ごとの図では、タイトルと説明文だけが写しになっている
+    if (MODEL !== SOURCE && ['title', 'lead'].includes(last)) MODEL[last] = owner[last];
+    send({ text: { path, lang, value } });
+  }
+  draw();
+  if (back)
+    $('stage')
+      .querySelector(`[data-grip="${CSS.escape(back)}"]`)
+      ?.focus({ preventScroll: true });
+}
+// 1回目のクリックで描き直されるボタンもあるので、dblclick には頼らず、同じテキストへの2回のクリックを数える
+let clicked = { key: null, at: 0, x: 0, y: 0 };
+addEventListener(
+  'click',
+  e => {
+    const t = edit === 'on' && e.detail ? e.target.closest?.('[data-text]') : null;
+    if (!t) return;
+    const key = t.dataset.text,
+      near = Math.hypot(e.clientX - clicked.x, e.clientY - clicked.y) < 8;
+    if (clicked.key !== key || e.timeStamp - clicked.at > 500 || !near) {
+      clicked = { key, at: e.timeStamp, x: e.clientX, y: e.clientY };
+      return;
+    }
+    clicked = { key: null, at: 0, x: 0, y: 0 };
+    e.stopPropagation();
+    write(key, t);
+  },
+  true,
+);
+addEventListener('message', e => {
+  // 保存や終了の前に、入力中のテキストを確定する
+  if (e.data?.walkthroughSettle && e.source === parent && edit !== null) {
+    finish(true);
+    return send({ settled: true });
+  }
+  const s = e.data?.walkthroughState;
+  if (!s || e.source !== parent || edit === null || (s.edit === edit && s.undo === undoable)) return;
+  edit = s.edit;
+  undoable = s.undo;
+  if (edit !== 'on') {
+    halt?.();
+    finish(false);
+  }
+  draw();
+});
+
 /** つかむ所。エッジは線分ごとに、ノードは全体に重ねる */
 function grips(s) {
-  const g = el(s, 'g', { class: 'grips' }),
+  const free = inEditor(),
+    g = el(s, 'g', { class: `grips${free ? ' quiet' : ''}${adjusting ? ' hold' : ''}` }),
     grip = (tag, id, name, attrs) =>
       el(g, tag, { ...attrs, 'data-grip': id, tabindex: 0, role: 'button', 'aria-label': name }),
     name = k => tr(MODEL.nodes[k].label),
@@ -2252,7 +2585,17 @@ function grips(s) {
   }
   for (const k in MODEL.nodes) {
     const b = box(MODEL.nodes[k]);
-    grip('rect', `nodes:${k}`, ui('gripNode', name(k)), { x: b.x, y: b.y, width: b.w, height: b.h, rx: 8 });
+    const key = JSON.stringify(['nodes', k, 'label']);
+    grip('rect', `nodes:${k}`, ui('gripNode', name(k)), {
+      x: b.x,
+      y: b.y,
+      width: b.w,
+      height: b.h,
+      rx: 8,
+      'data-text': free ? key : null,
+    });
+    // ノードの全体でドラッグとダブルクリックを受け、枠はラベルに出す
+    if (free) frameOf(g, s.querySelector(`[data-name="${CSS.escape(k)}"]`), key).removeAttribute('data-text');
   }
 }
 /** つかんだものを [dx, dy] だけ動かしたレイアウト。動かせない位置なら null */
@@ -2269,15 +2612,24 @@ function moved(id, dx, dy, loose) {
   guide = at.guide ?? null;
   return moveNode(MODEL, BASE, layout, k, at.x, at.y);
 }
-const turn = id => {
+/** ダブルクリックと Enter。エッジはルートを変え、ノードは編集欄の中ならラベルを直す */
+const turn = (id, byKey) => {
   const [g, k] = id.split(':');
   if (g === 'edges') settle(turnEdge(MODEL, BASE, layout, k));
+  else if (edit === 'on')
+    write(
+      JSON.stringify(['nodes', k, 'label']),
+      $('stage').querySelector(`[data-name="${CSS.escape(k)}"]`),
+      byKey && id,
+    );
 };
 let tapped = { id: null, at: 0 };
 $('stage').addEventListener('pointerdown', e => {
   const t = e.target.closest?.('[data-grip]');
-  if (!t || e.button) return;
+  if (!t || e.button || (inEditor() && !adjusting && e.pointerType === 'touch')) return;
   e.preventDefault();
+  // 入力欄を開いていたら、それを確定するだけにする。確定すると図が描き直され、つかんだものが入れ替わる
+  if (writing) return finish(true);
   t.focus({ preventScroll: true });
   const stage = $('stage'),
     id = t.dataset.grip,
@@ -2288,6 +2640,7 @@ $('stage').addEventListener('pointerdown', e => {
     dragging = false,
     due = false;
   stage.setPointerCapture(e.pointerId);
+  halt = () => end({ pointerId: e.pointerId, type: 'pointercancel' });
   const move = v => {
     if (v.pointerId !== e.pointerId || (!dragging && Math.hypot(v.clientX - start[0], v.clientY - start[1]) < 4))
       return;
@@ -2308,7 +2661,7 @@ $('stage').addEventListener('pointerdown', e => {
     if (v.pointerId !== e.pointerId) return;
     stage.removeEventListener('pointermove', move);
     for (const x of ['pointerup', 'pointercancel']) stage.removeEventListener(x, end);
-    frozen = guide = null;
+    frozen = guide = halt = null;
     if (dragging) return settle(v.type === 'pointerup' ? next : null);
     if (tapped.id === id && v.timeStamp - tapped.at < 450) {
       tapped = { id: null, at: 0 };
@@ -2322,7 +2675,7 @@ $('stage').addEventListener('pointerdown', e => {
 $('stage').addEventListener(
   'touchstart',
   e => {
-    if (e.target.closest?.('[data-grip]')) e.preventDefault();
+    if (e.target.closest?.('[data-grip]') && (adjusting || !inEditor())) e.preventDefault();
   },
   { passive: false },
 );
@@ -2335,7 +2688,7 @@ $('stage').addEventListener('keydown', e => {
       got = moved(id, d[0] * u, d[1] * u, true);
     guide = null;
     settle(got);
-  } else if (e.key === 'Enter' || e.key === ' ') turn(id);
+  } else if (e.key === 'Enter' || (e.key === ' ' && id.startsWith('edges'))) turn(id, true);
   else return;
   e.preventDefault();
   e.stopPropagation();

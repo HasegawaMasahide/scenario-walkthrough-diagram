@@ -44,6 +44,10 @@ dt{color:var(--sub)}dd{margin:0}.bad{color:var(--danger)}
 .adjust textarea{display:block;width:100%;margin:8px 0 0;padding:8px 10px;font:12px/1.6 ui-monospace,Consolas,Menlo,monospace;color:var(--ink);background:var(--card);border:1px solid var(--rule);border-radius:8px;resize:vertical}
 .grips [data-grip]{touch-action:none;outline:0}.grips path{fill:none;stroke:transparent;stroke-width:16;pointer-events:stroke}.grips rect{fill:transparent;stroke:var(--f0);stroke-dasharray:3 3;cursor:move}.grips .ns{cursor:ns-resize}.grips .ew{cursor:ew-resize}
 .grips path:hover,.grips path:focus-visible{stroke:var(--f0);stroke-opacity:.3}.grips rect:hover,.grips rect:focus-visible{stroke-width:2.5;stroke-dasharray:none}.grips circle{fill:var(--bg);stroke:var(--f0);stroke-width:1.5;pointer-events:none}.grips .guide{stroke:var(--f0);stroke-width:1;pointer-events:none}
+[data-text]:not(rect):hover{outline:1px dashed var(--f0);outline-offset:3px;border-radius:4px}[data-text]:not(rect,button){cursor:text}
+.words rect,.grips .word{fill:transparent;stroke:transparent;stroke-width:1;stroke-dasharray:3 2;cursor:text}.words rect:hover,.grips rect:is(:hover,:focus)+.word{stroke:var(--f0)}.words .code{cursor:pointer}.words .code:hover,.grips rect:is(:hover,:focus)+.word.code{stroke:var(--sub)}.grips .word{pointer-events:none}
+.quiet rect[data-grip]{stroke:transparent}.quiet rect[data-grip]:is(:hover,:focus){stroke:var(--f0);stroke-width:1.5}.quiet circle{opacity:0}.quiet path:is(:hover,:focus-visible)+circle{opacity:1}.quiet:not(.hold) [data-grip]{touch-action:auto}
+.write{position:absolute;z-index:1;margin:0;padding:4px 7px;font-family:inherit;line-height:1.4;color:var(--ink);background:var(--card);border:2px solid var(--f0);border-radius:8px;resize:none;overflow:hidden}.write:focus{outline:0}
 @media print{button,.adjust{display:none}}
 </style>
 </head>

@@ -390,6 +390,8 @@ class LocalFigure extends Figure {
     this.chat.words();
   }
   lock(on) {
+    this.paused = ended ? 'ended' : on ? 'busy' : null;
+    this.sync();
     this.area.readOnly = on;
     this.locked.hidden = !on;
     this.reset.disabled = on || this.model.src === this.model.original;
@@ -511,7 +513,7 @@ class Chat {
   }
   async send(text) {
     if (!text.trim() || busy || !agent) return;
-    if (!(await file.flush())) return;
+    if (!(await settle())) return;
     const r = await call('POST', 'chat', { text, state: this.figure.state(), model: this.model.value || null }).catch(
       () => ({ status: 0 }),
     );
@@ -627,7 +629,7 @@ class Chat {
     const b = make('button', { type: 'button', disabled: busy || ended }, say().undo);
     let sure = false;
     b.onclick = async () => {
-      if (!(await file.flush())) return;
+      if (!(await settle())) return;
       const r = await call('POST', 'undo', { id: e.id, force: sure });
       if (r.status === 409 && !r.busy) {
         sure = true;
@@ -654,6 +656,11 @@ class Chat {
   }
 }
 
+/** 図で入力中の分も含めて、保存し終えるまで待つ */
+async function settle() {
+  await figure.settle();
+  return file.flush();
+}
 function words() {
   document.documentElement.lang = lang;
   $('html').textContent = say().html;
@@ -669,7 +676,7 @@ function work(on) {
   if (!on && figure.last) figure.tell(figure.last);
 }
 $('html').onclick = async () => {
-  if (!(await file.flush())) return;
+  if (!(await settle())) return;
   const html = await figure.html();
   if (!html) return status('bad', say().htmlBad);
   const r = await call('POST', 'html', { html }).catch(() => ({}));
@@ -678,7 +685,7 @@ $('html').onclick = async () => {
 
 // サーバーを終わらせる。起動したエージェントは、プロセスが終わったことと、その出力を読んで、元の会話を続けられる
 $('quit').onclick = async () => {
-  if (await file.flush()) await call('POST', 'quit').catch(() => {});
+  if (await settle()) await call('POST', 'quit').catch(() => {});
 };
 
 const hear = {

@@ -14,6 +14,20 @@ const MODEL = (() => {
     return select(SOURCE, PICK);
   }
 })();
+/** モデルの中の場所。図に出ているテキストを、モデルのどの値に書き戻すかを決める */
+const where = {
+  chapter: key => {
+    const i = (SOURCE.chapters ?? []).findIndex(c => c.id === (params.get('chapter') ?? PICK.chapter));
+    return MODEL !== SOURCE && SOURCE.chapters?.[i]?.[key] != null ? ['chapters', i, key] : [key];
+  },
+  scenario: (sc, ...rest) => ['scenarios', SOURCE.scenarios.indexOf(sc), ...rest],
+  task: (f, ...rest) => where.scenario(sc, sc.flows && sc.flows === sc.tasks ? 'flows' : 'tasks', f, ...rest),
+  step: (f, i, key) => where.task(f, 'steps', i, key),
+  stepName: (f, i) => where.step(f, i, sc.tasks[f].steps[i].name == null ? 'text' : 'name'),
+  column: (c, i) => (c.label == null ? ['nodes', c.node, 'label'] : where.scenario(sc, 'participants', i, 'label')),
+};
+/** 図の上で編集できるテキストの印。編集できないときは付けない */
+const tag = path => (edit === 'on' ? JSON.stringify(path) : null);
 const $ = id => document.getElementById(id),
   NS = 'http://www.w3.org/2000/svg',
   viewName = v => ui(v === 'graph' ? MODEL.type : 'sequence'),
@@ -34,6 +48,16 @@ let adjusting = false,
   layout = { nodes: {}, edges: {} },
   frozen = null,
   guide = null;
+// 編集欄の中の図だけが受け取る、編集の状態。null：編集欄のない画面。closed：編集欄を閉じている。on：図の上で編集できる。
+// busy：エージェントの作業中。errors：コードにエラーがある。wait：コードが先に変わった。ended：サーバーが終わった
+// Editing state, sent only to a diagram inside an editor. null means there is no editor
+let edit = PICK.edit ?? null,
+  undoable = false,
+  writing = null, // 編集中のテキスト
+  halt = null; // ドラッグをやめさせる関数
+const coarse = matchMedia('(any-pointer: coarse)').matches,
+  inEditor = () => edit !== null && edit !== 'closed',
+  send = walkthroughEdit => parent.postMessage({ walkthroughEdit }, '*');
 const BASE = baseOf(MODEL),
   past = [],
   live = !!PICK.live || params.has('live');
@@ -203,7 +227,8 @@ function drawGraph(r, o) {
     touched.forEach(n => doneN.add(n));
   }
   // サブラベルかロールがあるときは、進める前は全体を見せ、進めたら使わない部分を薄くする
-  const all0 = adjusting || (detailed && !(o ? o.items : hist).length),
+  const bold = adjusting && !inEditor(),
+    all0 = bold || (detailed && !(o ? o.items : hist).length),
     faded = detailed ? 0.45 : 0.3,
     using = o ? o.roles : inUse(MODEL, sc, r);
   const groups = frames(MODEL);
@@ -212,7 +237,7 @@ function drawGraph(r, o) {
     ...groups,
     ...Object.keys(MODEL.edges).flatMap(k => route(MODEL, k).pts.map(p => ({ x: p[0], y: p[1], w: 0, h: 0 }))),
   ];
-  const room = adjusting ? 40 : 0,
+  const room = bold ? 40 : 0,
     x0 = Math.min(...all.map(b => b.x)) - 24 - room,
     y0 = Math.min(...all.map(b => b.y)) - 30 - room,
     x1 = Math.max(...all.map(b => b.x + b.w)) + 24 + room,
@@ -240,6 +265,7 @@ function drawGraph(r, o) {
         x: g.x + 12,
         y: g.y + 18,
         style: st && (st.text || st.bold) ? ink({ text: st.text, bold: st.bold }) : null,
+        'data-text': tag(['groups', g.index, 'label']),
       },
       tr(g.label),
     );
@@ -385,7 +411,7 @@ function drawGraph(r, o) {
     if (sub.length + roles.length) {
       const top = roles.length ? b.y + 21 : n.y - (sub.length * 16 + (two ? 18 : 0)) / 2 + 5,
         y0 = top + sub.length * 16 + 9;
-      el(g, 'text', { class: 'b', x: n.x, y: top, 'text-anchor': 'middle', style: name }, tr(n.label));
+      el(g, 'text', { class: 'b', x: n.x, y: top, 'text-anchor': 'middle', style: name, 'data-name': k }, tr(n.label));
       sub.forEach((t, i) =>
         el(
           g,
@@ -439,7 +465,12 @@ function drawGraph(r, o) {
       if (down.has(k)) stopped();
       continue;
     }
-    el(g, 'text', { class: 'b', x: n.x, y: n.y + (two ? -4 : 5), 'text-anchor': 'middle', style: name }, tr(n.label));
+    el(
+      g,
+      'text',
+      { class: 'b', x: n.x, y: n.y + (two ? -4 : 5), 'text-anchor': 'middle', style: name, 'data-name': k },
+      tr(n.label),
+    );
     if (two)
       el(
         g,
@@ -472,6 +503,7 @@ function drawGraph(r, o) {
               y: l.y,
               'text-anchor': l.anchor,
               style: `fill:${l.fail ? 'var(--danger)' : st && !multi ? (st.text ?? 'var(--ink)') : color(l.f)}`,
+              'data-text': l.i == null ? null : tag(where.step(l.f, l.i, 'text')),
             },
             l.text,
           ),
@@ -499,6 +531,7 @@ function drawGraph(r, o) {
             y: g.label.y,
             'text-anchor': g.label.anchor,
             style: `fill:${st && !multi && !c.step.fail ? (st.text ?? 'var(--ink)') : tone}`,
+            'data-text': tag(where.step(i, c.i, 'text')),
           },
           c.text,
         ),
@@ -620,7 +653,14 @@ function drawSequence(r, o) {
     el(
       s,
       'text',
-      { class: 'b', x: X(i), y: v ? 25 : 34, 'text-anchor': 'middle', style: st?.text ? `fill:${st.text}` : null },
+      {
+        class: 'b',
+        x: X(i),
+        y: v ? 25 : 34,
+        'text-anchor': 'middle',
+        style: st?.text ? `fill:${st.text}` : null,
+        'data-text': tag(where.column(c, i)),
+      },
       tr(c.label ?? MODEL.nodes[c.node].label),
     );
     if (v)
@@ -690,6 +730,7 @@ function drawSequence(r, o) {
           y: Y(k) - (now ? 8 : 6),
           'text-anchor': 'middle',
           opacity: pale,
+          'data-text': tag(where.step(l.f, l.i, 'text')),
           style:
             st && !multi && !l.step.fail
               ? now
@@ -712,17 +753,34 @@ const multiTask = () => sc.tasks.length > 1,
     e.append(...kids);
     return e;
   };
+/** 編集できる印を付けたテキスト。編集できないときは、ただの文 */
+const word = (text, path) => {
+  const key = text && tag(path);
+  return key ? mark(node('span', '', text), key) : (text ?? '');
+};
+const mark = (e, key) => {
+  if (key) {
+    e.dataset.text = key;
+    e.title = ui(plainly(key) ? 'editText' : 'editCode');
+  } else {
+    delete e.dataset.text;
+    e.removeAttribute('title');
+  }
+  return e;
+};
 function draw() {
   const focus = document.activeElement,
     host = focus?.closest?.('#scenarios,#modes,#views,#langs,#adjust,#panel,#tools'),
     grip = focus?.dataset?.grip,
-    at = host ? [...host.querySelectorAll('button,input')].indexOf(focus) : -1;
+    place = host ? [...host.querySelectorAll('button,input')].indexOf(focus) : -1;
   ['stage', 'scenarios', 'modes', 'views', 'langs', 'adjust', 'panel', 'tools', 'info'].forEach(i =>
     $(i).replaceChildren(),
   );
   document.documentElement.lang = getLang();
   document.title = $('title').textContent = tr(MODEL.title);
   $('lead').textContent = tr(MODEL.lead) ?? '';
+  mark($('title'), tag(where.chapter('title')));
+  mark($('lead'), MODEL.lead == null ? null : tag(where.chapter('lead')));
   if (LANGS.length > 1)
     toggle(
       $('langs'),
@@ -736,17 +794,20 @@ function draw() {
     );
   if (MODEL.scenarios.length > 1)
     MODEL.scenarios.forEach(x =>
-      btn(
-        $('scenarios'),
-        tr(x.name),
-        () => {
-          pick(x);
-          draw();
-        },
-        x === sc,
+      mark(
+        btn(
+          $('scenarios'),
+          tr(x.name),
+          () => {
+            pick(x);
+            draw();
+          },
+          x === sc,
+        ),
+        tag(where.scenario(x, 'name')),
       ),
     );
-  else $('scenarios').append(node('strong', '', tr(sc.name)));
+  else $('scenarios').append(mark(node('strong', '', tr(sc.name)), tag(where.scenario(sc, 'name'))));
   segmented(
     $('modes'),
     ui('display'),
@@ -770,13 +831,14 @@ function draw() {
     );
   (mode === 'step' ? drawSteps : drawTogether)();
   keys();
-  if (view === 'graph') adjuster();
+  if (inEditor()) editor();
+  else if (view === 'graph') adjuster();
   if (grip)
     (
       $('stage').querySelector(`[data-grip="${CSS.escape(grip)}"]`) ??
       $('stage').querySelector(`[data-grip^="${CSS.escape(grip.split(':').slice(0, 2).join(':'))}"]`)
     )?.focus({ preventScroll: true });
-  if (at >= 0) host.querySelectorAll('button,input')[at]?.focus();
+  if (place >= 0) host.querySelectorAll('button,input')[place]?.focus();
   report();
 }
 const say = keys => {
@@ -797,7 +859,7 @@ const afterText = x => {
 function lane(f, i) {
   const d = node('section', 'lane'),
     hd = node('header'),
-    nm = node('span', '', multiTask() ? ui('named', f.id, tr(f.name)) : tr(f.name)),
+    nm = node('span', '', multiTask() ? ui('named', f.id, '') : '', word(tr(f.name), where.task(i, 'name'))),
     ol = node('ol');
   if (multiTask()) nm.style.color = color(i);
   hd.append(nm);
@@ -854,7 +916,9 @@ function drawSteps() {
           node(
             'li',
             k === r.counts[i] - 1 ? 'did cur' : k < r.counts[i] ? 'did' : '',
-            `${f.id}${k + 1} ${stepName(x)}${afterText(x)}`,
+            `${f.id}${k + 1} `,
+            word(stepName(x), where.stepName(i, k)),
+            afterText(x),
           ),
         ),
       );
@@ -926,8 +990,12 @@ function drawTogether() {
       const key = `${i}:${k}`,
         name = stepName(x),
         t = texts.get(key),
-        line = `${refOf(sc, i, k)} ${name}${t && t !== name ? ui('detail', t) : ''}${afterText(x)}`;
-      if (!mine) return ol.append(node('li', 'on', line));
+        line = [
+          `${refOf(sc, i, k)} `,
+          word(name, where.stepName(i, k)),
+          `${t && t !== name ? ui('detail', t) : ''}${afterText(x)}`,
+        ];
+      if (!mine) return ol.append(node('li', 'on', ...line));
       const box = node('input');
       box.type = 'checkbox';
       box.checked = mine.has(key);
@@ -935,7 +1003,7 @@ function drawTogether() {
         box.checked ? mine.add(key) : mine.delete(key);
         draw();
       };
-      ol.append(node('li', box.checked ? 'on' : '', node('label', '', box, line)));
+      ol.append(node('li', box.checked ? 'on' : '', node('label', '', box, ...line)));
     });
   });
   if (mine) {
@@ -1012,6 +1080,8 @@ function report() {
           lang: told,
           layout,
           adjust: adjusting,
+          edit,
+          undo: undoable,
         },
       },
       '*',
@@ -1086,9 +1156,175 @@ function adjuster() {
     });
   p.append(Object.assign(node('p', '', ui('adjustKeep')), { style: 'margin:8px 0 0' }), area);
 }
+// ---- 編集欄の中の図。モードを切り替えずに、動かすのもテキストを直すのも、いつでもできる / Inside an editor
+/** 図の下の案内と、つかむ所 */
+function editor() {
+  const p = $('adjust'),
+    row = node('div', 'row'),
+    graph = view === 'graph',
+    svg = $('stage').firstChild;
+  if (edit === 'busy' || edit === 'errors')
+    return p.append(node('p', '', ui(edit === 'busy' ? 'editBusy' : 'editErrors')));
+  if (edit === 'ended') return;
+  if (edit === 'on') {
+    if (graph) grips(svg);
+    words(svg);
+  }
+  p.append(node('p', '', ui(graph ? 'editHelp' : 'editHelpText')), row);
+  // 指で触る画面では、ノードの上でもスクロールできるように、動かすときだけ切り替える
+  if (graph && coarse)
+    btn(row, ui(adjusting ? 'adjustEnd' : 'adjust'), () => {
+      adjusting = !adjusting;
+      draw();
+    });
+  btn(row, ui('editUndo'), () => send({ undo: true })).disabled = edit !== 'on' || !undoable;
+}
+/** そのまま書かれた文字列か。関数や変数なら、書き戻す先が1つに決まらない */
+const plainly = key => {
+  const known = `${getLang()} ${key}`;
+  if (!plainly.memo.has(known)) plainly.memo.set(known, !!TEXTS().text(JSON.parse(key), getLang()));
+  return plainly.memo.get(known);
+};
+plainly.memo = new Map();
+let texts = null;
+/** この画面のもとになったモデルの文章 */
+const modelText = () => {
+  const from = PAGE.indexOf('const SOURCE = (');
+  return PAGE.slice(from, PAGE.indexOf('\nconst PICK = ', from));
+};
+const TEXTS = () => (texts ??= outline(modelText()));
+/** 図の中の編集できるテキストに、枠を重ねる。エッジの線より手前に置き、線の上のダブルクリックと分ける */
+function words(s) {
+  const g = el(s, 'g', { class: 'words' });
+  for (const t of s.querySelectorAll('text[data-text]')) frameOf(g, t, t.dataset.text);
+}
+function frameOf(g, t, key) {
+  const b = t.getBBox(),
+    r = el(g, 'rect', {
+      class: plainly(key) ? 'word' : 'word code',
+      x: b.x - 4,
+      y: b.y - 1,
+      width: b.width + 8,
+      height: b.height + 2,
+      rx: 4,
+      'data-text': key,
+    });
+  el(r, 'title', {}, ui(plainly(key) ? 'editText' : 'editCode'));
+  return r;
+}
+/** path にある値。{ ja, en } なら今の言語 */
+const valueAt = path => {
+  const v = path.reduce((x, k) => x[k], SOURCE);
+  return typeof v === 'string' ? v : v[getLang()];
+};
+/** テキストの場所に入力欄を重ねる。box は、重ねる相手 */
+function write(key, box, back) {
+  if (writing?.key === key) return;
+  finish(true);
+  const path = JSON.parse(key);
+  if (!plainly(key)) return send({ code: path });
+  const svg = box.ownerSVGElement,
+    r = box.getBoundingClientRect(),
+    look = getComputedStyle(box),
+    size = svg ? 14 * svg.getScreenCTM().a : parseFloat(look.fontSize),
+    area = node('textarea', 'write'),
+    was = valueAt(path);
+  Object.assign(area, { value: was, rows: 1, spellcheck: false });
+  area.setAttribute('aria-label', ui('editText'));
+  Object.assign(area.style, {
+    fontSize: size + 'px',
+    fontWeight: svg ? 600 : look.fontWeight,
+    textAlign: svg ? 'center' : 'left',
+  });
+  const fit = () => {
+    const long = Math.max(...area.value.split('\n').map(l => textWidth(l, size))),
+      w = Math.min(Math.max(long + 28, r.width + 12, 90), innerWidth - 16),
+      x = svg ? r.left + r.width / 2 - w / 2 : r.left - 8;
+    area.style.width = w + 'px';
+    area.style.left = scrollX + Math.max(8, Math.min(x, innerWidth - w - 8)) + 'px';
+    area.style.height = 'auto';
+    area.style.height = area.scrollHeight + 2 + 'px';
+    area.style.top = scrollY + r.top + r.height / 2 - Math.min(area.offsetHeight, r.height + 14) / 2 + 'px';
+  };
+  area.oninput = fit;
+  area.onblur = () => finish(true);
+  area.onkeydown = e => {
+    e.stopPropagation();
+    // 日本語の変換を確定する Enter では、確定しない
+    if (e.isComposing || e.keyCode === 229) return;
+    if (e.key !== 'Enter' && e.key !== 'Escape') return;
+    e.preventDefault();
+    finish(e.key === 'Enter');
+  };
+  document.body.append(area);
+  writing = { key, path, area, was, back };
+  fit();
+  area.focus({ preventScroll: true });
+  area.select();
+}
+/** 入力欄を閉じる。空にしたときは、図から選べなくなるので元に戻す */
+function finish(keep) {
+  if (!writing) return;
+  const { path, area, was, back } = writing,
+    value = area.value,
+    lang = getLang();
+  writing = null;
+  area.remove();
+  if (keep && value.trim() && value !== was) {
+    const last = path.at(-1),
+      owner = path.slice(0, -1).reduce((x, k) => x[k], SOURCE);
+    if (typeof owner[last] === 'string') owner[last] = value;
+    else owner[last][lang] = value;
+    // 章ごとの図では、タイトルと説明文だけが写しになっている
+    if (MODEL !== SOURCE && ['title', 'lead'].includes(last)) MODEL[last] = owner[last];
+    send({ text: { path, lang, value } });
+  }
+  draw();
+  if (back)
+    $('stage')
+      .querySelector(`[data-grip="${CSS.escape(back)}"]`)
+      ?.focus({ preventScroll: true });
+}
+// 1回目のクリックで描き直されるボタンもあるので、dblclick には頼らず、同じテキストへの2回のクリックを数える
+let clicked = { key: null, at: 0, x: 0, y: 0 };
+addEventListener(
+  'click',
+  e => {
+    const t = edit === 'on' && e.detail ? e.target.closest?.('[data-text]') : null;
+    if (!t) return;
+    const key = t.dataset.text,
+      near = Math.hypot(e.clientX - clicked.x, e.clientY - clicked.y) < 8;
+    if (clicked.key !== key || e.timeStamp - clicked.at > 500 || !near) {
+      clicked = { key, at: e.timeStamp, x: e.clientX, y: e.clientY };
+      return;
+    }
+    clicked = { key: null, at: 0, x: 0, y: 0 };
+    e.stopPropagation();
+    write(key, t);
+  },
+  true,
+);
+addEventListener('message', e => {
+  // 保存や終了の前に、入力中のテキストを確定する
+  if (e.data?.walkthroughSettle && e.source === parent && edit !== null) {
+    finish(true);
+    return send({ settled: true });
+  }
+  const s = e.data?.walkthroughState;
+  if (!s || e.source !== parent || edit === null || (s.edit === edit && s.undo === undoable)) return;
+  edit = s.edit;
+  undoable = s.undo;
+  if (edit !== 'on') {
+    halt?.();
+    finish(false);
+  }
+  draw();
+});
+
 /** つかむ所。エッジは線分ごとに、ノードは全体に重ねる */
 function grips(s) {
-  const g = el(s, 'g', { class: 'grips' }),
+  const free = inEditor(),
+    g = el(s, 'g', { class: `grips${free ? ' quiet' : ''}${adjusting ? ' hold' : ''}` }),
     grip = (tag, id, name, attrs) =>
       el(g, tag, { ...attrs, 'data-grip': id, tabindex: 0, role: 'button', 'aria-label': name }),
     name = k => tr(MODEL.nodes[k].label),
@@ -1111,7 +1347,17 @@ function grips(s) {
   }
   for (const k in MODEL.nodes) {
     const b = box(MODEL.nodes[k]);
-    grip('rect', `nodes:${k}`, ui('gripNode', name(k)), { x: b.x, y: b.y, width: b.w, height: b.h, rx: 8 });
+    const key = JSON.stringify(['nodes', k, 'label']);
+    grip('rect', `nodes:${k}`, ui('gripNode', name(k)), {
+      x: b.x,
+      y: b.y,
+      width: b.w,
+      height: b.h,
+      rx: 8,
+      'data-text': free ? key : null,
+    });
+    // ノードの全体でドラッグとダブルクリックを受け、枠はラベルに出す
+    if (free) frameOf(g, s.querySelector(`[data-name="${CSS.escape(k)}"]`), key).removeAttribute('data-text');
   }
 }
 /** つかんだものを [dx, dy] だけ動かしたレイアウト。動かせない位置なら null */
@@ -1128,15 +1374,24 @@ function moved(id, dx, dy, loose) {
   guide = at.guide ?? null;
   return moveNode(MODEL, BASE, layout, k, at.x, at.y);
 }
-const turn = id => {
+/** ダブルクリックと Enter。エッジはルートを変え、ノードは編集欄の中ならラベルを直す */
+const turn = (id, byKey) => {
   const [g, k] = id.split(':');
   if (g === 'edges') settle(turnEdge(MODEL, BASE, layout, k));
+  else if (edit === 'on')
+    write(
+      JSON.stringify(['nodes', k, 'label']),
+      $('stage').querySelector(`[data-name="${CSS.escape(k)}"]`),
+      byKey && id,
+    );
 };
 let tapped = { id: null, at: 0 };
 $('stage').addEventListener('pointerdown', e => {
   const t = e.target.closest?.('[data-grip]');
-  if (!t || e.button) return;
+  if (!t || e.button || (inEditor() && !adjusting && e.pointerType === 'touch')) return;
   e.preventDefault();
+  // 入力欄を開いていたら、それを確定するだけにする。確定すると図が描き直され、つかんだものが入れ替わる
+  if (writing) return finish(true);
   t.focus({ preventScroll: true });
   const stage = $('stage'),
     id = t.dataset.grip,
@@ -1147,6 +1402,7 @@ $('stage').addEventListener('pointerdown', e => {
     dragging = false,
     due = false;
   stage.setPointerCapture(e.pointerId);
+  halt = () => end({ pointerId: e.pointerId, type: 'pointercancel' });
   const move = v => {
     if (v.pointerId !== e.pointerId || (!dragging && Math.hypot(v.clientX - start[0], v.clientY - start[1]) < 4))
       return;
@@ -1167,7 +1423,7 @@ $('stage').addEventListener('pointerdown', e => {
     if (v.pointerId !== e.pointerId) return;
     stage.removeEventListener('pointermove', move);
     for (const x of ['pointerup', 'pointercancel']) stage.removeEventListener(x, end);
-    frozen = guide = null;
+    frozen = guide = halt = null;
     if (dragging) return settle(v.type === 'pointerup' ? next : null);
     if (tapped.id === id && v.timeStamp - tapped.at < 450) {
       tapped = { id: null, at: 0 };
@@ -1181,7 +1437,7 @@ $('stage').addEventListener('pointerdown', e => {
 $('stage').addEventListener(
   'touchstart',
   e => {
-    if (e.target.closest?.('[data-grip]')) e.preventDefault();
+    if (e.target.closest?.('[data-grip]') && (adjusting || !inEditor())) e.preventDefault();
   },
   { passive: false },
 );
@@ -1194,7 +1450,7 @@ $('stage').addEventListener('keydown', e => {
       got = moved(id, d[0] * u, d[1] * u, true);
     guide = null;
     settle(got);
-  } else if (e.key === 'Enter' || e.key === ' ') turn(id);
+  } else if (e.key === 'Enter' || (e.key === ' ' && id.startsWith('edges'))) turn(id, true);
   else return;
   e.preventDefault();
   e.stopPropagation();

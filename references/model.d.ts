@@ -3,8 +3,8 @@
  * Format of a model. A model file has no import and writes one Model with export default.
  * ノード、エッジ、タスクなどの呼び方は terms.md にある / The terms are defined in terms.en.md
  *
- * nodes と edges は、変数や関数を使わずに値を直接書く。画面の「レイアウトを調整」が x、y、route、shift、at を書き戻せる
- * Write nodes and edges as plain literals, so that Adjust layout can write x, y, route, shift, and at back
+ * nodes と edges は、変数や関数を使わずに値を直接書く。画面の「レイアウトを調整」が x、y、route、shift、at を、ライブエディターがテキストも書き戻せる
+ * Write nodes and edges as plain literals, so that Adjust layout can write x, y, route, shift, and at back, and the live editor the texts
  */
 
 /** テキスト。1言語なら文字列、日英なら { ja, en } / Text. A string for one language, or { ja, en } for both */

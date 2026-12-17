@@ -58,6 +58,7 @@
 ## このリポジトリを直すとき
 
 - `docs/kit.js`、`docs/editor.js`、`docs/editor.css`、`docs/*.html`（`index.html` の本文を除く）は生成物なので、手で直さない。`assets/` か `examples/` を変えたら `node scripts/site.mjs` を実行し、できた差分も一緒にコミットする。
+- `assets/` のプログラムは、まとめて1つのスクリプトとしてHTMLに埋め込む。`import` は取り除かれるので、一番外側の名前をほかのファイルと重ねない。
 - 外部パッケージを足さない。Node.jsだけで動くことが、導入の手軽さを支えている。
 - 文言は日本語と英語の両方を直す（`README.md` と `README.en.md`、`references/*.md` と `*.en.md`、`assets/i18n.mjs`、`assets/messages.mjs`）。
 - 用語は `references/terms.md` に合わせる。

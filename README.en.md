@@ -133,7 +133,7 @@ In general, the agent in the chat can read the folder you run the command in, th
 
 ![Asking the agent for a change from the chat (the conversation is a sample)](docs/local-editor.en.png)
 
-The left side switches between a chat with your agent, the code, and the check results. On the right you can drag nodes and edges.
+The left side switches between a chat with your agent, the code, and the check results. On the right you can drag nodes and edges and double-click a text to edit it.
 Every change goes to the same file, and the diagram and the check results follow right away. You can undo each of the agent's changes.
 If the file does not exist, you start from a small template. Describe the diagram you want in the chat.
 
@@ -150,6 +150,7 @@ What each one needs, the versions that were checked, and how their permissions d
 ## What the diagrams can do
 
 - [Adjust the layout](references/guide.en.md#adjust-the-layout): drag nodes and edges
+- [Edit on the diagram](references/guide.en.md#edit-on-the-diagram): change a text in place in the live editor
 - [Show steps together](references/guide.en.md#show-steps-together): put every step of a scenario, or the ones you select, in one picture
 - [Roles](references/guide.en.md#roles-inside-the-nodes): write the number of servers, the middleware, and the jobs inside a node
 - [Match an existing diagram](references/guide.en.md#match-the-colors-and-groups-of-an-existing-diagram): use its colors, dashes, legend, and nested groups

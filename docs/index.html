@@ -53,14 +53,14 @@ p{margin:8px 0 16px;max-width:46em}a{color:var(--accent)}
 <div class="figure" data-model="order-status" data-page="order-status.html" data-title="注文の状態遷移 / Order status"></div>
 
 <h2 id="editor"><span data-l="ja">自分で書いてみる</span><span data-l="en">Write your own</span></h2>
-<p data-l="ja">小さなモデルから始められます。書き換えると、図とチェック結果が変わります。まず、<code>exclusive</code>の行の先頭にある<code>//</code>を消してみてください。不整合が0通りになります。「レイアウトを調整」でノードを動かすと、コードの<code>x</code>と<code>y</code>も変わります。書式は<a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/model.d.ts">model.d.ts</a>に、ノードやタスクなどの呼び方は<a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/terms.md">用語</a>にあります。</p>
-<p data-l="en">Start from a small model. The diagram and the check results follow your changes. First, remove the <code>//</code> in front of <code>exclusive</code>, and the number of inconsistent orders drops to 0. When you move a node with Adjust layout, <code>x</code> and <code>y</code> in the code change too. The format is in <a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/model.d.ts">model.d.ts</a>, and words such as node and task are defined in the <a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/terms.en.md">terms</a>.</p>
+<p data-l="ja">小さなモデルから始められます。書き換えると、図とチェック結果が変わります。まず、<code>exclusive</code>の行の先頭にある<code>//</code>を消してみてください。不整合が0通りになります。図のノードをドラッグすると、コードの<code>x</code>と<code>y</code>も変わります。テキストはダブルクリックで直せます。書式は<a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/model.d.ts">model.d.ts</a>に、ノードやタスクなどの呼び方は<a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/terms.md">用語</a>にあります。</p>
+<p data-l="en">Start from a small model. The diagram and the check results follow your changes. First, remove the <code>//</code> in front of <code>exclusive</code>, and the number of inconsistent orders drops to 0. When you drag a node in the diagram, <code>x</code> and <code>y</code> in the code change too. Double-click a text to edit it. The format is in <a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/model.d.ts">model.d.ts</a>, and words such as node and task are defined in the <a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/terms.en.md">terms</a>.</p>
 <p data-l="ja">書いた内容はサーバーに送られず、このブラウザに保存されます。スキルを入れれば、手元のファイルを同じ画面で開き、AIエージェントと話しながら直せます（<a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram#手元で話しながら直す">使い方</a>）。</p>
 <p data-l="en">What you write is not sent to a server. It is kept in this browser. With the skill installed, you can open a file on your machine in the same kind of editor and change it while talking to your AI agent (<a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/README.en.md#edit-on-your-machine-while-talking-to-your-agent">how to</a>).</p>
 <div class="figure" data-model="stock" data-title="自分で書いてみる / Write your own"></div>
 </main>
-<script src="kit.js?v=89b66ccf"></script>
-<script src="editor.js?v=15e8fe50"></script>
+<script src="kit.js?v=b68afc23"></script>
+<script src="editor.js?v=f346c35b"></script>
 <script>
 const root = document.documentElement, button = document.getElementById('lang'), asked = new URLSearchParams(location.search).get('lang');
 let lang = ['ja', 'en'].includes(asked) ? asked : (navigator.languages ?? []).some(l => l.startsWith('ja')) ? 'ja' : 'en';
