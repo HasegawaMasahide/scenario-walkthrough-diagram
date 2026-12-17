@@ -28,27 +28,29 @@ These are the names for the parts of a diagram. The documents, the page, the che
 | Term | 日本語 | Model | Meaning | Also called |
 |---|---|---|---|---|
 | **scenario** | シナリオ | `scenarios` | One story on the diagram, such as the normal case or an outage | case |
-| **flow** | 流れ | `flows` | Work with a fixed internal order, such as one request or one worker. Named `A`, `B`, and so on | thread, lane |
-| **step** | ステップ | `steps` | One move in a flow: one message or one transition. Referred to by number, such as `A3` | |
+| **task** | タスク | `tasks` | Work with a fixed internal order, such as one request or one worker. Named `A`, `B`, and so on. Not a to-do or an ECS task | flow, thread, lane |
+| **step** | ステップ | `steps` | One move in a task: one message or one transition. Referred to by number, such as `A3` | |
 | **text** | テキスト | `text` | A few words for what a step does, shown next to the edge | |
 | **notes** | 補足 | `info` | Conditions or sources of a step, shown outside the diagram | |
-| **order** | 順序 | `startAt`, `presets` | The steps of all flows in one sequence, such as `A1 → B1 → A2` | interleaving |
-| **range** | 区間 | `'A3-A4'` | Consecutive steps of one flow | |
-| **dependency** | 依存 | `after` | Cannot continue until a step of another flow is done | |
-| **exclusion** | 排他 | `exclusive` | Cannot continue while another flow is inside a range | lock |
+| **order** | 順序 | `startAt`, `presets` | The steps of all tasks in one sequence, such as `A1 → B1 → A2` | interleaving |
+| **range** | 区間 | `'A3-A4'` | Consecutive steps of one task | |
+| **dependency** | 依存 | `after` | Cannot continue until a step of another task is done | |
+| **exclusion** | 排他 | `exclusive` | Cannot continue while another task is inside a range | lock |
 | **wait** | 待ち合わせ | | A dependency or an exclusion | synchronization |
-| **interruption** | 割り込み | `watch` | A step of another flow that runs in the middle of a range | |
+| **interruption** | 割り込み | `watch` | A step of another task that runs in the middle of a range | |
 | **result** | 結果 | `result` | What is true after the last step | outcome |
 | **inconsistent** | 不整合 | `bad` | A wrong result | failure |
 
 ## How it is shown
+
+![An overlay with four steps selected](../docs/terms-overlay.en.png)
 
 | Term | 日本語 | Model | Meaning | Also called |
 |---|---|---|---|---|
 | **kind of diagram** | 図の種類 | `type`, `views` | Architecture, state, or sequence | view |
 | **display mode** | 表示モード | `display` | How many steps you see at once: Step by step, All, or Selected | |
 | **overlay** | オーバーレイ | | Several steps shown together, as in All and Selected | |
-| **current step** | 現在のステップ | | The step each flow advanced to last | |
+| **current step** | 現在のステップ | | The step each task advanced to last | |
 | **highlight** | ハイライト | | The color around styled edges and nodes that marks the current step | band |
 | **chapter** | 章 | `chapters` | Scenarios and headings for one part of a document. Chapters share the diagram | |
 

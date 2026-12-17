@@ -1,7 +1,7 @@
 /**
  * モデルの書式。モデルファイルは import を使わず、export default で Model を1つ書く。
  * Format of a model. A model file has no import and writes one Model with export default.
- * ノード、エッジ、流れなどの呼び方は terms.md にある / The terms are defined in terms.en.md
+ * ノード、エッジ、タスクなどの呼び方は terms.md にある / The terms are defined in terms.en.md
  *
  * nodes と edges は、変数や関数を使わずに値を直接書く。画面の「レイアウトを調整」が x、y、route、shift、at を書き戻せる
  * Write nodes and edges as plain literals, so that Adjust layout can write x, y, route, shift, and at back
@@ -98,8 +98,8 @@ export interface Node {
   /** サブラベル。名前の下に常に出す。台数やミドルウェアなど。\n で改行できる。行ごとに見た目を変えるときは配列にする / Sublabel, always shown under the name, such as the number of servers. Break lines with \n, or use an array to style each row */
   sub?: Text | Row[];
   /**
-   * ノードの中に常に出すロール。キーは、エッジ・流れ・ステップの roles から指す。使っている間は色が付く
-   * Roles always listed in the node. Edges, flows and steps point to the keys. A role is colored while it is in use
+   * ノードの中に常に出すロール。キーは、エッジ・タスク・ステップの roles から指す。使っている間は色が付く
+   * Roles always listed in the node. Edges, tasks and steps point to the keys. A role is colored while it is in use
    */
   roles?: Record<string, Row>;
   /** end：終了状態。角を丸くする / end: final state, drawn with round ends */
@@ -132,7 +132,7 @@ export interface Edge {
   shift?: [number, number];
   /** テキストを置く線分の番号。0から数える / Index of the segment that carries the text, from 0 */
   labelOn?: number;
-  /** テキストを置く側を固定する。流れが1本のときに使う / Fixes the side of the text. For a single flow */
+  /** テキストを置く側を固定する。タスクが1つのときに使う / Fixes the side of the text. For a single task */
   labelSide?: 'above' | 'below' | 'left' | 'right';
   /** テキストの位置の微調整 [横, 縦] / Fine adjustment of the text [x, y] */
   labelShift?: [number, number];
@@ -145,16 +145,17 @@ export interface Scenario<State = any> {
   name: Text;
   init?: () => State;
   /**
-   * 1本なら「前へ」「次へ」で進める。2〜4本なら流れごとのボタンで進める
-   * One flow gets Back and Next. Two to four flows get a button each
+   * 1つなら「前へ」「次へ」で進める。2〜4つならタスクごとのボタンで進める
+   * One task gets Back and Next. Two to four tasks get a button each
+   * 以前のキー flows と、participants の flow も読める / The former keys, flows and flow in participants, still work
    */
-  flows: Flow<State>[];
+  tasks: Task<State>[];
   /** 同時に入れない区間の組。例：[['A3-A4', 'B2']] / Ranges that must not overlap */
   exclusive?: [string, string][];
   /** 停止しているノード / Nodes that are down */
   down?: string[];
   /**
-   * ノードの中に出す値。シーケンス図で列を分けたときは 'api:A' のように流れを付けて指定できる
+   * ノードの中に出す値。シーケンス図で列を分けたときは 'api:A' のようにタスクを付けて指定できる
    * Values shown inside nodes. If a node is split in the sequence diagram, use a key such as 'api:A'
    */
   show?: (s: State) => Record<string, Text>;
@@ -171,10 +172,10 @@ export interface Scenario<State = any> {
    */
   result?: (s: State, end: boolean) => { text: Text; bad?: boolean };
   /**
-   * シーケンス図の列の順。同じノードを流れごとに分けるときは flow を付ける
-   * Order of the sequence columns. Add flow to split one node between flows
+   * シーケンス図の列の順。同じノードをタスクごとに分けるときは task を付ける
+   * Order of the sequence columns. Add task to split one node between tasks
    */
-  participants?: (string | { node: string; flow?: string; label?: Text })[];
+  participants?: (string | { node: string; task?: string; label?: Text })[];
   /** 開いたときの位置。例：'A1 A2 B1' / Where the scenario opens */
   startAt?: string;
   /**
@@ -186,20 +187,20 @@ export interface Scenario<State = any> {
   presets?: { name: Text; order: string }[];
 }
 
-export interface Flow<State = any> {
+export interface Task<State = any> {
   /** A、B のような短い英字。ステップは A1、A2 と呼ぶ / Short letters such as A. Steps are then A1, A2 */
   id: string;
   name: Text;
   /** 最初にいるノード。省略時は最初のステップの出発点 / Starting node. Default: where the first step starts */
   start?: string;
-  /** この流れで使うロール。エッジの指定より優先する / Roles used by this flow. Overrides the edge */
+  /** このタスクで使うロール。エッジの指定より優先する / Roles used by this task. Overrides the edge */
   roles?: Record<string, string | null>;
   steps: Step<State>[];
 }
 
 export interface Step<State = any> {
   edge: string;
-  /** このステップで使うロール。流れとエッジの指定より優先する。値によって変わるときは関数にする / Roles used by this step. Overrides the flow and the edge. Use a function when it depends on the state */
+  /** このステップで使うロール。タスクとエッジの指定より優先する。値によって変わるときは関数にする / Roles used by this step. Overrides the task and the edge. Use a function when it depends on the state */
   roles?: Record<string, string | null | ((s: State) => string | null)>;
   /** 応答のように、エッジを逆向きに通る。状態遷移図では使えない / Follows the edge backwards, like a response. Not for state diagrams */
   back?: boolean;

@@ -4,13 +4,13 @@
 
 A skill for Claude Code that turns a state, architecture, or sequence diagram into a single HTML page. You pick a scenario, and the page highlights one step at a time.
 
-Concurrent work is split into flows that you advance separately. The skill also runs through every possible order, finds the ones that give a wrong result, and tells you which ranges to make exclusive.
+Concurrent work is split into tasks that you advance separately. The skill also runs through every possible order, finds the ones that give a wrong result, and tells you which ranges to make exclusive.
 
 **[Try the live demo](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=en)** | **[Write one in your browser](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=en#editor)**
 
 ![Replaying a race between a read and an update on the architecture diagram](docs/system.en.png)
 
-The thinking behind it is in [references/concept.en.md](references/concept.en.md). Words such as node, edge, and flow are defined in [references/terms.en.md](references/terms.en.md).
+The thinking behind it is in [references/concept.en.md](references/concept.en.md). Words such as node, edge, and task are defined in [references/terms.en.md](references/terms.en.md).
 
 ## Install
 
@@ -74,10 +74,10 @@ The switch above the diagram changes how much you see. It works in architecture,
 | Show | You see | Good for |
 |---|---|---|
 | Step by step | The current step | Following what happens in order |
-| All | Every step of the scenario | Seeing the whole flow, printing, or taking a screenshot |
+| All | Every step of the scenario | Seeing the whole process, printing, or taking a screenshot |
 | Selected | The steps you pick in the list | Explaining how separate steps relate in one picture |
 
-With All and Selected, each edge carries a number such as `A3`. Where the text would overlap a node, only the number is shown, and the list below has the text. Values inside nodes become the change made by the steps shown, such as `¥100 → ¥120`. Values and texts depend on the order of execution, so the order you advanced in Step by step is used, and the remaining steps are added from the first flow.
+With All and Selected, each edge carries a number such as `A3`. Where the text would overlap a node, only the number is shown, and the list below has the text. Values inside nodes become the change made by the steps shown, such as `¥100 → ¥120`. Values and texts depend on the order of execution, so the order you advanced in Step by step is used, and the remaining steps are added from the first task.
 
 To open a scenario this way, set `display` on it or use the URL.
 
@@ -101,7 +101,7 @@ edges: {
 },
 ```
 
-When the same edge uses different roles, override them with `roles` on a flow or a step. For a node that the edge only passes through, such as a load balancer, use `via` on the edge.
+When the same edge uses different roles, override them with `roles` on a task or a step. For a node that the edge only passes through, such as a load balancer, use `via` on the edge.
 
 ## Match the colors and groups of an existing diagram
 

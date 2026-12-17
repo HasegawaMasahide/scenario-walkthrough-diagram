@@ -57,7 +57,7 @@ export default {
       id: 'post',
       name: { ja: '写真を投稿する', en: 'Post a photo' },
       init: () => ({ posts: 0, jobs: 0, photo: false, thumb: false, seen: null }),
-      flows: [
+      tasks: [
         { id: 'A', name: { ja: '投稿の受付', en: 'Accept the post' }, steps: [
           { edge: 'bf', text: { ja: '写真を置く', en: 'Upload photo' }, do: s => { s.photo = true; } },
           { edge: 'bw', text: { ja: '投稿を送る', en: 'Send the post' } },
@@ -88,7 +88,7 @@ export default {
       name: { ja: 'ワーカーが止まっている', en: 'The worker is down' },
       init: () => ({ posts: 0, jobs: 0, photo: false }),
       down: ['worker'],
-      flows: [{ id: 'A', name: { ja: '投稿の受付', en: 'Accept the post' }, steps: [
+      tasks: [{ id: 'A', name: { ja: '投稿の受付', en: 'Accept the post' }, steps: [
         { edge: 'bf', text: { ja: '写真を置く', en: 'Upload photo' }, do: s => { s.photo = true; } },
         { edge: 'bw', text: { ja: '投稿を送る', en: 'Send the post' } },
         { edge: 'wa', text: { ja: '投稿を登録する', en: 'Register the post' } },
@@ -110,8 +110,8 @@ export default {
     {
       id: 'list',
       name: { ja: '一覧を見る', en: 'View the list' },
-      // 同じエッジを通るが、使うロールが違う。流れの roles で上書きする / Same edges, different roles. The flow overrides them
-      flows: [{ id: 'A', name: { ja: '一覧の表示', en: 'Show the list' }, roles: { web: 'list', api: 'list' }, steps: [
+      // 同じエッジを通るが、使うロールが違う。タスクの roles で上書きする / Same edges, different roles. The task overrides them
+      tasks: [{ id: 'A', name: { ja: '一覧の表示', en: 'Show the list' }, roles: { web: 'list', api: 'list' }, steps: [
         { edge: 'bw', text: { ja: '一覧を開く', en: 'Open the list' } },
         { edge: 'wa', text: { ja: '一覧を求める', en: 'Get the list' } },
         { edge: 'ad', back: true, text: { ja: '投稿を読む', en: 'Read posts' } },

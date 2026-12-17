@@ -21,7 +21,7 @@ export default {
       init: () => ({ stock: 2, sold: 0, a: null, b: null }),
       // 次の行の先頭の // を消すと、A と B が互いの途中に割り込めなくなる
       // exclusive: [['A1-A2', 'B1-B2']],
-      flows: [
+      tasks: [
         { id: 'A', name: '窓口Aで販売', steps: [
           { edge: 'a', back: true, name: '在庫を読む',
             do: s => { s.a = s.stock; }, text: s => `残り${s.a}個` },

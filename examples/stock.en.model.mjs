@@ -22,7 +22,7 @@ export default {
       init: () => ({ stock: 2, sold: 0, a: null, b: null }),
       // Remove the // from the next line so that A and B cannot interrupt each other
       // exclusive: [['A1-A2', 'B1-B2']],
-      flows: [
+      tasks: [
         { id: 'A', name: 'Sell at shop A', steps: [
           { edge: 'a', back: true, name: 'Read the stock',
             do: s => { s.a = s.stock; }, text: s => `${s.a} left` },

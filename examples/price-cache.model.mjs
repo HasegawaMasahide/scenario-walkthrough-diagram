@@ -39,7 +39,7 @@ export default {
       id: 'race',
       name: { ja: '閲覧と更新が競合', en: 'Read races with update' },
       init: () => ({ db: 100, redis: null, held: null }),
-      flows: [
+      tasks: [
         { id: 'A', name: { ja: '商品を閲覧', en: 'View the product' }, steps: [
           { edge: 'ba', text: { ja: '商品を要求する', en: 'Request product' } },
           { edge: 'ar', back: true, name: { ja: 'キャッシュを見る', en: 'Look in the cache' }, text: { ja: '「なし」を返す', en: 'Cache miss' } },
@@ -55,11 +55,11 @@ export default {
         ] },
       ],
       participants: [
-        { node: 'browser', flow: 'A', label: { ja: 'ブラウザA', en: 'Browser A' } },
-        { node: 'api', flow: 'A', label: { ja: 'API（A）', en: 'API (A)' } },
+        { node: 'browser', task: 'A', label: { ja: 'ブラウザA', en: 'Browser A' } },
+        { node: 'api', task: 'A', label: { ja: 'API（A）', en: 'API (A)' } },
         'redis', 'db',
-        { node: 'api', flow: 'B', label: { ja: 'API（B）', en: 'API (B)' } },
-        { node: 'browser', flow: 'B', label: { ja: 'ブラウザB', en: 'Browser B' } },
+        { node: 'api', task: 'B', label: { ja: 'API（B）', en: 'API (B)' } },
+        { node: 'browser', task: 'B', label: { ja: 'ブラウザB', en: 'Browser B' } },
       ],
       show: s => ({
         db: { ja: `${s.db}円`, en: `¥${s.db}` },
@@ -82,7 +82,7 @@ export default {
       id: 'worker',
       name: { ja: '注文とワーカー', en: 'Order and worker' },
       init: () => ({ order: false, jobs: 0, first: null }),
-      flows: [
+      tasks: [
         { id: 'A', name: { ja: '注文の受付', en: 'Accept the order' }, steps: [
           { edge: 'ba', text: { ja: '注文を送信する', en: 'Send order' } },
           { edge: 'ad', text: { ja: '注文を書き込む', en: 'Save the order' }, do: s => { s.order = true; } },

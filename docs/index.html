@@ -76,13 +76,13 @@ html[lang=ja] [data-l=en],html[lang=en] [data-l=ja]{display:none}
 <div class="figure" data-model="order-status" data-page="order-status.html" data-title="注文の状態遷移 / Order status"></div>
 
 <h2 id="editor"><span data-l="ja">自分で書いてみる</span><span data-l="en">Write your own</span></h2>
-<p data-l="ja">小さなモデルから始められます。書き換えると、図とチェック結果が変わります。まず、<code>exclusive</code>の行の先頭にある<code>//</code>を消してみてください。不整合が0通りになります。「レイアウトを調整」でノードを動かすと、コードの<code>x</code>と<code>y</code>も変わります。書式は<a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/model.d.ts">model.d.ts</a>に、ノードや流れなどの呼び方は<a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/terms.md">用語</a>にあります。</p>
-<p data-l="en">Start from a small model. The diagram and the check results follow your changes. First, remove the <code>//</code> in front of <code>exclusive</code>, and the number of inconsistent orders drops to 0. When you move a node with Adjust layout, <code>x</code> and <code>y</code> in the code change too. The format is in <a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/model.d.ts">model.d.ts</a>, and words such as node and flow are defined in the <a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/terms.en.md">terms</a>.</p>
+<p data-l="ja">小さなモデルから始められます。書き換えると、図とチェック結果が変わります。まず、<code>exclusive</code>の行の先頭にある<code>//</code>を消してみてください。不整合が0通りになります。「レイアウトを調整」でノードを動かすと、コードの<code>x</code>と<code>y</code>も変わります。書式は<a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/model.d.ts">model.d.ts</a>に、ノードやタスクなどの呼び方は<a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/terms.md">用語</a>にあります。</p>
+<p data-l="en">Start from a small model. The diagram and the check results follow your changes. First, remove the <code>//</code> in front of <code>exclusive</code>, and the number of inconsistent orders drops to 0. When you move a node with Adjust layout, <code>x</code> and <code>y</code> in the code change too. The format is in <a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/model.d.ts">model.d.ts</a>, and words such as node and task are defined in the <a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/terms.en.md">terms</a>.</p>
 <p data-l="ja">書いた内容はサーバーに送られず、このブラウザに保存されます。</p>
 <p data-l="en">What you write is not sent to a server. It is kept in this browser.</p>
 <div class="figure" data-model="stock" data-title="自分で書いてみる / Write your own"></div>
 </main>
-<script src="kit.js?v=2b443af1"></script>
+<script src="kit.js?v=deb2c469"></script>
 <script src="editor.js?v=cee5461c"></script>
 <script>
 const root = document.documentElement, button = document.getElementById('lang'), asked = new URLSearchParams(location.search).get('lang');
