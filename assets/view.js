@@ -5,6 +5,12 @@ let sc, hist = [], view = views[0];
 const color = f => `var(--f${f % 4})`;
 const el = (parent, tag, attrs = {}, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) if (attrs[k] != null) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; parent.appendChild(e); return e; };
 const btn = (parent, text, on, pressed) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.onclick = on; if (pressed != null) b.setAttribute('aria-pressed', pressed); parent.appendChild(b); return b; };
+// 2択の切り替え。どこを押しても反対側になるので、同じ位置を押すだけで見比べられる / Two-way toggle: pressing anywhere flips it
+const toggle = (parent, group, options, now, set) => {
+  const next = options.find(o => o.value !== now), cur = options.find(o => o.value === now), b = btn(parent, '', () => { set(next.value); draw(); });
+  b.className = 'toggle'; b.setAttribute('aria-label', ui('toggle', group, cur.text, next.text));
+  options.forEach(o => { const s = document.createElement('span'); s.textContent = o.text; if (o.lang) s.lang = o.lang; if (o === cur) s.className = 'on'; b.appendChild(s); });
+};
 const canvas = (w, h, title, x = 0, y = 0) => { const s = el($('stage'), 'svg', { viewBox: `${x} ${y} ${w} ${h}`, role: 'img', 'aria-label': title }); s.style.maxWidth = w * 1.35 + 'px'; const d = el(s, 'defs'); const m = el(d, 'marker', { id: 'arw', viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 12, markerHeight: 12, markerUnits: 'userSpaceOnUse', orient: 'auto-start-reverse' }); el(m, 'path', { d: 'M2 1L8 5L2 9', fill: 'none', stroke: 'context-stroke', 'stroke-width': 1.6 }); return s; };
 const halo = t => { t.setAttribute('style', (t.getAttribute('style') ?? '') + ';paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round'); return t; };
 
@@ -88,10 +94,9 @@ function draw() {
   const r = replay(sc, hist), multi = sc.flows.length > 1, last = r.log.at(-1), end = sc.flows.every((f, i) => r.counts[i] === f.steps.length);
   ['stage', 'scenarios', 'views', 'langs', 'panel', 'tools', 'info'].forEach(i => $(i).replaceChildren());
   document.documentElement.lang = getLang(); document.title = $('title').textContent = tr(MODEL.title); $('lead').textContent = tr(MODEL.lead) ?? '';
-  $('views').setAttribute('aria-label', ui('views')); $('langs').setAttribute('aria-label', ui('language'));
-  if (LANGS.length > 1) LANGS.forEach(l => { btn($('langs'), UI[l].langName, () => { setLang(l); draw(); }, l === getLang()).lang = l; });
+  if (LANGS.length > 1) toggle($('langs'), ui('language'), LANGS.map(l => ({ value: l, text: UI[l].langName, lang: l })), getLang(), setLang);
   MODEL.scenarios.forEach(x => btn($('scenarios'), tr(x.name), () => { pick(x); draw(); }, x === sc));
-  if (views.length > 1) views.forEach(v => btn($('views'), viewName(v), () => { view = v; draw(); }, v === view));
+  if (views.length > 1) toggle($('views'), ui('views'), views.map(v => ({ value: v, text: viewName(v) })), view, v => { view = v; });
   (view === 'graph' ? drawGraph : drawSequence)(r);
   const asy = Object.values(MODEL.edges).some(e => e.async);
   const waits = sc.exclusive || sc.flows.some(f => f.steps.some(x => x.after));

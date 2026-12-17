@@ -64,7 +64,7 @@ The price example can be described as a missing exclusion. Make the range in the
 
 ## Which diagram shows what
 
-The same data can produce several kinds of diagram. Switching between them keeps your position.
+The same data can produce several kinds of diagram. Switching between them keeps your position. The switch is a single toggle, so pressing the same spot flips back and forth and you can compare two diagrams of the same moment without moving the mouse.
 
 | Diagram | One step is | Easy to see | Hard to see |
 |---|---|---|---|
