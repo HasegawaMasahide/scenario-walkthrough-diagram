@@ -12,14 +12,14 @@
 
    ```sh
    # Codex、Gemini CLI、GitHub Copilot、Cursor、OpenCode（1つのプロジェクトだけなら、その中の .agents/skills/ に置く）
-   git clone https://github.com/HasegawaMasahide/scenario-walkthrough-diagram ~/.agents/skills/scenario-walkthrough-diagram
+   git clone https://github.com/HasegawaMasahide/scenario-walkthrough-diagram "$HOME/.agents/skills/scenario-walkthrough-diagram"
 
    # Claude Codeのプラグインとして入れる
    claude plugin marketplace add HasegawaMasahide/scenario-walkthrough-diagram
    claude plugin install scenario-walkthrough-diagram@hasegawamasahide
 
    # Claude Codeのスキルのフォルダに直接置く（1つのプロジェクトだけなら、その中の .claude/skills/ に置く）
-   git clone https://github.com/HasegawaMasahide/scenario-walkthrough-diagram ~/.claude/skills/scenario-walkthrough-diagram
+   git clone https://github.com/HasegawaMasahide/scenario-walkthrough-diagram "$HOME/.claude/skills/scenario-walkthrough-diagram"
    ```
 
    ほかのエージェントでは、そのエージェントの文書でスキルの置き場所を確かめ、そこに `git clone` する。
@@ -31,7 +31,7 @@
    ```sh
    node scripts/walkthrough.mjs check examples/price-cache.model.mjs
    ```
-4. 入れた場所と、次に開くセッションから使えることを伝える。例として「注文処理の状態遷移図を作って」のような頼み方を1つ添える。
+4. 入れた場所と、次に開くセッションから使えることを伝える。例として「注文処理の状態遷移図を作って」のような頼み方と、READMEの「クイックスタート」にあるライブエディターの開き方を、入れた場所に合わせて添える。
 
 更新は、置いたフォルダでの `git pull`。プラグインなら `claude plugin update scenario-walkthrough-diagram@hasegawamasahide`。
 外すときは、フォルダの削除。プラグインなら `claude plugin uninstall scenario-walkthrough-diagram@hasegawamasahide`。フォルダの中に利用者が作ったモデルやHTMLがないか、消す前に確かめる。

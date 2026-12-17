@@ -6,12 +6,16 @@ This page is a demo with a live editor that runs in the browser. To install the 
 
 Install for Codex, Gemini CLI, GitHub Copilot, Cursor, or OpenCode:
 
-    git clone https://github.com/HasegawaMasahide/scenario-walkthrough-diagram ~/.agents/skills/scenario-walkthrough-diagram
+    git clone https://github.com/HasegawaMasahide/scenario-walkthrough-diagram "$HOME/.agents/skills/scenario-walkthrough-diagram"
 
 Install in Claude Code:
 
     claude plugin marketplace add HasegawaMasahide/scenario-walkthrough-diagram
     claude plugin install scenario-walkthrough-diagram@hasegawamasahide
+
+Open the live editor. Run it in the folder where the model should be kept. A missing file starts from a template:
+
+    node "$HOME/.agents/skills/scenario-walkthrough-diagram/scripts/walkthrough.mjs" edit order.model.mjs
 
 ## Docs
 
