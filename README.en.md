@@ -101,6 +101,7 @@ If the file does not exist, you start from a small template. Describe the diagra
 The chat uses Claude Code (the `claude` command) on your machine. If you made the diagram in Claude Code, ask it to "open this in the live editor", and the chat continues from that session. The longer that session is, the more each request uses.
 
 - Claude can only write to the model file you opened. It cannot run commands.
+- The code in a model runs only inside the browser sandbox here. `check` and `build`, on the other hand, run the model directly in Node.js. If you do not know where a model came from, look at it here or on the demo page first.
 - The server can only be reached from this computer. Apart from what goes to Claude when you use the chat, your model is not sent anywhere.
 - This has only been tested on Linux with Chromium. There is code for Windows, but it has not been tried yet.
 

@@ -41,6 +41,19 @@ function highlight(src) {
 const save = (name, text, type) => { const a = make('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
 const store = { key: n => `scenario-walkthrough:${n}`, get(n) { try { return localStorage.getItem(this.key(n)); } catch { return null; } }, set(n, v) { try { v == null ? localStorage.removeItem(this.key(n)) : localStorage.setItem(this.key(n), v); } catch {} } };
 
+/** モデルの文章をサンドボックスの中でチェックする。動かなかったときも、errors に理由を入れて返す */
+async function examine(key, src, opt, t) {
+  if (!KIT.wrapModel(src)) return { errors: [t.format] };
+  const r = await runner(key, KIT.checker(KIT.files, src, opt));
+  if (r.timeout) return { errors: [t.timeout] };
+  // モデルは2行目から始まる。スタックの一番上がモデルの中なら、その行を示す
+  const where = x => { const n = (x?.line ?? +(x?.stack?.match(/:(\d+):\d+\)?\s*$/m)?.[1] ?? 0)) - 1; return n >= 1 && n <= src.split('\n').length ? n : null; };
+  const at = where(r.crash ?? r.result), point = m => (at ? t.line(at) : '') + m.replace(/^Uncaught /, '');
+  if (r.crash) return { errors: [point(r.crash.message)], line: at };
+  if (at && r.result.errors.length) r.result.errors[0] = point(r.result.errors[0]);
+  return { ...r.result, line: r.result.errors.length ? at : null };
+}
+
 const EMPTY = JSON.stringify({ nodes: {}, edges: {} });
 /** 同じモデルを使う図は、1つの Model を共有する。どれかで編集すると、すべてに反映する */
 class Model {
@@ -102,19 +115,10 @@ class Figure {
 
   // ---- チェックして、動いたら図を差し替える
   async run() {
-    const src = this.model.src, t = this.t, turn = this.turn = (this.turn ?? 0) + 1;
-    if (!KIT.wrapModel(src)) return this.tell({ errors: [t.format] });
-    const r = await runner(this.model.name + (this.pick.chapter ?? ''), KIT.checker(KIT.files, src, { lang: this.lang, pick: this.pick }));
+    const src = this.model.src, turn = this.turn = (this.turn ?? 0) + 1, r = await examine(this.model.name + (this.pick.chapter ?? ''), src, { lang: this.lang, pick: this.pick }, this.t);
     if (turn !== this.turn) return;
-    if (r.timeout) return this.tell({ errors: [t.timeout] });
-    // モデルは2行目から始まる。スタックの一番上がモデルの中なら、その行を示す
-    const where = x => { const n = (x?.line ?? +(x?.stack?.match(/:(\d+):\d+\)?\s*$/m)?.[1] ?? 0)) - 1; return n >= 1 && n <= src.split('\n').length ? n : null; };
-    const at = where(r.crash ?? r.result), point = m => (at ? t.line(at) : '') + m.replace(/^Uncaught /, '');
-    if (r.crash) return this.tell({ errors: [point(r.crash.message)], line: at });
-    if (at && r.result.errors.length) r.result.errors[0] = point(r.result.errors[0]);
-    this.tell({ ...r.result, line: r.result.errors.length ? at : null });
-    if (r.result.errors.length) return;
-    this.good = { src, title: r.result.title, langs: r.result.langs }; this.saveHtml.disabled = false; if (this.quiet !== src) this.render(); this.quiet = null;
+    this.tell(r); if (r.errors.length) return;
+    this.good = { src, title: r.title, langs: r.langs }; this.saveHtml.disabled = false; if (this.quiet !== src) this.render(); this.quiet = null;
   }
   render() {
     const g = this.good, frame = make('iframe', { srcdoc: KIT.compose(KIT.files, g.src, { title: g.title, lang: this.lang, pick: { ...this.pick, lang: this.lang, live: true, ...(this.at ? { at: this.at } : {}) } }) });

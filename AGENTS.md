@@ -51,6 +51,7 @@
 - 用語は `references/terms.md` に合わせる。
 - 例は架空の題材にする。実在のシステムや顧客の名前、URLを書かない。
 - `scripts/agent.mjs` の権限を広げない。会話欄から書き換えられるのはモデルのファイルだけで、コマンドは実行できない、とREADMEで約束している。
+- `scripts/edit.mjs` と `scripts/agent.mjs` で、モデルを `import` しない。モデルはJavaScriptなので、エージェントが書いたコードがそのまま手元で動いてしまう。確かめるのも組み立てるのも、画面のサンドボックスで行う。
 - `assets/template.html` と `assets/view.js` を直すときは、`SKILL.md` の「見せ方の決まり」を崩さない。
 
 直したら、次が全部通ることを確かめる。

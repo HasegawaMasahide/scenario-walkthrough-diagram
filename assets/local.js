@@ -2,7 +2,7 @@
 // The local live editor. Edits a model file on this machine and talks to the agent from the chat
 const SAY = {
   ja: {
-    chat: '会話', codeTab: 'コード', check: 'チェック', saving: '保存中…', saved: '保存済み', held: '未保存', lost: 'サーバーとつながっていない。端末で動いているか確かめる', html: 'HTMLを書き出す', wrote: f => `${f} に書き出した`, htmlBad: 'エラーがあるので書き出せない。「チェック」を見る',
+    chat: '会話', codeTab: 'コード', check: 'チェック', saving: '保存中…', saved: '保存済み', held: '未保存', lost: 'サーバーとつながっていない。端末で動いているか確かめる', stray: 'このURLでは開けない。端末に出たURLを開き直す', html: 'HTMLを書き出す', wrote: f => `${f} に書き出した`, htmlBad: 'エラーがあるので書き出せない。「チェック」を見る',
     conflict: '同じファイルが、別のところでも変わった', theirs: 'ファイルの内容に替える', mine: '画面の内容で上書きする', send: '送る', stop: '止める', place: '図について頼む、聞く', placeBusy: 'Claudeが作業している間は送れない', name: 'メッセージ', size: '会話欄と図の幅を変える',
     none: 'claude コマンドが見つからないので、会話は使えません。コードの編集とチェックはできます。', hint: '作りたい図や、直したいところを書いてください。Claudeがモデルのファイルを書き換えると、右の図が変わります。', resumed: 'これまでの会話を引き継いでいます。',
     tries: ['注文処理の状態遷移図に作り替えて。決済の再試行と、上限でのキャンセルを見たい', 'サーバーの1つが止まったときのシナリオを足して', 'この図で不整合が起きる理由と、防ぎ方を教えて'],
@@ -10,7 +10,7 @@ const SAY = {
     view: (s, v, o) => `表示中 / On screen: シナリオ「${s}」、${v}、進んだ順序 ${o || 'なし'}`, result: 'チェック結果 / Check results',
   },
   en: {
-    chat: 'Chat', codeTab: 'Code', check: 'Checks', saving: 'Saving…', saved: 'Saved', held: 'Not saved', lost: 'Not connected to the server. Check that it is still running in the terminal', html: 'Write HTML', wrote: f => `Wrote ${f}`, htmlBad: 'There are errors, so the HTML was not written. See Checks',
+    chat: 'Chat', codeTab: 'Code', check: 'Checks', saving: 'Saving…', saved: 'Saved', held: 'Not saved', lost: 'Not connected to the server. Check that it is still running in the terminal', stray: 'This address does not work by itself. Open the URL shown in the terminal', html: 'Write HTML', wrote: f => `Wrote ${f}`, htmlBad: 'There are errors, so the HTML was not written. See Checks',
     conflict: 'The same file was also changed somewhere else', theirs: 'Use the file', mine: 'Overwrite with this page', send: 'Send', stop: 'Stop', place: 'Ask for a change, or ask about the diagram', placeBusy: 'Claude is working. Wait to send the next message', name: 'Message', size: 'Resize the chat and the diagram',
     none: 'The claude command was not found, so the chat is off. You can still edit the code and check it.', hint: 'Describe the diagram you want, or what to change. When Claude edits the model file, the diagram on the right follows.', resumed: 'This continues your earlier session.',
     tries: ['Turn this into a state diagram for order processing, with payment retries and a cancel at the limit', 'Add a scenario where one of the servers is down', 'Explain why this diagram can end up inconsistent, and how to prevent it'],
@@ -18,12 +18,14 @@ const SAY = {
     view: (s, v, o) => `On screen: scenario "${s}", ${v}, order so far ${o || 'none'}`, result: 'Check results',
   },
 };
-const $ = id => document.getElementById(id), key = new URLSearchParams(location.hash.slice(1)).get('k') ?? '';
+const $ = id => document.getElementById(id);
+// 鍵をURLに残すと、サンドボックスの中の図からも document.baseURI で見えてしまう。受け取ったら消し、読み込み直しに備えてこのタブだけに覚える
+const key = (() => { const given = new URLSearchParams(location.hash.slice(1)).get('k'), name = 'walkthrough:key'; try { if (given) sessionStorage.setItem(name, given); } catch {} if (given) history.replaceState(null, '', location.pathname + location.search); try { return given ?? sessionStorage.getItem(name) ?? ''; } catch { return given ?? ''; } })();
 const call = async (method, path, data) => { const r = await fetch(`/api/${path}`, { method, headers: { 'x-key': key, ...(data ? { 'content-type': 'application/json' } : {}) }, body: data && JSON.stringify(data) }); return { status: r.status, ...(await r.json().catch(() => ({}))) }; };
-let lang = 'ja', figure, file, busy = false, agent = null, resumed = false, online = true;
+let lang = 'ja', figure, file, busy = false, agent = null, resumed = false, online = true, stray = false;
 const say = () => SAY[lang];
 
-function status(kind, text) { const s = $('saved'); s.className = kind === 'bad' ? 'bad' : ''; s.textContent = text ?? (online ? (file?.clash ? say().held : file?.src === file?.saved ? say().saved : say().saving) : say().lost); if (!online) s.className = 'bad'; }
+function status(kind, text) { const s = $('saved'); s.className = kind === 'bad' ? 'bad' : ''; s.textContent = text ?? (online ? (file?.clash ? say().held : file?.src === file?.saved ? say().saved : say().saving) : stray ? say().stray : say().lost); if (!online) s.className = 'bad'; }
 function notice(text, ...buttons) { $('notice').hidden = !text; $('notice').replaceChildren(...(text ? [make('span', {}, text), ...buttons.map(([label, run]) => make('button', { type: 'button', onclick: () => { notice(null); run(); } }, label))] : [])); }
 
 /** 手元のファイルとつながったモデル。書き換えると、少し待って保存する */
@@ -76,10 +78,20 @@ class LocalFigure extends Figure {
   lock(on) { this.area.readOnly = on; this.locked.hidden = !on; this.reset.disabled = on || this.model.src === this.model.original; }
   /** エージェントに渡す、いまの画面の状態 */
   state() {
-    const s = say(), r = this.last, at = this.at, sc = r?.scenarios?.[at?.scenario ?? r?.shown?.[0] ?? 0]; if (!r) return '';
-    const lines = [s.view(sc?.name ?? '', [at?.view, at?.display].filter(Boolean).join(' / '), at?.order), s.result + ':', ...r.errors.map(e => `[エラー/error] ${e}`), ...(r.warns ?? []).map(w => `[警告/warning] ${w}`)];
-    if (!r.errors.length) for (const x of r.scenarios ?? []) if (x.multi) lines.push(`${x.name}: ${this.t.count(String(x.total), String(x.bad))}`, ...x.outcomes.map(o => `  ${o.bad ? '×' : '○'} ${o.text} (${this.t.times(String(o.count))}) ${o.order}`));
+    const r = this.last, at = this.at, sc = r?.scenarios?.[at?.scenario ?? r?.shown?.[0] ?? 0];
+    return r ? `${say().view(sc?.name ?? '', [at?.view, at?.display].filter(Boolean).join(' / '), at?.order)}\n${this.digest(r)}` : '';
+  }
+  /** チェックの結果を、エージェントが読む文章にする */
+  digest(r) {
+    const lines = [say().result + ':', ...r.errors.map(e => `[エラー/error] ${e}`), ...(r.warns ?? []).map(w => `[警告/warning] ${w}`)];
+    if (!r.errors.length) { if (lines.length === 1) lines.push(this.t.clean); for (const x of r.scenarios ?? []) if (x.multi) lines.push(`${x.name}: ${this.t.count(String(x.total), String(x.bad))}`, ...x.outcomes.map(o => `  ${o.bad ? '×' : '○'} ${o.text} (${this.t.times(String(o.count))}) ${o.order}`)); }
     return lines.join('\n');
+  }
+  /** いまのモデルから、渡せる1枚のHTMLを作る。エラーがあれば null */
+  async html() {
+    const src = this.model.src, first = await examine('html', src, { lang: this.lang, pick: {} }, this.t); if (first.errors.length) return null;
+    const { title, langs } = first.langs[0] === this.lang ? first : await examine('html', src, { lang: first.langs[0], pick: {} }, this.t);
+    return KIT.compose(KIT.files, src, { title, lang: langs[0], pick: {} });
   }
 }
 
@@ -134,7 +146,7 @@ function words() {
 }
 function work(on) { busy = on; figure.lock(on); figure.chat.words(); figure.chat.draw(); if (!on && figure.last) figure.tell(figure.last); }
 $('lang').onclick = () => { lang = lang === 'ja' ? 'en' : 'ja'; words(); figure.setLang(lang); figure.chat.draw(); };
-$('html').onclick = async () => { clearTimeout(file.timer); await file.push(); const r = await call('POST', 'html').catch(() => ({})); status(r.status === 200 ? '' : 'bad', r.status === 200 ? say().wrote(r.file) : say().htmlBad); };
+$('html').onclick = async () => { clearTimeout(file.timer); await file.push(); const html = await figure.html(); if (!html) return status('bad', say().htmlBad); const r = await call('POST', 'html', { html }).catch(() => ({})); status(r.status === 200 ? '' : 'bad', r.status === 200 ? say().wrote(r.file) : say().lost); };
 
 const hear = {
   hello(m) {
@@ -143,10 +155,11 @@ const hear = {
     figure.chat.entries = m.chat; words(); work(m.busy); figure.chat.bottom();
   },
   model: m => file.take(m.src, m.hash), chat: m => figure.chat.put(m.entry), delta: m => figure.chat.add(m.id, m.text), busy: m => work(m.busy),
+  check: async m => call('POST', 'checked', { id: m.id, text: figure.digest(await examine('agent', m.src, { lang, pick: {} }, figure.t)) }),
 };
 async function listen() {
   try {
-    const r = await fetch('/api/events', { headers: { 'x-key': key } }); if (!r.ok) throw new Error(r.status);
+    const r = await fetch('/api/events', { headers: { 'x-key': key } }); stray = r.status === 403; if (!r.ok) throw new Error(r.status);
     const reader = r.body.pipeThrough(new TextDecoderStream()).getReader(); let rest = '';
     for (;;) { const { value, done } = await reader.read(); if (done) break; const lines = (rest + value).split('\n'); rest = lines.pop(); for (const l of lines) if (l) { const m = JSON.parse(l); hear[m.type]?.(m); } }
   } catch (e) { if (e instanceof TypeError === false && !/^\d+$/.test(e.message)) console.error(e); }

@@ -36,10 +36,12 @@ You are called from the chat of a live editor for walkthrough diagrams. The pers
 `;
 
 /** 1回分の会話を進める。onEvent には { session } { text } { tool } が届き、返り値は { ok, error, denied } */
-export function ask({ command, prompt, path, cwd, session, fork, onEvent, signal }) {
+export function ask({ command, prompt, path, cwd, session, fork, hook, onEvent, signal }) {
   const dir = mkdtempSync(join(tmpdir(), 'walkthrough-')), put = (name, text) => { const p = join(dir, name); writeFileSync(p, text); return p; };
-  // 書き換えるたびにチェックし、結果をそのままエージェントに返す。コマンドの実行を許可しなくて済む
-  const settings = { hooks: { PostToolUse: [{ matcher: 'Edit|Write', hooks: [{ type: 'command', command: process.execPath, args: [join(root, 'scripts', 'hook-check.mjs'), path], timeout: 60 }] }] } };
+  // 書き換えるたびにサーバーへ知らせ、画面のサンドボックスで確かめた結果をエージェントに返す。
+  // モデルはJavaScriptなので、ここで Node.js に読み込ませると、エージェントが書いたコードが手元で動いてしまう
+  const settings = { hooks: { PostToolUse: [{ matcher: 'Edit|Write', hooks: [{ type: 'http', ...hook, timeout: 30 }] }] } };
+  const env = { ...process.env }; for (const k of ['NO_PROXY', 'no_proxy']) env[k] = [env[k], '127.0.0.1'].filter(Boolean).join(',');
   const args = ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--permission-mode', 'dontAsk', '--tools', 'Read,Grep,Glob,Edit,Write', '--allowedTools', `Edit(${rulePath(path)})`,
     '--strict-mcp-config', '--add-dir', root, dirname(path), '--settings', put('settings.json', JSON.stringify(settings)), '--append-system-prompt-file', put('role.md', role(path)), ...(session ? ['--resume', session, ...(fork ? ['--fork-session'] : [])] : [])];
   return new Promise(done => {
@@ -59,7 +61,7 @@ export function ask({ command, prompt, path, cwd, session, fork, onEvent, signal
         if (!out.ok) out.error = m.result || (m.errors ?? []).join('\n') || m.subtype; else if (!spoke && m.result) onEvent({ text: m.result });
       }
     };
-    try { child = spawn(...launch(command, args, { cwd, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })); } catch (e) { return end({ error: e.message }); }
+    try { child = spawn(...launch(command, args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })); } catch (e) { return end({ error: e.message }); }
     child.on('error', e => end({ error: e.message })); child.stdin.on('error', () => {});
     child.stdout.setEncoding('utf8').on('data', d => { rest += d; const lines = rest.split('\n'); rest = lines.pop(); for (const l of lines) { let m; try { m = JSON.parse(l); } catch { continue; } hear(m); } });
     child.stderr.setEncoding('utf8').on('data', d => { err = (err + d).slice(-2000); });
