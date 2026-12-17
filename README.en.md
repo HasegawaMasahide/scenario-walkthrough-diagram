@@ -30,6 +30,19 @@ The generated page looks like this.
 
 ![Replaying a race between a read and an update on the architecture diagram](docs/system.en.png)
 
+An architecture diagram comes with a sequence diagram. You write the scenario once, and the Architecture and Sequence toggle on the page switches between them. The step you are at stays the same.
+These two show the same scenario at the same step, cropped to the part that matters.
+
+<p align="center">
+  <img src="docs/same-graph.en.png" width="395" align="top" alt="Architecture diagram. The edges of A and B both point to Redis. Redis has ¥100 and the DB has ¥120">
+  <img src="docs/same-sequence.en.png" width="395" align="top" alt="Sequence diagram. Between A receiving ¥100 and caching it, B writes ¥120 and clears the cache">
+</p>
+
+- The **architecture diagram** shows where it happens. A and B both write to Redis.
+- The **sequence diagram** shows in what order it happens, and what overlaps. B's update falls between A reading ¥100 and caching it (the shaded band).
+
+A state diagram is normally shown on its own.
+
 The thinking behind it is in [references/concept.en.md](references/concept.en.md). Words such as node, edge, and task are defined in [references/terms.en.md](references/terms.en.md).
 
 ## Quick start
@@ -149,6 +162,7 @@ What each one needs, the versions that were checked, and how their permissions d
 
 ## What the diagrams can do
 
+- [Switch between architecture and sequence](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/price-cache.html?lang=en): see one scenario both ways, and stay at the same step
 - [Adjust the layout](references/guide.en.md#adjust-the-layout): drag nodes and edges
 - [Edit on the diagram](references/guide.en.md#edit-on-the-diagram): change a text in place in the live editor
 - [Show steps together](references/guide.en.md#show-steps-together): put every step of a scenario, or the ones you select, in one picture

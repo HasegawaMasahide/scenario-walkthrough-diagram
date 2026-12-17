@@ -32,6 +32,19 @@
 
 ![構成図で、閲覧と更新の競合を再生しているところ](docs/system.png)
 
+システム構成図を書くと、シーケンス図も付いてきます。シナリオを書くのは1回だけで、画面の「構成図｜シーケンス図」を押すと切り替わります。切り替えても、進めた位置は変わりません。
+次の2枚は、同じシナリオを同じ位置で見たところです（中心の部分を切り出しています）。
+
+<p align="center">
+  <img src="docs/same-graph.png" width="395" align="top" alt="構成図。AとBのエッジが、どちらもRedisに向いている。Redisは100円、DBは120円">
+  <img src="docs/same-sequence.png" width="395" align="top" alt="シーケンス図。Aが100円を受け取ってから保存するまでの間に、Bが120円を書き、キャッシュを消している">
+</p>
+
+- **構成図**では、どこで起きているかが分かります。AとBが、どちらもRedisを書き換えています。
+- **シーケンス図**では、どの順で起き、どこが重なったかが分かります。Aが100円を読んでから保存するまでの間（色の付いた帯）に、Bの更新が割り込んでいます。
+
+状態遷移図は、ふつうは状態遷移図だけで表示します。
+
 考え方は [references/concept.md](references/concept.md) に、ノード、エッジ、タスクなどの呼び方は [references/terms.md](references/terms.md) にまとめました。
 
 ## クイックスタート
@@ -154,6 +167,7 @@ Claude Codeでは、使うAIモデルも選べます。相談や実装の途中�
 
 ## 図でできること
 
+- [構成図とシーケンス図の切り替え](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/price-cache.html?lang=ja)：1つのシナリオを両方で見る。進めた位置は引き継がれる
 - [レイアウトの調整](references/guide.md#レイアウトを調整する)：ノードとエッジをドラッグで動かす
 - [図の上で直す](references/guide.md#図の上で直す)：ライブエディターで、テキストをその場で直す
 - [まとめて表示](references/guide.md#まとめて表示する)：シナリオの全ステップや、選んだステップを1枚に重ねる
