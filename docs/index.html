@@ -6,7 +6,7 @@
 <title>シナリオ駆動ウォークスルー図</title>
 <meta name="description" content="状態遷移図、構成図、シーケンス図を、シナリオとステップごとに強調して見せる図のデモ / Demo of state, architecture, and sequence diagrams that highlight one step at a time">
 <style>
-:root{--bg:#fff;--ink:#1a1a1a;--sub:#5f5f5f;--line:#8a8a8a;--rule:#d9d9d9;--accent:#1a62b7}
+:root{color-scheme:light dark;--bg:#fff;--ink:#1a1a1a;--sub:#5f5f5f;--line:#8a8a8a;--rule:#d9d9d9;--accent:#1a62b7}
 @media(prefers-color-scheme:dark){:root{--bg:#161616;--ink:#ececec;--sub:#a8a8a8;--line:#8c8c8c;--rule:#3a3a3a;--accent:#7fb4f5}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.8 system-ui,"Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif}
@@ -57,7 +57,7 @@ function show() {
 }
 button.onclick = () => { lang = lang === 'ja' ? 'en' : 'ja'; show(); };
 // 中身の高さに合わせる。できない環境では、CSSの高さのままにする / Fit the height of the content
-frames.forEach(f => f.addEventListener('load', () => { try { const m = f.contentDocument.querySelector('main'); new ResizeObserver(() => { f.style.height = Math.ceil(m.getBoundingClientRect().height) + 2 + 'px'; }).observe(m); } catch {} }));
+frames.forEach(f => f.addEventListener('load', () => { try { const d = f.contentDocument, m = d.querySelector('main'); d.documentElement.style.overflowY = 'hidden'; new ResizeObserver(() => { f.style.height = Math.ceil(m.getBoundingClientRect().height) + 2 + 'px'; }).observe(m); } catch {} }));
 show();
 </script>
 </body>
