@@ -190,31 +190,34 @@ class FileModel extends Model {
     clearTimeout(this.timer);
     this.timer = setTimeout(() => this.push(), 400);
   }
-  async push(force) {
-    if (this.src === this.saved || this.clash) return status();
-    if (this.sending) {
-      this.again = true;
-      return;
+  /** 会話や書き出しの前には、保存中に加わった変更まで待つ */
+  push() {
+    clearTimeout(this.timer);
+    return (this.sending ??= this.flush().finally(() => {
+      this.sending = null;
+    }));
+  }
+  async flush() {
+    while (!this.clash && this.src !== this.saved) {
+      const src = this.src,
+        base = this.hash;
+      // 応答が途切れると、書き換えが済んだかは分からない。元の内容に戻しても再確認する
+      this.saved = null;
+      const r = await call('PUT', 'model', { src, base, page: this.page }).catch(() => ({ status: 0 }));
+      // 応答より先に届いた、別の画面や外での変更を巻き戻さない
+      if (this.saved !== null || this.clash) continue;
+      if (r.status === 200 || (r.status === 409 && r.src === src)) {
+        this.saved = src;
+        this.hash = r.hash;
+      } else if (r.status === 409 && !r.busy) this.take(r.src, r.hash);
+      else {
+        status('bad', say().held);
+        this.timer = setTimeout(() => this.push(), 1500);
+        return false;
+      }
     }
-    this.sending = true;
-    const src = this.src;
-    let r;
-    try {
-      r = await call('PUT', 'model', { src, base: this.hash, force });
-    } catch {
-      r = { status: 0 };
-    }
-    this.sending = false;
-    if (r.status === 200) {
-      this.saved = src;
-      this.hash = r.hash;
-    } else if (r.status === 409) this.conflict(r.src, r.hash);
-    else setTimeout(() => this.push(force), 1500);
     status();
-    if (this.again) {
-      this.again = false;
-      this.push();
-    }
+    return !this.clash;
   }
   /** ファイルが外で変わった。画面に未保存の変更がなければ、そのまま受け取る */
   take(src, hash) {
@@ -225,7 +228,8 @@ class FileModel extends Model {
       notice(null);
       return status();
     }
-    if (this.src !== this.saved) return this.conflict(src, hash);
+    if (!this.sending && !this.clash && hash === this.hash) return;
+    if (this.clash || this.src !== this.saved) return this.conflict(src, hash);
     this.accept(src, hash);
   }
   accept(src, hash) {
@@ -245,7 +249,9 @@ class FileModel extends Model {
         say().mine,
         () => {
           this.clash = false;
-          this.push(true);
+          this.saved = src;
+          this.hash = hash;
+          this.push();
         },
       ],
     );
@@ -471,9 +477,7 @@ class Chat {
   }
   async send(text) {
     if (!text.trim() || busy || !agent) return;
-    clearTimeout(file.timer);
-    await file.push();
-    if (file.clash) return;
+    if (!(await file.push())) return;
     const r = await call('POST', 'chat', { text, state: this.figure.state() }).catch(() => ({ status: 0 }));
     if (r.status === 202) {
       if (this.input.value === text) this.input.value = '';
@@ -584,8 +588,7 @@ class Chat {
     const b = make('button', { type: 'button', disabled: busy }, say().undo);
     let sure = false;
     b.onclick = async () => {
-      clearTimeout(file.timer);
-      await file.push();
+      if (!(await file.push())) return;
       const r = await call('POST', 'undo', { id: e.id, force: sure });
       if (r.status === 409 && !r.busy) {
         sure = true;
@@ -632,8 +635,7 @@ $('lang').onclick = () => {
   figure.chat.draw();
 };
 $('html').onclick = async () => {
-  clearTimeout(file.timer);
-  await file.push();
+  if (!(await file.push())) return;
   const html = await figure.html();
   if (!html) return status('bad', say().htmlBad);
   const r = await call('POST', 'html', { html }).catch(() => ({}));
@@ -655,6 +657,7 @@ const hear = {
       el.dataset.model = m.name;
       figure = new LocalFigure(el, () => file, lang);
     } else file.take(m.src, m.hash);
+    file.page = m.page;
     figure.chat.entries = m.chat;
     words();
     work(m.busy);

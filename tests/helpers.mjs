@@ -102,7 +102,7 @@ export async function editor(
       for (const line of lines.filter(Boolean)) {
         const m = JSON.parse(line);
         heard.push(m);
-        if (m.type === 'check')
+        if (m.type === 'check' && answer)
           call('POST', 'checked', { id: m.id, ...(typeof answer === 'function' ? answer(m.src) : answer) });
       }
     }

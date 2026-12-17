@@ -59,10 +59,10 @@ export async function edit({
   const doc = openDocument(path, d => tell({ type: 'model', src: d.src, hash: d.hash }));
 
   // ---- 開いている画面への知らせ
-  const pages = new Set(),
-    tell = m => {
+  const pages = new Map(),
+    tell = (m, except) => {
       const line = JSON.stringify(m) + '\n';
-      for (const p of pages) p.write(line);
+      for (const [p, id] of pages) if (id !== except) p.write(line);
     };
   const chat = [];
   let busy = null,
@@ -88,15 +88,19 @@ export async function edit({
 
   // サーバーはモデルを実行しない。開いている画面に頼み、ブラウザのサンドボックスの中で確かめてもらう
   const waiting = new Map();
-  const verify = () =>
+  const verify = (signal = busy?.signal) =>
     new Promise(done => {
       const id = ++seq,
         end = result => {
           clearTimeout(limit);
+          signal?.removeEventListener('abort', cancel);
           waiting.delete(id);
           done(result);
         },
-        limit = setTimeout(() => end({ text: say.unseen, errors: false }), pages.size ? 12000 : 0);
+        cancel = () => end({ text: say.unseen, errors: false }),
+        limit = setTimeout(cancel, pages.size ? 12000 : 0);
+      if (signal?.aborted) return cancel();
+      signal?.addEventListener('abort', cancel, { once: true });
       waiting.set(id, end);
       tell({ type: 'check', id, src: doc.src });
     });
@@ -134,14 +138,14 @@ export async function edit({
       if (doc.src === seen) break;
       seen = doc.src;
       const checked = await verify();
-      if (!checked.errors) break;
+      if (busy.signal.aborted || !checked.errors) break;
       if (reply.text) onEvent({ text: '\n\n' });
       r = await agent.ask({ prompt: `${say.fix}\n\n${checked.text}\n`, signal: busy.signal, onEvent });
       denied.push(...r.denied);
     }
     doc.refresh();
+    reply.state = busy.signal.aborted || r.stopped ? 'stopped' : r.ok ? 'done' : 'failed';
     busy = null;
-    reply.state = r.stopped ? 'stopped' : r.ok ? 'done' : 'failed';
     if (reply.state === 'failed') reply.error = r.error;
     if (denied.length) reply.denied = denied.map(d => ({ ...d, target: basename(d.target) }));
     if (doc.src !== before) Object.assign(reply, { before, after: doc.src, changed: changedLines(before, doc.src) });
@@ -186,11 +190,13 @@ export async function edit({
   const api = {
     'GET /api/events'(req, res) {
       res.writeHead(200, { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' });
-      pages.add(res);
+      const page = ++seq;
+      pages.set(res, page);
       clearTimeout(timer);
       res.write(
         JSON.stringify({
           type: 'hello',
+          page,
           name: basename(path),
           src: doc.src,
           hash: doc.hash,
@@ -211,11 +217,15 @@ export async function edit({
       });
     },
     async 'PUT /api/model'(req) {
-      const { src, base, force } = await body(req);
+      const { src, base, force, page } = await body(req);
       if (typeof src !== 'string') return [400, {}];
+      if (busy) return [409, { busy: true }];
       doc.refresh();
       if (base !== doc.hash && !force) return [409, { src: doc.src, hash: doc.hash }];
-      if (src !== doc.src) doc.save(src);
+      if (src !== doc.src) {
+        doc.save(src);
+        tell({ type: 'model', src: doc.src, hash: doc.hash }, page);
+      }
       return [200, { hash: doc.hash }];
     },
     async 'POST /api/chat'(req) {
