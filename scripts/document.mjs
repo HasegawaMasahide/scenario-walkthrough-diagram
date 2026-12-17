@@ -51,3 +51,50 @@ export function changedLines(before, after) {
   while (tail < x.length - head && tail < y.length - head && x.at(-1 - tail) === y.at(-1 - tail)) tail++;
   return [head + 1, Math.max(head + 1, y.length - tail)];
 }
+
+/** 変わった行を、diff -u と同じ形で返す。around は、前後に付ける行の数。変わっていなければ空 */
+export function diff(before, after, around = 2) {
+  const x = before.split('\n');
+  const y = after.split('\n');
+  let head = 0;
+  let tail = 0;
+  while (head < x.length && head < y.length && x[head] === y[head]) head++;
+  while (tail < x.length - head && tail < y.length - head && x.at(-1 - tail) === y.at(-1 - tail)) tail++;
+  const a = x.slice(head, x.length - tail);
+  const b = y.slice(head, y.length - tail);
+  // 残す行が最も多くなる組を、後ろから求める。大きすぎるときは、まとめて置き換えたものとして扱う
+  const big = a.length * b.length > 4e6;
+  const keep = big ? null : Array.from({ length: a.length + 1 }, () => new Uint32Array(b.length + 1));
+  if (keep)
+    for (let i = a.length - 1; i >= 0; i--)
+      for (let j = b.length - 1; j >= 0; j--)
+        keep[i][j] = a[i] === b[j] ? keep[i + 1][j + 1] + 1 : Math.max(keep[i + 1][j], keep[i][j + 1]);
+  const rows = x.slice(0, head).map(l => [' ', l]);
+  for (let i = 0, j = 0; i < a.length || j < b.length;)
+    if (keep && i < a.length && j < b.length && a[i] === b[j]) {
+      rows.push([' ', a[i++]]);
+      j++;
+    } else if (i < a.length && (j === b.length || !keep || keep[i + 1][j] >= keep[i][j + 1])) rows.push(['-', a[i++]]);
+    else rows.push(['+', b[j++]]);
+  rows.push(...x.slice(x.length - tail).map(l => [' ', l]));
+
+  const near = rows.map(() => false);
+  rows.forEach(([mark], i) => mark !== ' ' && near.fill(true, Math.max(0, i - around), i + around + 1));
+  const out = [];
+  let [from, to] = [1, 1];
+  rows.forEach(([mark, text], i) => {
+    if (near[i]) {
+      if (!near[i - 1]) {
+        const end = near.indexOf(false, i);
+        const part = rows.slice(i, end < 0 ? undefined : end);
+        const size = skip => part.filter(([m]) => m !== skip).length;
+        const range = (at, n) => `${n ? at : at - 1},${n}`;
+        out.push(`@@ -${range(from, size('+'))} +${range(to, size('-'))} @@`);
+      }
+      out.push(mark + text);
+    }
+    if (mark !== '+') from++;
+    if (mark !== '-') to++;
+  });
+  return out.join('\n');
+}

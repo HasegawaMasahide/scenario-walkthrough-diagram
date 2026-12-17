@@ -140,7 +140,13 @@ Actions that an agent takes without asking cannot be stopped. That can include a
 
 **AI model**: with `claude`, you can choose the AI model below the input box. You can change it in the middle of a conversation, and the conversation continues. Default uses the model in your Claude Code settings, or the model of the session it continues. The name of the model that answered appears under each reply. To set the first choice, start with `--model haiku` or another of `fable`, `opus`, `sonnet`, and `haiku`. Other agents have no choice here. Change the model in their own settings.
 
-**Continuing a session**: if you made the diagram in Claude Code, ask it to "open this in the live editor", and the chat continues from that session. The longer that session is, the more each request uses. With other agents, the chat starts fresh.
+### To the editor and back
+
+While you plan or build something in Claude Code, ask it to "open this in the live editor", and the chat continues from that session. The line below the input box tells you whether it continues the original session or is a new conversation. If the session could not be continued, the reply says so.
+The chat branches off from the original session, which does not change. The longer that session is, the more each request uses. With other agents, the chat starts fresh.
+
+When the diagram is settled, press Finish at the top right. Unsaved changes are saved, and the server stops.
+Each exchange in the chat is written to the output of the command that started the editor, and all changes to the model since it was opened are written when it finishes. The agent of the original session can read this and go on. The output is there with every agent, and also when you start the editor yourself in a terminal.
 
 ## Languages
 

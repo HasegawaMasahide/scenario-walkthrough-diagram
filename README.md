@@ -54,7 +54,7 @@ Claude Codeでは、`.agents` を `.claude` に変えます。次のコマンド
 node "$HOME/.agents/skills/scenario-walkthrough-diagram/scripts/walkthrough.mjs" edit order.model.mjs
 ```
 
-`order.model.mjs` はこれから作る図のモデルで、名前は自由です。ファイルがなければ小さなひな形から始まり、ブラウザに編集画面が開きます。終わるときは、端末で Ctrl+C を押します。
+`order.model.mjs` はこれから作る図のモデルで、名前は自由です。ファイルがなければ小さなひな形から始まり、ブラウザに編集画面が開きます。終わるときは、画面の「終わる」を押します（端末で Ctrl+C でも終わります）。
 
 **3. 図を直して、HTMLにする**
 
@@ -144,6 +144,7 @@ node "$HOME/.agents/skills/scenario-walkthrough-diagram/scripts/walkthrough.mjs"
 
 会話には、手元に入っているエージェントを使います。先に端末でログインしておいてください。
 複数入っているなら、`--agent gemini` のように末尾に付けて選べます。選べるのは `claude`、`codex`、`gemini`、`copilot`、`cursor`、`opencode` です。[Agent Client Protocol](https://agentclientprotocol.com/) で話すほかのエージェントも、起動するコマンドを書けば使えます。
+Claude Codeでは、使うAIモデルも選べます。相談や実装の途中で開けば、それまでの会話を引き継ぎ、「終わる」を押すと、決めたことを元の会話に持ち帰れます。
 それぞれに要るもの、確かめた版、権限の違いは [references/guide.md](references/guide.md#会話に使うエージェント) にあります。
 
 - エージェントが書き換えられるのは、開いているモデルのファイルだけです。ほかのファイルへの書き込みと、ファイルを変えるコマンドは断ります。ただし、エージェントが尋ねずに行う操作は止められません（[詳しい説明](references/guide.md#会話に使うエージェント)）。

@@ -116,5 +116,5 @@ export async function editor(
     await until(() => heard.slice(from).find(m => m.type === 'busy' && !m.busy), text);
     return heard.slice(from).findLast(m => m.type === 'chat' && m.entry.role === 'agent').entry;
   };
-  return { base, key, call, hello, heard, until, talk, output: () => out };
+  return { base, key, call, hello, heard, until, talk, closed, output: () => out };
 }

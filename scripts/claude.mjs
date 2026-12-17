@@ -161,9 +161,18 @@ export function claude({ file, path, cwd, session, hook }) {
       const r = await once(turn);
       if (r.ok || r.stopped || r.known || !fork) return r;
       // 引き継ぐはずの会話が見つからなければ、新しい会話で始め直す
+      const parent = talk;
       talk = null;
-      fork = inherited = false;
-      return once(turn);
+      fork = false;
+      const again = await once(turn);
+      if (again.known) {
+        inherited = false;
+        return { ...again, fresh: true };
+      }
+      // 起動そのものができていない。次の依頼で、もう一度引き継ぐ
+      talk = parent;
+      fork = true;
+      return again;
     },
     close() {},
   };

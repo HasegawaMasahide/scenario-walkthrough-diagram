@@ -136,8 +136,12 @@ test('元の会話を分けて引き継ぎ、なければ新しく始める', as
   const [a, b] = log(dir).map(x => x.args.slice(x.args.indexOf('--resume')));
   assert.deepEqual(a, ['--resume', 'parent', '--fork-session']);
   assert.deepEqual(b, ['--resume', 'forked']);
+  assert.equal(e.hello.resumed, true);
   const f = await editor(t, model, [...fake, '--session', 'gone']);
-  assert.equal((await f.talk('3回目')).state, 'done');
+  const lost = await f.talk('3回目');
+  assert.deepEqual([lost.state, lost.fresh], ['done', true], '引き継げなかったことを、返事に付ける');
+  assert.equal(f.heard.findLast(m => m.type === 'busy').resumed, false);
+  assert.equal((await f.talk('4回目')).fresh, undefined);
 });
 
 test('選んだAIモデルを渡し、同じ会話を続ける', async t => {
@@ -180,6 +184,48 @@ test('止める、失敗、断った操作を、それぞれ伝える', async t 
   const failed = await e.talk('失敗');
   assert.deepEqual([failed.state, failed.error], ['failed', 'Not logged in']);
   assert.deepEqual((await e.talk('拒否')).denied, [{ name: 'Write', target: 'other.txt' }]);
+});
+
+test('1往復ごとのやりとりと、終わるときの差分を、標準出力に書く', async t => {
+  const { dir, model } = workspace(t);
+  const e = await editor(t, model, claude(dir));
+  const reply = await e.talk('変えて');
+  const first = e.output().split('--- 会話 1 ---')[1];
+  assert.match(first, /\[頼んだこと\]\n変えて\n\[返事\]\n[\s\S]*終わりました\n\[モデルの変更\] \d+〜\d+行目\n@@ /);
+  assert.match(first, /^-.*120円/m);
+  assert.match(first, /^\+.*150円/m);
+  await e.talk('失敗');
+  assert.match(e.output().split('--- 会話 2 ---')[1], /\[頼んだこと\]\n失敗\n\[失敗\]\nNot logged in\n/);
+  await e.call('POST', 'undo', { id: reply.id });
+  assert.match(e.output(), /--- 会話 1 の変更を取り消した ---/);
+
+  // 会話を使わずに直した分も、終わるときの差分に入る
+  const before = read(model);
+  const src = before.replace("label: 'Redis'", "label: 'キャッシュ'");
+  await e.call('PUT', 'model', { src, force: true });
+  assert.equal((await e.call('POST', 'quit')).status, 200);
+  assert.equal(await e.closed, 0);
+  assert.ok(e.heard.some(m => m.type === 'bye'));
+  const last = e.output().split('--- 終わり ---')[1];
+  assert.match(last, /^-.*label: 'Redis'/m);
+  assert.match(last, /^\+.*label: 'キャッシュ'/m);
+  assert.doesNotMatch(last, /150円/);
+  assert.equal(read(model), src);
+});
+
+test('何も変えずに終わったら、そう書く。作業中は終われない', async t => {
+  const { dir, model } = workspace(t);
+  const e = await editor(t, model, claude(dir));
+  const long = e.talk('長い');
+  await e.until(() => e.heard.some(m => m.type === 'busy' && m.busy), '開始');
+  assert.equal((await e.call('POST', 'quit')).status, 409);
+  await new Promise(r => setTimeout(r, 400));
+  await e.call('POST', 'stop');
+  await long;
+  await e.call('POST', 'quit');
+  await e.closed;
+  assert.match(e.output(), /\[返事（途中で止めた）\]/);
+  assert.match(e.output(), /--- 終わり ---\n開いたときから、モデルは変わっていない: .*価格 test\.model\.mjs\n$/);
 });
 
 test('サーバーのプログラムは、モデルを読み込まない', () => {

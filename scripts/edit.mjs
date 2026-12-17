@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { basename, dirname, join } from 'node:path';
 import { choose } from './agent.mjs';
-import { changedLines, openDocument } from './document.mjs';
+import { changedLines, diff, openDocument } from './document.mjs';
 import { kit, read } from './kit.mjs';
 
 const LIMIT = 4e6;
@@ -20,8 +20,16 @@ const SAY = {
     noModel: a => `--model は ${a} では使えない。エージェント自身の設定を使う`,
     noChat: c => `会話: 使えない（${c} が見つからない）。編集とチェックはできる`,
     fix: 'チェックで次のエラーが出た。モデルを直す。',
-    end: m => `終わるときは Ctrl+C。画面を閉じて${m}分たつと、自動で終わる`,
+    end: m => `終わるときは、画面の「終わる」か Ctrl+C。画面を閉じて${m}分たつと、自動で終わる`,
     idle: '画面が開かれていないので終わる',
+    turn: n => `--- 会話 ${n} ---`,
+    asked: '[頼んだこと]',
+    answered: { done: '[返事]', stopped: '[返事（途中で止めた）]', failed: '[失敗]' },
+    changed: ([a, b]) => `[モデルの変更] ${a === b ? a : `${a}〜${b}`}行目`,
+    undid: n => `--- 会話 ${n} の変更を取り消した ---`,
+    over: '--- 終わり ---',
+    total: f => `[開いたときからの変更] ${f}`,
+    same: f => `開いたときから、モデルは変わっていない: ${f}`,
     unseen: 'チェックできなかった。画面が閉じているか、応答がない',
   },
   en: {
@@ -34,8 +42,16 @@ const SAY = {
     noModel: a => `--model does not work with ${a}. It uses its own settings`,
     noChat: c => `Chat: not available. None of these was found: ${c}. Editing and checking still work`,
     fix: 'The check found these errors. Fix the model.',
-    end: m => `Press Ctrl+C to stop. It stops by itself ${m} minutes after the page is closed`,
+    end: m => `Press Finish on the page or Ctrl+C to stop. It stops by itself ${m} minutes after the page is closed`,
     idle: 'Stopping because no page is open',
+    turn: n => `--- Chat ${n} ---`,
+    asked: '[Request]',
+    answered: { done: '[Reply]', stopped: '[Reply (stopped)]', failed: '[Failed]' },
+    changed: ([a, b]) => `[Change to the model] ${a === b ? `line ${a}` : `lines ${a}-${b}`}`,
+    undid: n => `--- The change of chat ${n} was undone ---`,
+    over: '--- Finished ---',
+    total: f => `[All changes since it was opened] ${f}`,
+    same: f => `The model has not changed since it was opened: ${f}`,
     unseen: 'Could not check. The page is closed or did not answer',
   },
 };
@@ -60,6 +76,8 @@ export async function edit({
   }
 
   const doc = openDocument(path, d => tell({ type: 'model', src: d.src, hash: d.hash }));
+
+  const opened = doc.src;
 
   // ---- 開いている画面への知らせ
   const pages = new Set(),
@@ -105,6 +123,20 @@ export async function edit({
       tell({ type: 'check', id, src: doc.src });
     });
 
+  // ---- 元の会話への持ち帰り。起動したエージェントが読めるように、決まったことを標準出力に書く。
+  // 終わるときにまとめて書くと、強制終了されたときに失われるので、1往復ごとに書く
+  const numberOf = e => chat.filter(x => x.role === 'agent').indexOf(e) + 1;
+  function record(mine, reply) {
+    const { state, text, error, before, after, changed } = reply;
+    log(`\n${say.turn(numberOf(reply))}\n${say.asked}\n${mine.text}`);
+    log([say.answered[state], text.trim(), error].filter(Boolean).join('\n'));
+    if (changed) log(`${say.changed(changed)}\n${diff(before, after, 0)}`);
+  }
+  const total = () => {
+    const all = diff(opened, doc.src);
+    return `\n${say.over}\n${all ? `${say.total(path)}\n${all}` : say.same(path)}\n`;
+  };
+
   async function send(text, state) {
     doc.refresh();
     const before = doc.src,
@@ -135,6 +167,7 @@ export async function edit({
     const about = `<editor-state>\nモデルのファイル / Model file: ${path}\n${state}\n</editor-state>`;
     const denied = [];
     let r = await agent.ask({ prompt: `${text}\n\n${about}\n`, signal: busy.signal, onEvent, model: picked });
+    const fresh = r.fresh;
     denied.push(...r.denied);
     // 書き換えた直後に自分で確かめられないエージェントには、終わってから結果を伝えて直してもらう
     for (let left = 2, seen = before; r.ok && !agent.checksItself && left > 0; left--) {
@@ -151,10 +184,12 @@ export async function edit({
     busy = null;
     reply.state = r.stopped ? 'stopped' : r.ok ? 'done' : 'failed';
     if (reply.state === 'failed') reply.error = r.error;
+    if (fresh) reply.fresh = true;
     if (denied.length) reply.denied = denied.map(d => ({ ...d, target: basename(d.target) }));
     if (doc.src !== before) Object.assign(reply, { before, after: doc.src, changed: changedLines(before, doc.src) });
     show(reply);
-    tell({ type: 'busy', busy: false });
+    record(mine, reply);
+    tell({ type: 'busy', busy: false, resumed: agent.resumed() });
   }
 
   // ---- 通信。この機械の、鍵を知っている画面だけを相手にする
@@ -255,6 +290,7 @@ export async function edit({
       if (doc.src !== e.after && !force) return [409, {}];
       doc.save(e.before);
       e.undone = true;
+      log(`\n${say.undid(numberOf(e))}`);
       show(e);
       tell({ type: 'model', src: doc.src, hash: doc.hash });
       return [200, {}];
@@ -268,6 +304,11 @@ export async function edit({
     async 'POST /api/checked'(req) {
       const { id, text, errors } = await body(req);
       waiting.get(id)?.({ text: String(text).slice(0, 8000), errors: !!errors });
+      return [200, {}];
+    },
+    async 'POST /api/quit'(req, res) {
+      if (busy) return [409, {}];
+      res.on('finish', quit);
       return [200, {}];
     },
     // 画面が組み立てたHTMLを、モデルの隣に置く
@@ -321,12 +362,25 @@ export async function edit({
         quit();
       }, idle * 60000);
   };
+  let ending = false;
   const quit = () => {
+    if (ending) return;
+    ending = true;
     busy?.abort();
     agent?.close?.();
-    doc.close();
-    setTimeout(() => process.exit(0), busy ? 800 : 0);
+    tell({ type: 'bye' });
+    // 止めた会話の記録と、画面への知らせを待つ。書き終えてから終わる
+    setTimeout(
+      () => {
+        doc.refresh();
+        doc.close();
+        process.stdout.write(total(), () => process.exit(0));
+      },
+      busy ? 800 : 100,
+    );
   };
+  // 読み手が先にいなくなっても、エディターは動かし続ける
+  process.stdout.on('error', () => {});
   process.on('SIGINT', quit);
   process.on('SIGTERM', quit);
   await new Promise((ok, ng) => server.once('error', ng).listen(port, '127.0.0.1', ok));

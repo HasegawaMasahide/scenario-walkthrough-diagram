@@ -10,6 +10,9 @@ const SAY = {
     held: '未保存',
     lost: 'サーバーとつながっていない。端末で動いているか確かめる',
     stray: 'このURLでは開けない。端末に出たURLを開き直す',
+    quit: '終わる',
+    ended: '終わった。このタブは閉じてよい',
+    endedHeld: '終わった。最後の変更は保存できていない',
     html: 'HTMLを書き出す',
     wrote: f => `${f} に書き出した`,
     htmlBad: 'エラーがあるので書き出せない。「チェック」を見る',
@@ -28,7 +31,9 @@ const SAY = {
     none: c => `会話に使えるエージェントが見つかりません（${c}）。コードの編集とチェックはできます。`,
     hint: a =>
       `作りたい図や、直したいところを書いてください。${a} がモデルのファイルを書き換えると、右の図が変わります。`,
-    resumed: 'これまでの会話を引き継いでいます。',
+    resumed: '元の会話を引き継いでいる',
+    fresh: '新しい会話',
+    notResumed: '元の会話を引き継げなかったので、新しい会話で始めた',
     tries: [
       '注文処理の状態遷移図に作り替えて。決済の再試行と、上限でのキャンセルを見たい',
       'サーバーの1つが止まったときのシナリオを足して',
@@ -61,6 +66,9 @@ const SAY = {
     held: 'Not saved',
     lost: 'Not connected to the server. Check that it is still running in the terminal',
     stray: 'This address does not work by itself. Open the URL shown in the terminal',
+    quit: 'Finish',
+    ended: 'Finished. You can close this tab',
+    endedHeld: 'Finished. The last change was not saved',
     html: 'Write HTML',
     wrote: f => `Wrote ${f}`,
     htmlBad: 'There are errors, so the HTML was not written. See Checks',
@@ -79,7 +87,9 @@ const SAY = {
     none: c => `No agent was found for the chat (${c}). You can still edit the code and check it.`,
     hint: a =>
       `Describe the diagram you want, or what to change. When ${a} edits the model file, the diagram on the right follows.`,
-    resumed: 'This continues your earlier session.',
+    resumed: 'Continues the original session',
+    fresh: 'New conversation',
+    notResumed: 'The original session could not be continued, so this is a new conversation',
     tries: [
       'Turn this into a state diagram for order processing, with payment retries and a cancel at the limit',
       'Add a scenario where one of the servers is down',
@@ -137,11 +147,18 @@ let lang = 'ja',
   resumed = false,
   models = [],
   online = true,
+  ended = false,
   stray = false;
 const say = () => SAY[lang];
 
 function status(kind, text) {
   const s = $('saved');
+  if (ended) {
+    const held = file.src !== file.saved;
+    s.className = held ? 'bad' : '';
+    s.textContent = held ? say().endedHeld : say().ended;
+    return;
+  }
   s.className = kind === 'bad' ? 'bad' : '';
   s.textContent =
     text ??
@@ -220,6 +237,15 @@ class FileModel extends Model {
       this.again = false;
       this.push();
     }
+  }
+  /** 未保存の変更を書き終えるまで待つ。書けなければ false */
+  async flush() {
+    clearTimeout(this.timer);
+    for (let i = 0; i < 50 && this.src !== this.saved && !this.clash; i++) {
+      await this.push();
+      if (this.src !== this.saved) await new Promise(done => setTimeout(done, 100));
+    }
+    return this.src === this.saved;
   }
   /** ファイルが外で変わった。画面に未保存の変更がなければ、そのまま受け取る */
   take(src, hash) {
@@ -450,7 +476,9 @@ class Chat {
     this.input = make('textarea', { rows: 1 });
     this.button = make('button', { type: 'submit' });
     this.model = make('select');
-    this.pick = make('label', { className: 'pick', hidden: true }, make('span'), this.model);
+    this.pick = make('label', { hidden: true }, make('span'), this.model);
+    this.talk = make('span', { className: 'talk' });
+    this.foot = make('div', { className: 'foot' }, this.pick, this.talk);
     this.form = make(
       'form',
       {
@@ -461,7 +489,7 @@ class Chat {
       },
       this.input,
       this.button,
-      this.pick,
+      this.foot,
     );
     // 日本語の変換を確定する Enter では送らない
     this.input.onkeydown = e => {
@@ -483,9 +511,7 @@ class Chat {
   }
   async send(text) {
     if (!text.trim() || busy || !agent) return;
-    clearTimeout(file.timer);
-    await file.push();
-    if (file.clash) return;
+    if (!(await file.flush())) return;
     const r = await call('POST', 'chat', { text, state: this.figure.state(), model: this.model.value || null }).catch(
       () => ({ status: 0 }),
     );
@@ -529,7 +555,6 @@ class Chat {
       ...(agent
         ? [
             make('p', {}, s.hint(agent)),
-            resumed ? make('p', {}, s.resumed) : null,
             ...s.tries.map(t =>
               make(
                 'button',
@@ -545,7 +570,9 @@ class Chat {
               ),
             ),
           ]
-        : [make('p', {}, s.none(missing.join(', ')))]),
+        : ended
+          ? []
+          : [make('p', {}, s.none(missing.join(', ')))]),
     );
   }
   item(e) {
@@ -573,6 +600,7 @@ class Chat {
         ...(/log ?in|auth/i.test(e.error ?? '') ? [make('span', {}, s.login(login))] : []),
       );
     }
+    if (e.fresh) el.prepend(make('div', { className: 'did bad' }, s.notResumed));
     if (e.model) el.append(make('div', { className: 'did' }, e.model));
     if (e.denied?.length)
       el.append(
@@ -596,11 +624,10 @@ class Chat {
     return el;
   }
   undo(e) {
-    const b = make('button', { type: 'button', disabled: busy }, say().undo);
+    const b = make('button', { type: 'button', disabled: busy || ended }, say().undo);
     let sure = false;
     b.onclick = async () => {
-      clearTimeout(file.timer);
-      await file.push();
+      if (!(await file.flush())) return;
       const r = await call('POST', 'undo', { id: e.id, force: sure });
       if (r.status === 409 && !r.busy) {
         sure = true;
@@ -617,6 +644,8 @@ class Chat {
     const s = say();
     this.input.placeholder = busy ? s.placeBusy(agent) : agent ? s.placeTo(agent) : s.place;
     this.input.setAttribute('aria-label', s.name);
+    this.foot.hidden = !agent;
+    this.talk.textContent = resumed ? s.resumed : s.fresh;
     this.pick.firstChild.textContent = s.model;
     if (this.model.firstChild) this.model.firstChild.textContent = s.usual;
     this.input.disabled = !agent;
@@ -628,22 +657,28 @@ class Chat {
 function words() {
   document.documentElement.lang = lang;
   $('html').textContent = say().html;
+  $('quit').textContent = say().quit;
   status();
 }
 function work(on) {
   busy = on;
+  $('quit').disabled = on;
   figure.lock(on);
   figure.chat.words();
   figure.chat.draw();
   if (!on && figure.last) figure.tell(figure.last);
 }
 $('html').onclick = async () => {
-  clearTimeout(file.timer);
-  await file.push();
+  if (!(await file.flush())) return;
   const html = await figure.html();
   if (!html) return status('bad', say().htmlBad);
   const r = await call('POST', 'html', { html }).catch(() => ({}));
   status(r.status === 200 ? '' : 'bad', r.status === 200 ? say().wrote(r.file) : say().lost);
+};
+
+// サーバーを終わらせる。起動したエージェントは、プロセスが終わったことと、その出力を読んで、元の会話を続けられる
+$('quit').onclick = async () => {
+  if (await file.flush()) await call('POST', 'quit').catch(() => {});
 };
 
 const hear = {
@@ -672,7 +707,20 @@ const hear = {
   model: m => file.take(m.src, m.hash),
   chat: m => figure.chat.put(m.entry),
   delta: m => figure.chat.add(m.id, m.text),
-  busy: m => work(m.busy),
+  busy(m) {
+    resumed = m.resumed ?? resumed;
+    work(m.busy);
+  },
+  bye() {
+    ended = true;
+    agent = null;
+    work(false);
+    figure.lock(true);
+    figure.locked.hidden = true;
+    for (const id of ['html', 'quit']) $(id).hidden = true;
+    notice(null);
+    status();
+  },
   async check(m) {
     const r = await examine('agent', m.src, { lang, pick: {} }, figure.t);
     call('POST', 'checked', { id: m.id, text: figure.digest(r), errors: r.errors.length > 0 });
@@ -699,6 +747,7 @@ async function listen() {
   } catch (e) {
     if (e instanceof TypeError === false && !/^\d+$/.test(e.message)) console.error(e);
   }
+  if (ended) return;
   online = false;
   status();
   setTimeout(listen, 1500);

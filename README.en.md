@@ -52,7 +52,7 @@ Run this in the folder where you want to keep the diagram.
 node "$HOME/.agents/skills/scenario-walkthrough-diagram/scripts/walkthrough.mjs" edit order.model.mjs
 ```
 
-`order.model.mjs` is the model of the diagram you are about to make. Name it as you like. If the file does not exist, you start from a small template, and the editor opens in your browser. Press Ctrl+C in the terminal to stop.
+`order.model.mjs` is the model of the diagram you are about to make. Name it as you like. If the file does not exist, you start from a small template, and the editor opens in your browser. Press Finish on the page to stop (Ctrl+C in the terminal works too).
 
 **3. Change the diagram and write the HTML**
 
@@ -139,6 +139,7 @@ If the file does not exist, you start from a small template. Describe the diagra
 
 The chat uses an agent installed on your machine. Sign in to it in a terminal first.
 If you have more than one, choose with `--agent` at the end, for example `--agent gemini`. The names are `claude`, `codex`, `gemini`, `copilot`, `cursor`, and `opencode`. Any other agent that speaks the [Agent Client Protocol](https://agentclientprotocol.com/) works too if you give the command that starts it.
+With Claude Code, you can also choose the AI model. If you open the editor in the middle of a session, the chat continues from it, and Finish takes what you decided back to the original session.
 What each one needs, the versions that were checked, and how their permissions differ are in [references/guide.en.md](references/guide.en.md#agents-for-the-chat).
 
 - The agent can only write to the model file you opened. Writing to other files and running commands that change files are refused. Actions that an agent takes without asking cannot be stopped ([details](references/guide.en.md#agents-for-the-chat)).
