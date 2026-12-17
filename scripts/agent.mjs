@@ -10,10 +10,19 @@ const WINDOWS = process.platform === 'win32';
 function launch(command, args, options) {
   if (!WINDOWS) return [command, args, options];
   const names = /\.\w+$/.test(command) ? [command] : ['.exe', '.cmd', '.bat'].map(x => command + x);
-  const found = /[\\/]/.test(command) ? names.find(existsSync) : (process.env.PATH ?? '').split(delimiter).flatMap(d => names.map(n => join(d, n))).find(existsSync);
+  const found = /[\\/]/.test(command)
+    ? names.find(existsSync)
+    : (process.env.PATH ?? '')
+        .split(delimiter)
+        .flatMap(d => names.map(n => join(d, n)))
+        .find(existsSync);
   if (!found || /\.exe$/i.test(found)) return [found ?? command, args, options];
   const quote = a => `"${String(a).replace(/"/g, '""')}"`;
-  return [process.env.ComSpec ?? 'cmd.exe', ['/d', '/s', '/c', `"${[found, ...args].map(quote).join(' ')}"`], { ...options, windowsVerbatimArguments: true }];
+  return [
+    process.env.ComSpec ?? 'cmd.exe',
+    ['/d', '/s', '/c', `"${[found, ...args].map(quote).join(' ')}"`],
+    { ...options, windowsVerbatimArguments: true },
+  ];
 }
 /** 使える Claude Code があれば版の番号、なければ null */
 export function version(command) {
@@ -37,36 +46,114 @@ You are called from the chat of a live editor for walkthrough diagrams. The pers
 
 /** 1回分の会話を進める。onEvent には { session } { text } { tool } が届き、返り値は { ok, error, denied } */
 export function ask({ command, prompt, path, cwd, session, fork, hook, onEvent, signal }) {
-  const dir = mkdtempSync(join(tmpdir(), 'walkthrough-')), put = (name, text) => { const p = join(dir, name); writeFileSync(p, text); return p; };
+  const dir = mkdtempSync(join(tmpdir(), 'walkthrough-')),
+    put = (name, text) => {
+      const p = join(dir, name);
+      writeFileSync(p, text);
+      return p;
+    };
   // 書き換えるたびにサーバーへ知らせ、画面のサンドボックスで確かめた結果をエージェントに返す。
   // モデルはJavaScriptなので、ここで Node.js に読み込ませると、エージェントが書いたコードが手元で動いてしまう
-  const settings = { hooks: { PostToolUse: [{ matcher: 'Edit|Write', hooks: [{ type: 'http', ...hook, timeout: 30 }] }] } };
-  const env = { ...process.env }; for (const k of ['NO_PROXY', 'no_proxy']) env[k] = [env[k], '127.0.0.1'].filter(Boolean).join(',');
-  const args = ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--permission-mode', 'dontAsk', '--tools', 'Read,Grep,Glob,Edit,Write', '--allowedTools', `Edit(${rulePath(path)})`,
-    '--strict-mcp-config', '--add-dir', root, dirname(path), '--settings', put('settings.json', JSON.stringify(settings)), '--append-system-prompt-file', put('role.md', role(path)), ...(session ? ['--resume', session, ...(fork ? ['--fork-session'] : [])] : [])];
+  const settings = {
+    hooks: { PostToolUse: [{ matcher: 'Edit|Write', hooks: [{ type: 'http', ...hook, timeout: 30 }] }] },
+  };
+  const env = { ...process.env };
+  for (const k of ['NO_PROXY', 'no_proxy']) env[k] = [env[k], '127.0.0.1'].filter(Boolean).join(',');
+  const args = [
+    '-p',
+    '--output-format',
+    'stream-json',
+    '--verbose',
+    '--include-partial-messages',
+    '--permission-mode',
+    'dontAsk',
+    '--tools',
+    'Read,Grep,Glob,Edit,Write',
+    '--allowedTools',
+    `Edit(${rulePath(path)})`,
+    '--strict-mcp-config',
+    '--add-dir',
+    root,
+    dirname(path),
+    '--settings',
+    put('settings.json', JSON.stringify(settings)),
+    '--append-system-prompt-file',
+    put('role.md', role(path)),
+    ...(session ? ['--resume', session, ...(fork ? ['--fork-session'] : [])] : []),
+  ];
   return new Promise(done => {
-    const out = { ok: false, error: null, denied: [] }; let child, rest = '', err = '', spoke = false, finished = false;
-    const end = extra => { if (finished) return; finished = true; signal?.removeEventListener('abort', stop); try { rmSync(dir, { recursive: true, force: true }); } catch {} done({ ...out, ...extra }); };
-    const stop = () => { out.stopped = true; if (WINDOWS) spawn('taskkill', ['/pid', String(child.pid), '/t', '/f'], { windowsHide: true }); else child.kill('SIGINT'); setTimeout(() => child.exitCode === null && child.kill('SIGKILL'), 4000).unref(); };
+    const out = { ok: false, error: null, denied: [] };
+    let child,
+      rest = '',
+      err = '',
+      spoke = false,
+      finished = false;
+    const end = extra => {
+      if (finished) return;
+      finished = true;
+      signal?.removeEventListener('abort', stop);
+      try {
+        rmSync(dir, { recursive: true, force: true });
+      } catch {}
+      done({ ...out, ...extra });
+    };
+    const stop = () => {
+      out.stopped = true;
+      if (WINDOWS) spawn('taskkill', ['/pid', String(child.pid), '/t', '/f'], { windowsHide: true });
+      else child.kill('SIGINT');
+      setTimeout(() => child.exitCode === null && child.kill('SIGKILL'), 4000).unref();
+    };
     const hear = m => {
       if (m.parent_tool_use_id) return;
       if (m.type === 'system' && m.subtype === 'init') onEvent({ session: m.session_id });
       else if (m.type === 'stream_event') {
         const e = m.event;
         if (e.type === 'content_block_start' && e.content_block?.type === 'text' && spoke) onEvent({ text: '\n\n' });
-        if (e.type === 'content_block_delta' && e.delta?.type === 'text_delta') { spoke = true; onEvent({ text: e.delta.text }); }
-      } else if (m.type === 'assistant') { for (const c of m.message?.content ?? []) if (c.type === 'tool_use') onEvent({ tool: { name: c.name, target: c.input?.file_path ?? c.input?.path ?? c.input?.pattern ?? '' } }); }
-      else if (m.type === 'result') {
-        out.ok = !m.is_error && m.subtype === 'success'; out.denied = (m.permission_denials ?? []).map(d => ({ name: d.tool_name, target: d.tool_input?.file_path ?? '' }));
-        if (!out.ok) out.error = m.result || (m.errors ?? []).join('\n') || m.subtype; else if (!spoke && m.result) onEvent({ text: m.result });
+        if (e.type === 'content_block_delta' && e.delta?.type === 'text_delta') {
+          spoke = true;
+          onEvent({ text: e.delta.text });
+        }
+      } else if (m.type === 'assistant') {
+        for (const c of m.message?.content ?? [])
+          if (c.type === 'tool_use')
+            onEvent({ tool: { name: c.name, target: c.input?.file_path ?? c.input?.path ?? c.input?.pattern ?? '' } });
+      } else if (m.type === 'result') {
+        out.ok = !m.is_error && m.subtype === 'success';
+        out.denied = (m.permission_denials ?? []).map(d => ({
+          name: d.tool_name,
+          target: d.tool_input?.file_path ?? '',
+        }));
+        if (!out.ok) out.error = m.result || (m.errors ?? []).join('\n') || m.subtype;
+        else if (!spoke && m.result) onEvent({ text: m.result });
       }
     };
-    try { child = spawn(...launch(command, args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })); } catch (e) { return end({ error: e.message }); }
-    child.on('error', e => end({ error: e.message })); child.stdin.on('error', () => {});
-    child.stdout.setEncoding('utf8').on('data', d => { rest += d; const lines = rest.split('\n'); rest = lines.pop(); for (const l of lines) { let m; try { m = JSON.parse(l); } catch { continue; } hear(m); } });
-    child.stderr.setEncoding('utf8').on('data', d => { err = (err + d).slice(-2000); });
+    try {
+      child = spawn(...launch(command, args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true }));
+    } catch (e) {
+      return end({ error: e.message });
+    }
+    child.on('error', e => end({ error: e.message }));
+    child.stdin.on('error', () => {});
+    child.stdout.setEncoding('utf8').on('data', d => {
+      rest += d;
+      const lines = rest.split('\n');
+      rest = lines.pop();
+      for (const l of lines) {
+        let m;
+        try {
+          m = JSON.parse(l);
+        } catch {
+          continue;
+        }
+        hear(m);
+      }
+    });
+    child.stderr.setEncoding('utf8').on('data', d => {
+      err = (err + d).slice(-2000);
+    });
     child.on('close', code => end(out.ok || out.error ? {} : { error: err.trim() || `exit ${code}` }));
-    if (signal?.aborted) stop(); else signal?.addEventListener('abort', stop, { once: true });
+    if (signal?.aborted) stop();
+    else signal?.addEventListener('abort', stop, { once: true });
     child.stdin.end(prompt);
   });
 }

@@ -19,35 +19,102 @@ const USAGE = `使い方 / Usage:
   --session   この会話の続きとして頼む。元の会話は変わらない / Continue from this session without changing it
   --no-open   ブラウザを開かず、URLだけを出す / Print the URL without opening a browser`;
 
-const argv = process.argv.slice(2), take = (name, size) => { const i = argv.indexOf(name); return i < 0 ? null : argv.splice(i, size)[size - 1] ?? ''; };
-const asked = take('--lang', 2), only = take('--only', 2), byChapter = take('--chapters', 1) !== null, session = take('--session', 2), port = take('--port', 2), claude = take('--claude', 2), hold = take('--no-open', 1) !== null, [cmd, file, out, ...rest] = argv;
-const editing = cmd === 'edit', extra = [session, port, claude].some(v => v !== null) || hold;
-if (!['check', 'build', 'edit'].includes(cmd) || (extra && !editing) || (editing && (out || only !== null || byChapter)) || claude === '' || (port !== null && !/^\d{1,5}$/.test(port)) || !file || rest.length || argv.some(a => a.startsWith('--')) || (asked !== null && !MSG[asked]) || only === '' || (only !== null && byChapter)) { console.error(USAGE); process.exit(2); }
+const argv = process.argv.slice(2),
+  take = (name, size) => {
+    const i = argv.indexOf(name);
+    return i < 0 ? null : (argv.splice(i, size)[size - 1] ?? '');
+  };
+const asked = take('--lang', 2),
+  only = take('--only', 2),
+  byChapter = take('--chapters', 1) !== null,
+  session = take('--session', 2),
+  port = take('--port', 2),
+  claude = take('--claude', 2),
+  hold = take('--no-open', 1) !== null,
+  [cmd, file, out, ...rest] = argv;
+const editing = cmd === 'edit',
+  extra = [session, port, claude].some(v => v !== null) || hold;
+if (
+  !['check', 'build', 'edit'].includes(cmd) ||
+  (extra && !editing) ||
+  (editing && (out || only !== null || byChapter)) ||
+  claude === '' ||
+  (port !== null && !/^\d{1,5}$/.test(port)) ||
+  !file ||
+  rest.length ||
+  argv.some(a => a.startsWith('--')) ||
+  (asked !== null && !MSG[asked]) ||
+  only === '' ||
+  (only !== null && byChapter)
+) {
+  console.error(USAGE);
+  process.exit(2);
+}
 
 const path = resolve(file);
-if (editing) { const { edit } = await import('./edit.mjs'); await edit({ path, session: session || null, port: +(port ?? 0), claude: claude ?? 'claude', browser: !hold, lang: asked ?? (/^ja/i.test(Intl.DateTimeFormat().resolvedOptions().locale) ? 'ja' : 'en') }).catch(e => { console.error(e.message); process.exit(1); }); await new Promise(() => {}); }
-const model = (await import(pathToFileURL(path).href)).default, ids = only?.split(',');
-const { errors, warns, scenarios, lang, langs } = check(model, { lang: asked ?? undefined, only: ids, needChapters: byChapter }), M = MSG[lang], num = n => n.toLocaleString('en-US');
+if (editing) {
+  const { edit } = await import('./edit.mjs');
+  await edit({
+    path,
+    session: session || null,
+    port: +(port ?? 0),
+    claude: claude ?? 'claude',
+    browser: !hold,
+    lang: asked ?? (/^ja/i.test(Intl.DateTimeFormat().resolvedOptions().locale) ? 'ja' : 'en'),
+  }).catch(e => {
+    console.error(e.message);
+    process.exit(1);
+  });
+  await new Promise(() => {});
+}
+const model = (await import(pathToFileURL(path).href)).default,
+  ids = only?.split(',');
+const { errors, warns, scenarios, lang, langs } = check(model, {
+    lang: asked ?? undefined,
+    only: ids,
+    needChapters: byChapter,
+  }),
+  M = MSG[lang],
+  num = n => n.toLocaleString('en-US');
 for (const s of scenarios) {
   console.log(`\n${M.scenario(s.name)}${s.multi ? M.orders(num(s.total), num(s.bad)) : ''}`);
-  for (const o of s.outcomes) console.log(`  ${o.bad ? '×' : '○'} ${o.text}${s.multi ? `${M.count(num(o.count))}\n     ${M.example}${o.order}` : ''}`);
+  for (const o of s.outcomes)
+    console.log(
+      `  ${o.bad ? '×' : '○'} ${o.text}${s.multi ? `${M.count(num(o.count))}\n     ${M.example}${o.order}` : ''}`,
+    );
   if (s.fix) console.log('  ' + (s.fix.length ? M.fix + s.fix.map(p => p.join(M.join)).join(' / ') : M.noFix));
 }
 console.log('');
-errors.forEach(e => console.log(`[${M.error}] ${e}`)); warns.forEach(w => console.log(`[${M.check}] ${w}`));
+errors.forEach(e => console.log(`[${M.error}] ${e}`));
+warns.forEach(w => console.log(`[${M.check}] ${w}`));
 if (!errors.length && !warns.length) console.log(M.clean);
 if (errors.length) process.exit(1);
 
 if (cmd === 'build') {
-  const assets = join(dirname(fileURLToPath(import.meta.url)), '..', 'assets'), read = f => readFileSync(join(assets, f), 'utf8'), src = readFileSync(path, 'utf8');
-  if (!wrapModel(src)) { console.error(M.format); process.exit(1); }
-  const files = { i18n: read('i18n.mjs'), core: read('core.mjs'), layout: read('layout.mjs'), view: read('view.js'), template: read('template.html') }, base = path.replace(/(\.model)?\.m?js$/, '');
+  const assets = join(dirname(fileURLToPath(import.meta.url)), '..', 'assets'),
+    read = f => readFileSync(join(assets, f), 'utf8'),
+    src = readFileSync(path, 'utf8');
+  if (!wrapModel(src)) {
+    console.error(M.format);
+    process.exit(1);
+  }
+  const files = {
+      i18n: read('i18n.mjs'),
+      core: read('core.mjs'),
+      layout: read('layout.mjs'),
+      view: read('view.js'),
+      template: read('template.html'),
+    },
+    base = path.replace(/(\.model)?\.m?js$/, '');
   setLang(langs[0]);
   const write = (target, pick) => {
     mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, compose(files, src, { title: tr(select(model, pick).title), lang: langs[0], pick })); console.log(M.wrote(target));
+    writeFileSync(target, compose(files, src, { title: tr(select(model, pick).title), lang: langs[0], pick }));
+    console.log(M.wrote(target));
   };
   console.log('');
-  if (byChapter) { const dir = out ? resolve(out) : dirname(base); for (const c of model.chapters) write(join(dir, `${basename(base)}.${c.id}.html`), { chapter: c.id }); }
-  else write(resolve(out ?? `${base}${ids ? '.' + ids.join('-') : ''}.html`), ids ? { only: ids } : {});
+  if (byChapter) {
+    const dir = out ? resolve(out) : dirname(base);
+    for (const c of model.chapters) write(join(dir, `${basename(base)}.${c.id}.html`), { chapter: c.id });
+  } else write(resolve(out ?? `${base}${ids ? '.' + ids.join('-') : ''}.html`), ids ? { only: ids } : {});
 }
