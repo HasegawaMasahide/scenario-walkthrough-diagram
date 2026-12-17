@@ -220,7 +220,11 @@ class Figure {
       onclick: () =>
         save(
           `${this.model.name.replace('.en', '')}.html`,
-          KIT.compose(KIT.files, this.good.src, { title: this.good.title, lang: this.good.langs[0], pick: this.pick }),
+          KIT.compose(KIT.files, this.good.src, {
+            title: this.good.title,
+            lang: this.good.langs[0],
+            pick: { ...this.pick, langs: this.good.langs },
+          }),
           'text/html',
         ),
     });
@@ -285,7 +289,7 @@ class Figure {
       return;
     }
     this.sure = false;
-    this.at = null;
+    this.at = this.at?.lang ? { lang: this.at.lang } : null;
     this.area.value = this.model.original;
     this.draw();
     this.model.update(this.model.original, this);
@@ -320,7 +324,7 @@ class Figure {
         srcdoc: KIT.compose(KIT.files, g.src, {
           title: g.title,
           lang: this.lang,
-          pick: { ...this.pick, lang: this.lang, live: true, ...this.extra, ...(this.at ? { at: this.at } : {}) },
+          pick: { ...this.pick, langs: g.langs, lang: this.lang, live: true, ...(this.at ? { at: this.at } : {}) },
         }),
       });
     frame.source = g.src;
@@ -349,7 +353,14 @@ class Figure {
     }
     if (e.source !== this.frame?.contentWindow) return;
     this.frame.style.height = w.height + 2 + 'px';
-    this.at = { scenario: w.scenario, order: w.order, view: w.view, display: w.display, adjust: w.adjust };
+    this.at = {
+      scenario: w.scenario,
+      order: w.order,
+      view: w.view,
+      display: w.display,
+      adjust: w.adjust,
+      lang: w.lang,
+    };
     const moved = JSON.stringify(w.layout ?? {});
     if (moved !== (this.frame.moved ?? EMPTY)) {
       this.frame.moved = moved;
@@ -454,6 +465,8 @@ class Figure {
   }
   setLang(lang, first) {
     this.lang = lang;
+    // ページの言語を変えたら、図だけで選んでいた言語より優先する
+    if (this.at) this.at.lang = null;
     this.words();
     if (first) return;
     if (this.model.src !== this.model.original || !this.pane.hidden) this.run();

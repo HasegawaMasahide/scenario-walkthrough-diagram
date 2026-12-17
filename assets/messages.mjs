@@ -57,7 +57,9 @@ export const MSG = {
     startNode: (s, f, n) => `「${s}」のタスク ${f} の start が、存在しないノード ${n} を指している`,
     valueNode: (s, k, n) => `「${s}」の ${k} が、存在しないノード ${n} を指している`,
     threw: (s, k, e) => `「${s}」の ${k} でエラーが起きた: ${e}`,
-    untranslated: t => `英語の訳がない: ${t}`,
+    untranslated: (t, l) => `${l === 'en' ? '英語' : '日本語'}の訳がない: ${t}`,
+    noSwitch: (l, some) =>
+      `${some ? '訳に漏れがある' : '訳したテキストがない'}ので、言語の切り替えを出さず、${l === 'en' ? '英語' : '日本語'}で表示する`,
     format: 'モデルは import を使わず、export default で1つのオブジェクトを書く',
   },
   en: {
@@ -117,7 +119,9 @@ export const MSG = {
     startNode: (s, f, n) => `"${s}": task ${f} starts at a missing node: ${n}`,
     valueNode: (s, k, n) => `"${s}": ${k} refers to a missing node: ${n}`,
     threw: (s, k, e) => `"${s}": ${k} failed: ${e}`,
-    untranslated: t => `No English text for: ${t}`,
+    untranslated: (t, l) => `No ${l === 'en' ? 'English' : 'Japanese'} text for: ${t}`,
+    noSwitch: (l, some) =>
+      `The language switch is hidden because ${some ? 'some texts are not' : 'nothing is'} translated. The diagram is shown in ${l === 'en' ? 'English' : 'Japanese'}`,
     format: 'A model must not use import. Write one object with export default',
   },
 };

@@ -17,7 +17,7 @@ const MODEL = (() => {
 const $ = id => document.getElementById(id),
   NS = 'http://www.w3.org/2000/svg',
   viewName = v => ui(v === 'graph' ? MODEL.type : 'sequence'),
-  LANGS = langsOf(MODEL);
+  LANGS = PICK.langs ?? langsOf(MODEL); // 訳の揃った言語。チェックの時点で決まる / Languages found complete by the checker
 const views = MODEL.views ?? (MODEL.type === 'state' ? ['graph'] : ['graph', 'sequence']);
 const detailed = Object.values(MODEL.nodes).some(n => n.sub || n.roles),
   hasRoles = Object.values(MODEL.nodes).some(n => n.roles);
@@ -26,7 +26,8 @@ let sc,
   hist = [],
   view = views[0],
   mode = 'step',
-  chosen = false;
+  chosen = false,
+  told = PICK.at?.lang ?? null; // 読み手が画面で選んだ言語 / The language picked on the page
 const picks = new Map();
 // レイアウトの調整。layout はモデルからの変更、frozen は動かしている間の表示範囲 / Layout changes, and the visible area kept while dragging
 let adjusting = false,
@@ -722,13 +723,16 @@ function draw() {
   document.documentElement.lang = getLang();
   document.title = $('title').textContent = tr(MODEL.title);
   $('lead').textContent = tr(MODEL.lead) ?? '';
-  if (LANGS.length > 1 && !PICK.framed)
+  if (LANGS.length > 1)
     toggle(
       $('langs'),
       ui('language'),
       LANGS.map(l => ({ value: l, text: UI[l].langName, lang: l })),
       getLang(),
-      setLang,
+      l => {
+        told = l;
+        setLang(l);
+      },
     );
   if (MODEL.scenarios.length > 1)
     MODEL.scenarios.forEach(x =>
@@ -1004,7 +1008,7 @@ function report() {
           order: label(sc, hist),
           view,
           display: display(),
-          lang: getLang(),
+          lang: told,
           layout,
           adjust: adjusting,
         },
@@ -1227,8 +1231,8 @@ function pick(x) {
 }
 // 言語は ?lang= の指定、ブラウザの設定、英語、モデルの先頭の順に決める / Language: ?lang=, the browser, English, then the first in the model
 setLang(
-  [params.get('lang'), PICK.lang, ...(navigator.languages ?? []).map(l => l.slice(0, 2)), 'en', LANGS[0]].find(l =>
-    LANGS.includes(l),
+  [params.get('lang'), told, PICK.lang, ...(navigator.languages ?? []).map(l => l.slice(0, 2)), 'en', LANGS[0]].find(
+    l => LANGS.includes(l),
   ),
 );
 addEventListener('keydown', e => {

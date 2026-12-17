@@ -116,7 +116,10 @@ if (cmd === 'build') {
   setLang(langs[0]);
   const write = (target, pick) => {
     mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, compose(files, src, { title: tr(select(model, pick).title), lang: langs[0], pick }));
+    writeFileSync(
+      target,
+      compose(files, src, { title: tr(select(model, pick).title), lang: langs[0], pick: { ...pick, langs } }),
+    );
     console.log(M.wrote(target));
   };
   console.log('');

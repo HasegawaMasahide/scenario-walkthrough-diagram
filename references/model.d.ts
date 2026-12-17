@@ -17,8 +17,8 @@ export interface Model {
    */
   type: 'state' | 'system';
   /**
-   * 図の言語。省略時は ['ja']。2つ書くと切り替えボタンが出る。先頭は、チェックの出力の既定。画面はブラウザの言語で開く
-   * Languages of the diagram. Default: ['ja']. Two languages add a switch. The first is the default for the checker. The page opens in the browser's language
+   * 図の言語。省略時は ['ja']。2つ書き、訳が全部揃うと、切り替えボタンが出る。漏れがあれば、先頭の言語で表示する。先頭は、チェックの出力の既定。画面はブラウザの言語で開く
+   * Languages of the diagram. Default: ['ja']. With two languages and no missing translation, the page shows a switch. Otherwise it stays in the first one. The first is also the default for the checker. The page opens in the browser's language
    */
   langs?: ('ja' | 'en')[];
   title: Text;

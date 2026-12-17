@@ -11,7 +11,8 @@ export const ui = (key, ...args) => {
   const v = UI[LANG][key];
   return typeof v === 'function' ? v(...args) : v;
 };
-const isText = v =>
+/** { ja, en } の形か */
+export const isText = v =>
   v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length > 0 && Object.keys(v).every(k => k in UI);
 /** { ja, en } の形なら今の言語を選ぶ。それ以外はそのまま返す */
 export const tr = v => (isText(v) ? (v[LANG] ?? Object.values(v)[0]) : v);

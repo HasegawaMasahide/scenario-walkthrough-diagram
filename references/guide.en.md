@@ -141,6 +141,8 @@ Actions that an agent takes without asking cannot be stopped. That can include a
 
 ## Languages
 
-Diagrams can be in Japanese, English, or both. With `langs: ['ja', 'en']` in the model, the page shows a language switch. It opens in the language of the browser, and `?lang=en` at the end of the URL sets it explicitly. Use `--lang ja` or `--lang en` for the output of the checker.
+Diagrams can be in Japanese, English, or both. With `langs: ['ja', 'en']` in the model and every text translated, the page shows a language switch. If even one translation is missing, there is no switch, and the diagram is shown in the first language of `langs`. The checker warns about each missing text. A word that is the same in both languages, such as `Redis`, can stay a plain string.
+
+The page opens in the language of the browser, and `?lang=en` at the end of the URL sets it explicitly. Use `--lang ja` or `--lang en` for the output of the checker and for the words of the live editor.
 
 `SKILL.md` is written in Japanese with a short English section. The agent follows it and answers in your language.

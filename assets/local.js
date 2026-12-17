@@ -253,10 +253,6 @@ class FileModel extends Model {
 }
 
 class LocalFigure extends Figure {
-  /** 言語は画面の上のボタンで切り替えるので、図の中には出さない */
-  get extra() {
-    return { framed: true };
-  }
   buildPane() {
     super.buildPane();
     this.saveModel.remove();
@@ -401,7 +397,7 @@ class LocalFigure extends Figure {
     if (first.errors.length) return null;
     const { title, langs } =
       first.langs[0] === this.lang ? first : await examine('html', src, { lang: first.langs[0], pick: {} }, this.t);
-    return KIT.compose(KIT.files, src, { title, lang: langs[0], pick: {} });
+    return KIT.compose(KIT.files, src, { title, lang: langs[0], pick: { langs } });
   }
 }
 
@@ -610,11 +606,6 @@ class Chat {
 
 function words() {
   document.documentElement.lang = lang;
-  [...$('lang').children].forEach(x => x.classList.toggle('on', x.lang === lang));
-  $('lang').setAttribute(
-    'aria-label',
-    lang === 'ja' ? '言語：日本語。押すとEnglishに切り替わる' : 'Language: English. Press to switch to 日本語',
-  );
   $('html').textContent = say().html;
   status();
 }
@@ -625,12 +616,6 @@ function work(on) {
   figure.chat.draw();
   if (!on && figure.last) figure.tell(figure.last);
 }
-$('lang').onclick = () => {
-  lang = lang === 'ja' ? 'en' : 'ja';
-  words();
-  figure.setLang(lang);
-  figure.chat.draw();
-};
 $('html').onclick = async () => {
   clearTimeout(file.timer);
   await file.push();

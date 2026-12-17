@@ -65,6 +65,44 @@ test('HTMLは1枚で完結し、外から何も読み込まない', t => {
   assert.doesNotMatch(html.match(/<script>([\s\S]*)<\/script>/)[1], /^(import|export) /m);
 });
 
+/** 書き出したHTMLで、画面に出せる言語 */
+const offered = (t, name, change = s => s) => {
+  const { dir, model } = workspace(t, name);
+  writeFileSync(model, change(readFileSync(model, 'utf8')));
+  const r = cli('build', model, join(dir, 'out.html'));
+  assert.equal(r.status, 0, r.stdout);
+  const pick = /^const PICK = (.*);$/m.exec(readFileSync(join(dir, 'out.html'), 'utf8'))[1];
+  return { langs: JSON.parse(pick).langs, out: r.stdout };
+};
+
+test('訳が揃っているときだけ、言語を切り替えられる', t => {
+  assert.deepEqual(offered(t, 'price-cache').langs, ['ja', 'en']);
+  assert.deepEqual(offered(t, 'stock').langs, ['ja']);
+  const none = offered(t, 'stock', s => s.replace("type: 'system',", "type: 'system', langs: ['ja', 'en'],"));
+  assert.deepEqual(none.langs, ['ja']);
+  assert.match(none.out, /\[警告\] 訳に漏れがあるので、言語の切り替えを出さず、日本語で表示する/);
+  const one = offered(t, 'price-cache', s =>
+    s.replace("{ ja: 'キャッシュを見る', en: 'Look in the cache' }", "'キャッシュを見る'"),
+  );
+  assert.deepEqual(one.langs, ['ja']);
+  assert.match(one.out, /英語の訳がない: キャッシュを見る/);
+});
+
+test('ノードの中の値だけに訳の漏れがあっても、見つける', t => {
+  const { langs, out } = offered(t, 'price-cache', s => {
+    const next = s.replace(/(show: s => \(\{[\s\S]*?)\{ ja: ('[^']*'), en: '[^']*' \}/, '$1$2');
+    assert.notEqual(next, s);
+    return next;
+  });
+  assert.deepEqual(langs, ['ja'], out);
+});
+
+test('英語だけのモデルで langs に両方を書いても、切り替えを出さない', t => {
+  const { langs, out } = offered(t, 'stock.en', s => s.replace("langs: ['en']", "langs: ['en', 'ja']"));
+  assert.deepEqual(langs, ['en']);
+  assert.match(out, /The language switch is hidden because nothing is translated/);
+});
+
 test('章ごとに、1つずつ書き出す', t => {
   const { dir, model } = workspace(t);
   assert.equal(cli('build', model, dir, '--chapters').status, 0);

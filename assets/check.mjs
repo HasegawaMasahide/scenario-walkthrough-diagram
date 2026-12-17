@@ -14,6 +14,7 @@ import {
   getLang,
   idOf,
   inUse,
+  isText,
   label,
   labelBox,
   langsOf,
@@ -34,7 +35,7 @@ import {
 const hit = (a, b, pad = 0) =>
   a.x < b.x + b.w + pad && b.x < a.x + a.w + pad && a.y < b.y + b.h + pad && b.y < a.y + a.h + pad;
 
-/** opt は { lang, only: [id…], needChapters }。scenarios には、順序を数えた結果が入る */
+/** opt は { lang, only: [id…], needChapters }。scenarios には順序を数えた結果、langs には画面で選べる言語が入る */
 export function check(model, opt = {}) {
   adopt(model);
   const langs = langsOf(model ?? {}),
@@ -44,10 +45,13 @@ export function check(model, opt = {}) {
   const errors = [],
     warns = [],
     scenarios = [],
+    lacking = new Set(), // 訳の漏れている言語
     say = (list, msg) => {
       if (!list.includes(msg)) list.push(msg);
     };
   const lit = new Set(); // 一度でも使ったロール
+  const shown = {}; // 言語ごとに、画面に出る文
+  let ready = langs; // 訳が揃っていて、画面で選べる言語
   let stack = null; // モデルの中で起きたエラーの場所。エディターが行番号を出すのに使う
   const attempt = (f, wrap = x => x) => {
     try {
@@ -280,9 +284,17 @@ export function check(model, opt = {}) {
           }
     }
     const ja = /[ぁ-んァ-ヶ一-龠]/,
-      seen = t => {
-        if (getLang() === 'en' && ja.test(String(t ?? ''))) say(warns, M.untranslated(t));
-      };
+      lang = getLang();
+    /** 今の言語で画面に出る文。{ ja, en } に今の言語がないときと、英語なのに日本語が残るときを、訳の漏れとする */
+    const seen = v => {
+      const t = T(v);
+      shown[lang].push(String(t ?? ''));
+      if ((isText(v) && !(lang in v)) || (lang === 'en' && ja.test(String(t ?? '')))) {
+        lacking.add(lang);
+        say(warns, M.untranslated(t, lang));
+      }
+    };
+    shown[lang] = [];
     [
       model.title,
       model.lead,
@@ -293,7 +305,7 @@ export function check(model, opt = {}) {
         return [model.nodes[k].label, ...sub.map(x => x.text), ...roles.map(x => x.text)];
       }),
       ...(model.groups ?? []).map(g => g.label),
-    ].forEach(t => seen(T(t)));
+    ].forEach(seen);
     for (const sc of model.scenarios) {
       const r = explore(sc),
         labels = [],
@@ -304,15 +316,23 @@ export function check(model, opt = {}) {
         ...(sc.presets ?? []).map(p => p.name),
         ...(sc.watch ?? []).map(w => w.text),
         ...(sc.participants ?? []).map(p => p.label),
-      ].forEach(t => seen(T(t)));
-      r.outcomes.forEach(o => seen(o.text));
+      ].forEach(seen);
+      // ノードの中の値と結果は、途中の分も画面に出る
+      for (const o of r.outcomes) {
+        seen(o.text);
+        for (let n = 0; n <= o.example.length; n++) {
+          const { state } = replay(sc, o.example.slice(0, n));
+          Object.values(sc.show?.(state) ?? {}).forEach(seen);
+          seen(sc.result?.(state, n === o.example.length)?.text);
+        }
+      }
       sc.tasks.forEach((f, i) =>
         f.steps.forEach((s, j) => {
           const ref = f.id + (j + 1);
-          seen(stepName(s));
+          seen(s.name ?? (typeof s.text === 'function' ? '' : s.text));
           Object.entries(T(s.info) ?? {}).forEach(([k, v]) => {
             seen(k);
-            seen(T(v));
+            seen(v);
           });
           for (const t of r.texts.get(ref) ?? []) {
             seen(t);
@@ -339,8 +359,14 @@ export function check(model, opt = {}) {
         setLang(l);
         layout();
       }
+      // 押しても変わらない切り替えと、訳の混ざった図を、読み手に見せない
+      const [first, ...others] = langs;
+      if (others.length && (lacking.size || others.every(l => shown[l].join('\n') === shown[first].join('\n')))) {
+        ready = [first];
+        say(warns, M.noSwitch(first, lacking.size > 0));
+      }
     });
     setLang(printLang);
   }
-  return { errors, warns, scenarios, lang: printLang, langs, stack };
+  return { errors, warns, scenarios, lang: printLang, langs: ready, stack };
 }
