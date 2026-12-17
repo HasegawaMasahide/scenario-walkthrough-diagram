@@ -68,31 +68,31 @@ const UI = {
     titled: (t, v) => `${t}の${v}`, and: 'と', down: '停止中', waiting: w => `${w}を待機中`, done: '完了', advance: id => `${id}を進める`,
     flow: (id, n) => `${id}：${n}`, after: w => `（${w}の後）`, undo: '1つ戻す', prev: '前へ', next: '次へ', reset: '最初から',
     step: (i, n) => `ステップ ${i} / ${n}`, notStartedOf: n => `開始前（全${n}ステップ）`, notStarted: '開始前', order: '順序', result: '結果',
-    display: '表示', modeStep: 'ステップごと', modeAll: '全部', modePick: '選択', pickAll: 'すべて選ぶ', pickNone: '選択を外す', detail: t => `（${t}）`, sep: '／', liveAll: n => `${n}個のステップを重ねて表示`,
+    display: '表示モード', modeStep: 'ステップごと', modeAll: '全部', modePick: '選択', pickAll: 'すべて選ぶ', pickNone: '選択を外す', detail: t => `（${t}）`, sep: '／', liveAll: n => `${n}個のステップを重ねて表示`,
     live: (a, b, t) => `${a}から${b}へ、${t}`,
-    legendMulti: '太い線が、それぞれの流れの現在のステップ。', legendSingle: '太い線が現在のステップ。', legendMultiBand: '色の帯が付いた太い線が、それぞれの流れの現在のステップ。', legendBand: '色の帯が付いた太い線が現在のステップ。', legendWait: '点線の丸は待ち合わせ中。', legendAsync: '破線は非同期。', legendUnused: '薄い部分は、このシナリオでは使わない。', legendRoles: '背景に色の付いた行は、いま使っている役割。',
-    legendAll: '全ステップを重ねて表示。', legendPick: '一覧で選んだステップを重ねて表示。', legendRolesShown: '背景に色の付いた行は、表示中のステップが使う役割。', legendChange: '箱の中の矢印は、表示中のステップによる値の変化。', legendCompact: '番号だけの線は、内容を下の一覧で示す。', legendFill: '「ステップごと」で進めていない分の順序は、上の流れから順に補っている。',
-    adjust: '配置を調整', adjustEnd: '調整を終える', adjustUndo: '配置を1つ戻す', adjustReset: '配置をすべて戻す', adjustCopy: '変更をコピー', adjustCopied: 'コピーした', adjustSave: 'HTMLを保存', adjustList: '配置の変更', gripNode: n => `箱：${n}`, gripEdge: (a, b) => `線：${a}から${b}`,
-    adjustHelp: '箱と線をドラッグで動かす。線をダブルクリックすると、曲げ方が変わる。キーボードなら、Tabで選び、矢印キーで動かし、Enterで曲げ方を変える。', adjustKeep: 'この画面を閉じると元に戻る。残すには、次の変更をモデルに写すか、HTMLを保存する。変更の文は、そのままClaudeに渡せる。', adjustLive: '動かすと、モデルのコードも書き換わる。', adjustHead: t => `「${t}」の配置の変更。モデルの次の値を書き換える`,
+    legendMulti: '太い線が、それぞれの流れの現在のステップ。', legendSingle: '太い線が現在のステップ。', legendMultiBand: 'ハイライトが付いた太い線が、それぞれの流れの現在のステップ。', legendBand: 'ハイライトが付いた太い線が現在のステップ。', legendWait: '点線の丸は待ち合わせ中。', legendAsync: '破線は非同期。', legendUnused: '薄い部分は、このシナリオでは使わない。', legendRoles: '背景に色の付いた行は、いま使っているロール。',
+    legendAll: '全ステップを重ねて表示。', legendPick: '一覧で選んだステップを重ねて表示。', legendRolesShown: '背景に色の付いた行は、表示中のステップが使うロール。', legendChange: 'ノードの中の矢印は、表示中のステップによる値の変化。', legendCompact: '番号だけのエッジは、内容を下の一覧で示す。', legendFill: '「ステップごと」で進めていない分の順序は、上の流れから順に補っている。',
+    adjust: 'レイアウトを調整', adjustEnd: '調整を終える', adjustUndo: 'レイアウトを1つ戻す', adjustReset: 'レイアウトをすべて戻す', adjustCopy: '変更をコピー', adjustCopied: 'コピーした', adjustSave: 'HTMLを保存', adjustList: 'レイアウトの変更', gripNode: n => `ノード：${n}`, gripEdge: (a, b) => `エッジ：${a}から${b}`,
+    adjustHelp: 'ノードとエッジをドラッグで動かす。エッジをダブルクリックすると、ルートが変わる。キーボードなら、Tabで選び、矢印キーで動かし、Enterでルートを変える。', adjustKeep: 'この画面を閉じると元に戻る。残すには、次の変更をモデルに写すか、HTMLを保存する。変更の文は、そのままClaudeに渡せる。', adjustLive: '動かすと、モデルのコードも書き換わる。', adjustHead: t => `「${t}」のレイアウトの変更。モデルの次の値を書き換える`,
     noScenario: (id, all) => `シナリオ ${id} はない。使えるのは ${all}`, noChapter: (id, all) => `章 ${id} はない。使えるのは ${all || '（chapters が未定義）'}`,
-    deadlock: '互いに待ち続けて進めない', noStep: (s, r) => `「${s}」に ${r} というステップはない`, tooMany: n => `状態が${n}を超えた。流れかステップを減らす`, badRoute: (k, r) => `線 ${k} の route「${r}」は使えない`,
+    deadlock: '互いに待ち続けて進めない', noStep: (s, r) => `「${s}」に ${r} というステップはない`, tooMany: n => `状態が${n}を超えた。流れかステップを減らす`, badRoute: (k, r) => `エッジ ${k} の route「${r}」は使えない`,
   },
   en: {
     langName: 'English', state: 'State diagram', system: 'Architecture', sequence: 'Sequence', views: 'Diagram type', language: 'Language', toggle: (g, now, next) => `${g}: ${now}. Press to switch to ${next}`,
     titled: (t, v) => `${t}: ${v}`, and: ' and ', down: 'down', waiting: w => `Waiting for ${w}`, done: 'Done', advance: id => `Advance ${id}`,
     flow: (id, n) => `${id}: ${n}`, after: w => ` (after ${w})`, undo: 'Undo', prev: 'Back', next: 'Next', reset: 'Restart',
     step: (i, n) => `Step ${i} of ${n}`, notStartedOf: n => `Not started (${n} steps)`, notStarted: 'Not started', order: 'Order', result: 'Result',
-    display: 'Show', modeStep: 'Step by step', modeAll: 'All', modePick: 'Selected', pickAll: 'Select all', pickNone: 'Clear', detail: t => ` (${t})`, sep: '; ', liveAll: n => `Showing ${n} steps together`,
+    display: 'Display mode', modeStep: 'Step by step', modeAll: 'All', modePick: 'Selected', pickAll: 'Select all', pickNone: 'Clear', detail: t => ` (${t})`, sep: '; ', liveAll: n => `Showing ${n} steps together`,
     live: (a, b, t) => `${a} to ${b}: ${t}`,
-    legendMulti: 'Thick lines show the current step of each flow.', legendSingle: 'The thick line shows the current step.', legendMultiBand: 'Thick lines with a colored band show the current step of each flow.', legendBand: 'The thick line with a colored band shows the current step.', legendWait: 'A dotted circle is a flow that is waiting.', legendAsync: 'Dashed lines are asynchronous.', legendUnused: 'Faded parts are not used in this scenario.', legendRoles: 'Rows with a colored background are the roles in use.',
-    legendAll: 'All steps are shown together.', legendPick: 'The steps selected in the list are shown together.', legendRolesShown: 'Rows with a colored background are the roles used by the steps shown.', legendChange: 'Arrows inside boxes are changes made by the steps shown.', legendCompact: 'Where an edge has only numbers, see the list below.', legendFill: 'Steps you have not advanced yet are added in order from the first flow.',
-    adjust: 'Adjust layout', adjustEnd: 'Done', adjustUndo: 'Undo move', adjustReset: 'Reset layout', adjustCopy: 'Copy changes', adjustCopied: 'Copied', adjustSave: 'Save HTML', adjustList: 'Changes to the layout', gripNode: n => `Box: ${n}`, gripEdge: (a, b) => `Edge: ${a} to ${b}`,
-    adjustHelp: 'Drag boxes and edges. Double-click an edge to change how it bends. With a keyboard, select with Tab, move with the arrow keys, and press Enter to change the bend.', adjustKeep: 'Closing this page discards the changes. To keep them, copy them into the model or save the HTML. You can also paste them to Claude.', adjustLive: 'Moving things also updates the code of the model.', adjustHead: t => `Layout changes for "${t}". Set these values in the model`,
+    legendMulti: 'Thick lines show the current step of each flow.', legendSingle: 'The thick line shows the current step.', legendMultiBand: 'Thick lines with a highlight show the current step of each flow.', legendBand: 'The thick line with a highlight shows the current step.', legendWait: 'A dotted circle is a flow that is waiting.', legendAsync: 'Dashed lines are asynchronous.', legendUnused: 'Faded parts are not used in this scenario.', legendRoles: 'Rows with a colored background are the roles in use.',
+    legendAll: 'All steps are shown together.', legendPick: 'The steps selected in the list are shown together.', legendRolesShown: 'Rows with a colored background are the roles used by the steps shown.', legendChange: 'Arrows inside nodes are changes made by the steps shown.', legendCompact: 'Where an edge has only numbers, see the list below.', legendFill: 'Steps you have not advanced yet are added in order from the first flow.',
+    adjust: 'Adjust layout', adjustEnd: 'Done', adjustUndo: 'Undo move', adjustReset: 'Reset layout', adjustCopy: 'Copy changes', adjustCopied: 'Copied', adjustSave: 'Save HTML', adjustList: 'Changes to the layout', gripNode: n => `Node: ${n}`, gripEdge: (a, b) => `Edge: ${a} to ${b}`,
+    adjustHelp: 'Drag nodes and edges. Double-click an edge to change its route. With a keyboard, select with Tab, move with the arrow keys, and press Enter to change the route.', adjustKeep: 'Closing this page discards the changes. To keep them, copy them into the model or save the HTML. You can also paste them to Claude.', adjustLive: 'Moving things also updates the code of the model.', adjustHead: t => `Layout changes for "${t}". Set these values in the model`,
     noScenario: (id, all) => `No scenario ${id}. Available: ${all}`, noChapter: (id, all) => `No chapter ${id}. Available: ${all || '(no chapters defined)'}`,
     deadlock: 'Stuck: the flows wait for each other forever', noStep: (s, r) => `"${s}" has no step ${r}`, tooMany: n => `More than ${n} states. Use fewer flows or steps`, badRoute: (k, r) => `Edge ${k}: route "${r}" is not supported`,
   },
 };
-// 図と検査で共有する計算部分。DOMに依存しない。 / Logic shared by the diagram and the checker. No DOM.
+// 図とチェックで共有する計算部分。DOMに依存しない。 / Logic shared by the diagram and the checker. No DOM.
 
 
 let LANG = 'ja';
@@ -118,20 +118,20 @@ function select(model, pick = {}) {
   return { ...model, title: ch?.title ?? model.title, lead: ch?.lead ?? model.lead, scenarios };
 }
 const langsOf = model => model.langs?.length ? model.langs : ['ja'];
-/** ステップの文言。値を含む文言は、値の更新後に作る */
+/** ステップのテキスト。値を含むテキストは、値の更新後に作る */
 const stepText = (step, state) => tr(typeof step.text === 'function' ? step.text(state) : step.text);
 const stepName = step => tr(step.name) ?? (typeof step.text === 'function' ? '' : tr(step.text));
 const W = 120, H = 52;
 const FLOW_GAP = 11;
 
-/** 箱の中に常に出す行。sub は添え書き、roles は役割 */
+/** ノードの中に常に出す行。sub はサブラベル、roles はロール */
 const row = v => v && typeof v === 'object' && 'text' in v ? { text: String(tr(v.text)), style: v.style } : { text: String(tr(v)) };
 const detail = n => ({ sub: n.sub == null ? [] : Array.isArray(n.sub) ? n.sub.map(row) : String(tr(n.sub)).split('\n').map(text => ({ text })), roles: Object.entries(n.roles ?? {}).map(([key, v]) => ({ key, ...row(v) })) });
 const autoH = n => { const { sub, roles } = detail(n); return sub.length + roles.length ? 46 + sub.length * 16 + (roles.length ? roles.length * 20 + 14 : 0) : H; };
 const box = n => { const w = n.w ?? W, h = n.h ?? autoH(n); return { x: n.x - w / 2, y: n.y - h / 2, w, h }; };
 /** スタイルの色に使える名前。明暗の両方で読める色にしてある */
 const PALETTE = { ink: 'var(--ink)', gray: 'var(--line)', blue: 'var(--f0)', orange: 'var(--f1)', green: 'var(--f2)', purple: 'var(--f3)', red: 'var(--danger)' };
-/** 枠の位置。要素がすべて別の枠に含まれる枠は、その内側に描く。外側の枠から順に返す */
+/** グループの位置。ノードがすべて別のグループに含まれるグループは、その内側に描く。外側のグループから順に返す */
 function frames(model) {
   const list = (model.groups ?? []).map(g => ({ ...g, set: new Set(g.nodes) })), within = (a, b) => a !== b && a.set.size < b.set.size && [...a.set].every(n => b.set.has(n)), done = new Map();
   const frame = g => {
@@ -190,15 +190,15 @@ function complete(sc, history) {
   for (let f; (f = sc.flows.findIndex((x, i) => x.steps[c[i]] && !blockers(sc, c, i).length)) >= 0; c[f]++) h.push(f);
   return h;
 }
-/** 最後まで進めた記録。文言の長さを見積もるのに使う */
+/** 最後まで進めた記録。テキストの長さを見積もるのに使う */
 const sampleRun = sc => replay(sc, complete(sc, [])).log;
 const toHistory = (sc, order) => order.trim().split(/[\s→,]+/).filter(Boolean).map(r => r.replace(/\d+$/, '')).map(id => sc.flows.findIndex(f => f.id === id));
 const label = (sc, history) => { const c = {}; return history.map(f => { const id = sc.flows[f].id; return id + (c[id] = (c[id] ?? 0) + 1); }).join(' → '); };
 const ends = (model, step) => { const e = model.edges[step.edge]; return step.back ? [e.to, e.from] : [e.from, e.to]; };
 
-/** ステップが要素 n のどの役割を使うか。ステップ、流れ、線の順に探す。関数なら今の値で決める */
+/** ステップがノード n のどのロールを使うか。ステップ、流れ、エッジの順に探す。関数なら今の値で決める */
 const roleAt = (model, flow, step, n, state) => { const r = [step.roles, flow.roles, model.edges[step.edge].roles].find(r => r && n in r)?.[n]; return (typeof r === 'function' ? r(state) : r) ?? null; };
-/** いま使っている役割。「要素 役割」→ 流れの番号の一覧。呼ばれてから応答を返すまでを、使っている間とみなす */
+/** いま使っているロール。「ノード ロール」→ 流れの番号の一覧。呼ばれてから応答を返すまでを、使っている間とみなす */
 function inUse(model, sc, { log, counts, state }) {
   const out = {};
   sc.flows.forEach((flow, f) => {
@@ -283,7 +283,7 @@ function suggest(sc) {
   return hits;
 }
 
-/** 線の通り道とラベル位置。i番目の流れの線は平行にずらす。i を省くと土台の線 */
+/** エッジの通り道とラベル位置。i番目の流れのエッジは平行にずらす。i を省くと土台のエッジ */
 function route(model, key, i = null, n = 1) {
   const e = model.edges[key], a = model.nodes[e.from], b = model.nodes[e.to], A = box(a), B = box(b);
   const [sa, sb] = e.shift ?? [0, 0], off = i === null || n === 1 ? 0 : (i - (n - 1) / 2) * FLOW_GAP;
@@ -314,7 +314,7 @@ function route(model, key, i = null, n = 1) {
 }
 const labelBox = (at, text) => { const w = textWidth(text); return { x: at.anchor === 'middle' ? at.x - w / 2 : at.anchor === 'end' ? at.x - w : at.x, y: at.y - 12, w, h: 15 }; };
 
-/** 重ねて表示するときの文言。線ごと、側ごとに積み、箱や線や枠の外に当たるときは番号だけにする */
+/** 重ねて表示するときのテキスト。エッジごと、側ごとに積み、ノードやエッジやグループの外に当たるときは番号だけにする */
 function bundle(model, sc, items, frame) {
   const n = sc.flows.length, groups = new Map(), solid = [...Object.values(model.nodes).map(box), ...frames(model).map(f => ({ x: f.x + 12, y: f.y + 6, w: textWidth(tr(f.label), 12), h: 15 }))], placed = [];
   const hits = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -346,7 +346,7 @@ function participants(model, sc) {
   return seen.map(node => ({ node }));
 }
 const column = (cols, node, flowId) => { const i = cols.findIndex(c => c.node === node && c.flow === flowId); return i >= 0 ? i : cols.findIndex(c => c.node === node && !c.flow); };
-// 配置の調整。箱と線を大まかに動かし、モデルの x、y、route、shift、at に書き戻す
+// レイアウトの調整。ノードとエッジを大まかに動かし、モデルの x、y、route、shift、at に書き戻す
 // Adjusting the layout. Moves boxes and edges roughly, and writes x, y, route, shift, and at back to the model
 
 
@@ -371,14 +371,14 @@ function prune(base, layout) {
   return layout;
 }
 
-/** 線が、両端の箱の辺から外へ出て、相手の箱に外から届いているか */
+/** エッジが、両端のノードの辺から外へ出て、相手のノードに外から届いているか */
 function reaches(model, k) {
   const e = model.edges[k]; if (e.from === e.to) return true;
   const p = route(model, k).pts, n = p.length - 1, A = box(model.nodes[e.from]), B = box(model.nodes[e.to]), way = (u, v) => { const L = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1; return [(v[0] - u[0]) / L * 8, (v[1] - u[1]) / L * 8]; };
   const a = way(p[0], p[1]), b = way(p[n - 1], p[n]);
   return holds(A, [p[0][0] - a[0], p[0][1] - a[1]], 3) && holds(B, [p[n][0] + b[0], p[n][1] + b[1]], 3) && p.slice(1, n).every(q => !holds(A, q, -6) && !holds(B, q, -6)) && p.slice(1).every((q, i) => Math.hypot(q[0] - p[i][0], q[1] - p[i][1]) >= 10);
 }
-/** 2つの箱の間で使える曲げ方の候補 */
+/** 2つのノードの間で使えるルートの候補 */
 function bends(model, k) {
   const e = model.edges[k], a = model.nodes[e.from], b = model.nodes[e.to], A = box(a), B = box(b), mid = (p, s) => Math.round((b[p] > a[p] ? A[p] + A[s] + B[p] : A[p] + B[p] + B[s]) / 20) * 10;
   const overlap = (p, s) => { const lo = Math.max(A[p], B[p]) + 8, hi = Math.min(A[p] + A[s], B[p] + B[s]) - 8; return lo > hi ? null : [Math.round(near(a[p], lo, hi) - a[p]), 0]; };
@@ -386,19 +386,19 @@ function bends(model, k) {
   const now = { route: e.route, shift: e.shift, at: e.at }, ok = all.filter(c => c.shift && (Object.assign(e, c), reaches(model, k)));
   Object.assign(e, now); return ok;
 }
-/** 箱を動かして線が届かなくなったら、届く曲げ方に直す */
+/** ノードを動かしてエッジが届かなくなったら、届くルートに直す */
 function mend(model, k) {
   if (reaches(model, k)) return null;
   const e = model.edges[k], now = e.shift; e.shift = [0, 0]; const straight = reaches(model, k); e.shift = now;
   return straight ? { shift: [0, 0] } : plainer(model, k, bends(model, k)[0]);
 }
-/** 位置から決まる曲げ方と同じなら、route は書かない */
+/** 位置から決まるルートと同じなら、route は書かない */
 function plainer(model, k, c) {
   if (!c || model.edges[k].route) return c ?? null;
   const { route: kind, ...rest } = c; return kind === route(model, k).kind ? rest : c;
 }
 
-/** 大まかに置いても揃うように、他の箱の中心か、10刻みの位置に合わせる */
+/** 大まかに置いても揃うように、他のノードの中心か、10刻みの位置に合わせる */
 function snap(model, k, x, y) {
   const fit = (v, p) => { const o = Object.keys(model.nodes).filter(j => j !== k).map(j => model.nodes[j][p]).sort((m, n) => Math.abs(m - v) - Math.abs(n - v))[0]; return o != null && Math.abs(o - v) <= 12 ? [o, true] : [Math.round(v / 10) * 10, false]; };
   const [X, gx] = fit(x, 'x'), [Y, gy] = fit(y, 'y'); return { x: X, y: Y, guide: { x: gx ? X : null, y: gy ? Y : null } };
@@ -408,7 +408,7 @@ function moveNode(model, base, layout, k, x, y) {
   for (const j in model.edges) if ([model.edges[j].from, model.edges[j].to].includes(k)) { const c = mend(model, j); if (c) next.edges[j] = { ...next.edges[j], ...c }; }
   place(model, base, next); return prune(base, next);
 }
-/** 線の i 番目の線分を、向きに直角に d だけ動かす。箱に届かなくなる位置なら null */
+/** エッジの i 番目の線分を、向きに直角に d だけ動かす。ノードに届かなくなる位置なら null */
 function moveEdge(model, base, layout, k, i, d) {
   place(model, base, layout);
   const next = copy(layout), e = model.edges[k], n = route(model, k).pts.length - 1, c = next.edges[k] = { ...next.edges[k] };
@@ -417,7 +417,7 @@ function moveEdge(model, base, layout, k, i, d) {
   place(model, base, next); if (!reaches(model, k)) return null;
   return prune(base, next);
 }
-/** 曲げ方を次の候補に変える */
+/** ルートを次の候補に変える */
 function turnEdge(model, base, layout, k) {
   place(model, base, layout);
   const all = bends(model, k), c = all[(all.findIndex(x => x.route === route(model, k).kind) + 1) % all.length], next = copy(layout); if (!c) return null;
@@ -499,14 +499,14 @@ return {
     db: { label: 'DB', style: 'store', sub: 'MySQL', x: 740, y: 470 },
     files: { label: { ja: '写真の保存先', en: 'Photo storage' }, style: 'store', x: 70, y: 470 },
   },
-  // 2つ目の枠の要素は、1つ目の枠にすべて含まれるので、内側に描かれる
-  // The second frame is drawn inside the first, because the first contains all of its nodes
+  // 2つ目のグループのノードは、1つ目のグループにすべて含まれるので、内側に描かれる
+  // The second group is drawn inside the first, because the first contains all of its nodes
   groups: [
     { label: { ja: '自社環境', en: 'Our network' }, nodes: ['lb', 'web', 'api', 'queue', 'worker', 'db'] },
     { label: { ja: '自動で増減（各2〜6台）', en: 'Auto scaling (2-6 each)' }, nodes: ['web', 'api'], style: 'scaling' },
   ],
   edges: {
-    // 線が通り抜ける要素は via に書く。roles は、両端で使う役割 / via: what the line passes through. roles: used at the two ends
+    // エッジが通り抜けるノードは via に書く。roles は、両端で使うロール / via: what the edge passes through. roles: used at the two ends
     bw: { from: 'browser', to: 'web', via: ['lb'], style: 'http', roles: { web: 'post' }, labelShift: [-42, 0] },
     wa: { from: 'web', to: 'api', style: 'http', roles: { web: 'post', api: 'post' } },
     ad: { from: 'api', to: 'db', style: 'sql', roles: { api: 'post' }, shift: [20, 20] },
@@ -574,7 +574,7 @@ return {
     {
       id: 'list',
       name: { ja: '一覧を見る', en: 'View the list' },
-      // 同じ線を通るが、使う役割が違う。流れの roles で上書きする / Same lines, different roles. The flow overrides them
+      // 同じエッジを通るが、使うロールが違う。流れの roles で上書きする / Same edges, different roles. The flow overrides them
       flows: [{ id: 'A', name: { ja: '一覧の表示', en: 'Show the list' }, roles: { web: 'list', api: 'list' }, steps: [
         { edge: 'bw', text: { ja: '一覧を開く', en: 'Open the list' } },
         { edge: 'wa', text: { ja: '一覧を求める', en: 'Get the list' } },
@@ -601,7 +601,7 @@ const views = MODEL.views ?? (MODEL.type === 'state' ? ['graph'] : ['graph', 'se
 const detailed = Object.values(MODEL.nodes).some(n => n.sub || n.roles), hasRoles = Object.values(MODEL.nodes).some(n => n.roles);
 if (detailed) document.querySelector('main').classList.add('wide');
 let sc, hist = [], view = views[0], mode = 'step', chosen = false; const picks = new Map();
-// 配置の調整。layout はモデルからの変更、frozen は動かしている間の表示範囲 / Layout changes, and the visible area kept while dragging
+// レイアウトの調整。layout はモデルからの変更、frozen は動かしている間の表示範囲 / Layout changes, and the visible area kept while dragging
 let adjusting = false, layout = { nodes: {}, edges: {} }, frozen = null, guide = null; const BASE = baseOf(MODEL), past = [], live = !!PICK.live || params.has('live');
 // モデルの styles を、描画に使う色に直す。明暗で違う色は CSS の変数にする / Resolve the styles of the model. Light and dark pairs become CSS variables
 const duo = [], paint = c => c == null ? undefined : typeof c === 'string' ? PALETTE[c] ?? c : `var(--duo${duo.push(c) - 1})`;
@@ -609,7 +609,7 @@ const STYLES = Object.fromEntries(Object.entries(MODEL.styles ?? {}).map(([k, v]
 if (duo.length) { const css = k => duo.map((c, i) => `--duo${i}:${c[k]}`).join(';'), tag = document.createElement('style'); tag.textContent = `:root{${css('light')}}@media(prefers-color-scheme:dark){:root:not([data-theme=light]){${css('dark')}}}:root[data-theme=dark]{${css('dark')}}`; document.head.append(tag); }
 /** 文字の行の見た目 */
 const ink = (st, bold = st?.bold) => (st?.text ?? st?.color ? `;fill:${st.text ?? st.color}` : '') + (bold ? ';font-weight:600' : '');
-/** 種類ごとの色がある線は、色を変えずに、流れの色の帯で今のステップを示す */
+/** 種類ごとの色があるエッジは、色を変えずに、流れの色のハイライトで今のステップを示す */
 const stroke = (parent, d, st, { now, done, tone, dash, opacity, ...rest }) => {
   if (now) el(parent, 'path', { d, fill: 'none', stroke: tone, 'stroke-width': 12, 'stroke-opacity': .24, 'stroke-linejoin': 'round' });
   const w = st.width ?? 1.4; el(parent, 'path', { d, fill: 'none', stroke: rest.fail ? 'var(--danger)' : st.color ?? 'var(--line)', 'stroke-width': now ? Math.max(3, w + 1) : done ? w + .6 : w, 'stroke-dasharray': dash || st.dash ? '5 4' : null, 'marker-start': rest.start, 'marker-end': rest.end, opacity });
@@ -625,7 +625,7 @@ const toggle = (parent, group, options, now, set) => {
 };
 // 3つ以上から選ぶ切り替え / Choice among three or more
 const segmented = (parent, group, options, now, set) => { const d = document.createElement('div'); d.className = 'seg'; d.setAttribute('role', 'group'); d.setAttribute('aria-label', group); parent.appendChild(d); options.forEach(o => btn(d, o.text, () => { set(o.value); draw(); }, o.value === now)); };
-/** 値の変化を、箱の幅に収まる形で書く。長ければ最初と最後、それでも長いか、最初と最後が同じなら、最後だけ */
+/** 値の変化を、ノードの幅に収まる形で書く。長ければ最初と最後、それでも長いか、最初と最後が同じなら、最後だけ */
 const change = (chain, w) => { const c = (chain ?? []).filter((x, i, all) => !i || x !== all[i - 1]), arrow = x => x.join(' → '); return [c, ...c[0] === c.at(-1) ? [] : [[c[0], c.at(-1)]], [c.at(-1)]].map(arrow).find(t => textWidth(t, 12) <= w - 10) ?? c.at(-1); };
 const canvas = (w, h, title, x = 0, y = 0) => { const s = el($('stage'), 'svg', { viewBox: frozen ?? `${x} ${y} ${w} ${h}`, role: 'img', 'aria-label': title }); s.style.maxWidth = w * 1.35 + 'px'; if (detailed) s.style.minWidth = Math.max(560, Math.min(960, Math.round(w))) + 'px'; const d = el(s, 'defs'); const m = el(d, 'marker', { id: 'arw', viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 12, markerHeight: 12, markerUnits: 'userSpaceOnUse', orient: 'auto-start-reverse' }); el(m, 'path', { d: 'M2 1L8 5L2 9', fill: 'none', stroke: 'context-stroke', 'stroke-width': 1.6 }); return s; };
 const halo = t => { t.setAttribute('style', (t.getAttribute('style') ?? '') + ';paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round'); return t; };
@@ -639,7 +639,7 @@ function drawGraph(r, o) {
   const cur = o ? [] : sc.flows.map((f, i) => r.log.findLast(x => x.f === i)), show = sc.show?.(r.state) ?? {}, warn = new Set(sc.warn?.((o ?? r).state) ?? []), down = new Set(sc.down ?? []);
   const hotE = new Set(o?.items.map(l => l.step.edge)), touched = new Set(o ? o.items.flatMap(l => ends(MODEL, l.step)) : pos);
   if (o) { doneE.clear(); doneN.clear(); touched.forEach(n => doneN.add(n)); }
-  // 箱の中に記述があるときは、進める前は全体を見せ、進めたら使わない部分を薄くする
+  // サブラベルかロールがあるときは、進める前は全体を見せ、進めたら使わない部分を薄くする
   const all0 = adjusting || detailed && !(o ? o.items : hist).length, faded = detailed ? .45 : .3, using = o ? o.roles : inUse(MODEL, sc, r);
   const groups = frames(MODEL);
   const all = [...Object.values(N).map(box), ...groups, ...Object.keys(MODEL.edges).flatMap(k => route(MODEL, k).pts.map(p => ({ x: p[0], y: p[1], w: 0, h: 0 })))];
@@ -658,9 +658,9 @@ function drawGraph(r, o) {
     if (st) { stroke(s, route(MODEL, k).d, st, { done: did, dash: e.async, end: now ? null : 'url(#arw)', opacity: all0 || did ? null : usedE.has(k) ? .55 : .2 }); continue; }
     el(s, 'path', { d: route(MODEL, k).d, fill: 'none', stroke: c, 'stroke-width': did ? 1.8 : 1, 'stroke-dasharray': e.async ? '5 4' : null, 'marker-end': now ? null : 'url(#arw)', opacity: usedE.has(k) || all0 ? null : .25 });
   }
-  // 途中に箱がある線は、箱の下に現在の線を引く
+  // 途中にノードがあるエッジは、ノードの下に現在のエッジを引く
   sc.flows.forEach((f, i) => { const c = cur[i]; if (c && MODEL.edges[c.step.edge].via) drawNow(c, i); });
-  // 重ねて表示する線。同じ流れが行きと帰りに使う線は、両端に矢印を付ける
+  // 重ねて表示するエッジ。同じ流れが行きと帰りに使うエッジは、両端に矢印を付ける
   const drawAll = via => hotE.forEach(k => !!MODEL.edges[k].via === via && sc.flows.forEach((f, i) => {
     const mine = o.items.filter(l => l.f === i && l.step.edge === k); if (!mine.length) return;
     const d = route(MODEL, k, i, sc.flows.length).d, st = styleOf(MODEL.edges[k]), fail = mine.some(l => l.step.fail), tone = fail ? 'var(--danger)' : color(i), end = mine.some(l => !l.step.back) ? 'url(#arw)' : null, start = mine.some(l => l.step.back) ? 'url(#arw)' : null;
@@ -672,7 +672,7 @@ function drawGraph(r, o) {
     const n = N[k], b = box(n), here = touched.has(k), v = o ? change(o.values[k], b.w) : tr(show[k]), st = styleOf(n), hot = here && !multi && !st && !o, rx = n.shape === 'end' ? b.h / 2 : 8;
     const g = el(s, 'g', { opacity: used.has(k) || down.has(k) || all0 ? null : faded });
     if (detailed) el(s, 'rect', { x: b.x, y: b.y, width: b.w, height: b.h, rx: 8, fill: 'var(--bg)' }).after(g);
-    // 種類ごとの枠線がある箱は、枠線を変えずに、外側の帯で今の位置を示す
+    // 種類ごとの枠線があるノードは、枠線を変えずに、外側のハイライトで今の位置を示す
     if (st && !o) sc.flows.map((f, i) => i).filter(i => pos[i] === k).forEach((i, j) => { const o = 4 + j * 6; el(g, 'rect', { x: b.x - o, y: b.y - o, width: b.w + o * 2, height: b.h + o * 2, rx: rx + o, fill: 'none', stroke: color(i), 'stroke-width': 6, 'stroke-opacity': .3 }); });
     el(g, 'rect', { x: b.x, y: b.y, width: b.w, height: b.h, rx, fill: down.has(k) ? 'var(--danger-bg)' : hot ? 'var(--f0-bg)' : st?.fill ?? 'var(--card)', stroke: down.has(k) ? 'var(--danger)' : st?.color ?? (hot || (!multi && doneN.has(k)) ? color(0) : here ? 'var(--ink)' : 'var(--line)'), 'stroke-width': st ? (st.width ?? 1.5) + (o && here ? 1 : 0) : here ? 2.2 : 1, 'stroke-dasharray': down.has(k) || st?.dash ? '4 3' : null });
     const name = st?.text ? `fill:${st.text}` : null;
@@ -848,11 +848,11 @@ function showAs(spec) { try { const d = parseDisplay(sc, spec); if (d.mode === '
 function report() {
   if (parent !== window) parent.postMessage({ walkthrough: { height: Math.ceil(document.querySelector('main').getBoundingClientRect().height), scenario: SOURCE.scenarios.indexOf(sc), order: label(sc, hist), view, display: display(), lang: getLang(), layout, adjust: adjusting } }, '*');
 }
-// ---- 配置の調整 / Adjusting the layout
-/** 動かした結果を確定する。past は「配置を1つ戻す」に使う */
+// ---- レイアウトの調整 / Adjusting the layout
+/** 動かした結果を確定する。past は「レイアウトを1つ戻す」に使う */
 function settle(next) { if (next && JSON.stringify(next) !== JSON.stringify(layout)) { past.push(layout); layout = next; } place(MODEL, BASE, layout); draw(); }
 const listing = () => listLayout(layout) && `${ui('adjustHead', tr(MODEL.title))}\n${listLayout(layout)}`;
-/** 今の配置を入れたHTML。この画面のもとのHTMLのうち、モデルの値だけを書き換える */
+/** 今のレイアウトを入れたHTML。この画面のもとのHTMLのうち、モデルの値だけを書き換える */
 function adjusted() { const from = PAGE.indexOf('const SOURCE = ('), to = PAGE.indexOf('\nconst PICK = ', from), src = patchLayout(PAGE.slice(from, to), layout); return src && PAGE.slice(0, from) + src + PAGE.slice(to); }
 function adjuster() {
   const p = $('adjust'); if (!adjusting) { btn(p, ui('adjust'), () => { adjusting = true; draw(); }); return; }
@@ -868,7 +868,7 @@ function adjuster() {
   const html = adjusted(); if (html) btn(row, ui('adjustSave'), () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' })); a.download = decodeURIComponent(location.pathname.split('/').pop() || '').replace(/(\.html?)?$/, '.html').replace(/^\.html$/, 'diagram.html'); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); });
   p.append(Object.assign(node('p', '', ui('adjustKeep')), { style: 'margin:8px 0 0' }), area);
 }
-/** つかむ所。線は線分ごと、箱は箱の上に重ねる */
+/** つかむ所。エッジは線分ごとに、ノードは全体に重ねる */
 function grips(s) {
   const g = el(s, 'g', { class: 'grips' }), grip = (tag, id, name, attrs) => el(g, tag, { ...attrs, 'data-grip': id, tabindex: 0, role: 'button', 'aria-label': name }), name = k => tr(MODEL.nodes[k].label), [x, y, w, h] = s.getAttribute('viewBox').split(' ').map(Number);
   if (guide?.x != null) el(g, 'path', { class: 'guide', d: `M${guide.x} ${y}v${h}` });
@@ -879,7 +879,7 @@ function grips(s) {
   }
   for (const k in MODEL.nodes) { const b = box(MODEL.nodes[k]); grip('rect', `nodes:${k}`, ui('gripNode', name(k)), { x: b.x, y: b.y, width: b.w, height: b.h, rx: 8 }); }
 }
-/** つかんだものを [dx, dy] だけ動かした配置。動かせない位置なら null */
+/** つかんだものを [dx, dy] だけ動かしたレイアウト。動かせない位置なら null */
 function moved(id, dx, dy, loose) {
   const [g, k, i] = id.split(':');
   if (g === 'edges') { place(MODEL, BASE, layout); const { pts } = route(MODEL, k); return moveEdge(MODEL, BASE, layout, k, +i, Math.abs(pts[i][1] - pts[+i + 1][1]) < .5 ? dy : dx); }
@@ -907,7 +907,7 @@ $('stage').addEventListener('pointerdown', e => {
   };
   stage.addEventListener('pointermove', move); for (const x of ['pointerup', 'pointercancel']) stage.addEventListener(x, end);
 });
-// 指で触ったときは、箱と線の上でだけスクロールを止める / On touch, stop scrolling only on boxes and edges
+// 指で触ったときは、ノードとエッジの上でだけスクロールを止める / On touch, stop scrolling only on boxes and edges
 $('stage').addEventListener('touchstart', e => { if (e.target.closest?.('[data-grip]')) e.preventDefault(); }, { passive: false });
 $('stage').addEventListener('keydown', e => {
   const id = e.target.dataset?.grip, d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!id || e.ctrlKey || e.metaKey || e.altKey) return;

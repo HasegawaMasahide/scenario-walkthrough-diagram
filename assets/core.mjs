@@ -1,4 +1,4 @@
-// 図と検査で共有する計算部分。DOMに依存しない。 / Logic shared by the diagram and the checker. No DOM.
+// 図とチェックで共有する計算部分。DOMに依存しない。 / Logic shared by the diagram and the checker. No DOM.
 import { UI } from './i18n.mjs';
 
 let LANG = 'ja';
@@ -24,20 +24,20 @@ export function select(model, pick = {}) {
   return { ...model, title: ch?.title ?? model.title, lead: ch?.lead ?? model.lead, scenarios };
 }
 export const langsOf = model => model.langs?.length ? model.langs : ['ja'];
-/** ステップの文言。値を含む文言は、値の更新後に作る */
+/** ステップのテキスト。値を含むテキストは、値の更新後に作る */
 export const stepText = (step, state) => tr(typeof step.text === 'function' ? step.text(state) : step.text);
 export const stepName = step => tr(step.name) ?? (typeof step.text === 'function' ? '' : tr(step.text));
 export const W = 120, H = 52;
 const FLOW_GAP = 11;
 
-/** 箱の中に常に出す行。sub は添え書き、roles は役割 */
+/** ノードの中に常に出す行。sub はサブラベル、roles はロール */
 const row = v => v && typeof v === 'object' && 'text' in v ? { text: String(tr(v.text)), style: v.style } : { text: String(tr(v)) };
 export const detail = n => ({ sub: n.sub == null ? [] : Array.isArray(n.sub) ? n.sub.map(row) : String(tr(n.sub)).split('\n').map(text => ({ text })), roles: Object.entries(n.roles ?? {}).map(([key, v]) => ({ key, ...row(v) })) });
 const autoH = n => { const { sub, roles } = detail(n); return sub.length + roles.length ? 46 + sub.length * 16 + (roles.length ? roles.length * 20 + 14 : 0) : H; };
 export const box = n => { const w = n.w ?? W, h = n.h ?? autoH(n); return { x: n.x - w / 2, y: n.y - h / 2, w, h }; };
 /** スタイルの色に使える名前。明暗の両方で読める色にしてある */
 export const PALETTE = { ink: 'var(--ink)', gray: 'var(--line)', blue: 'var(--f0)', orange: 'var(--f1)', green: 'var(--f2)', purple: 'var(--f3)', red: 'var(--danger)' };
-/** 枠の位置。要素がすべて別の枠に含まれる枠は、その内側に描く。外側の枠から順に返す */
+/** グループの位置。ノードがすべて別のグループに含まれるグループは、その内側に描く。外側のグループから順に返す */
 export function frames(model) {
   const list = (model.groups ?? []).map(g => ({ ...g, set: new Set(g.nodes) })), within = (a, b) => a !== b && a.set.size < b.set.size && [...a.set].every(n => b.set.has(n)), done = new Map();
   const frame = g => {
@@ -96,15 +96,15 @@ export function complete(sc, history) {
   for (let f; (f = sc.flows.findIndex((x, i) => x.steps[c[i]] && !blockers(sc, c, i).length)) >= 0; c[f]++) h.push(f);
   return h;
 }
-/** 最後まで進めた記録。文言の長さを見積もるのに使う */
+/** 最後まで進めた記録。テキストの長さを見積もるのに使う */
 export const sampleRun = sc => replay(sc, complete(sc, [])).log;
 export const toHistory = (sc, order) => order.trim().split(/[\s→,]+/).filter(Boolean).map(r => r.replace(/\d+$/, '')).map(id => sc.flows.findIndex(f => f.id === id));
 export const label = (sc, history) => { const c = {}; return history.map(f => { const id = sc.flows[f].id; return id + (c[id] = (c[id] ?? 0) + 1); }).join(' → '); };
 export const ends = (model, step) => { const e = model.edges[step.edge]; return step.back ? [e.to, e.from] : [e.from, e.to]; };
 
-/** ステップが要素 n のどの役割を使うか。ステップ、流れ、線の順に探す。関数なら今の値で決める */
+/** ステップがノード n のどのロールを使うか。ステップ、流れ、エッジの順に探す。関数なら今の値で決める */
 export const roleAt = (model, flow, step, n, state) => { const r = [step.roles, flow.roles, model.edges[step.edge].roles].find(r => r && n in r)?.[n]; return (typeof r === 'function' ? r(state) : r) ?? null; };
-/** いま使っている役割。「要素 役割」→ 流れの番号の一覧。呼ばれてから応答を返すまでを、使っている間とみなす */
+/** いま使っているロール。「ノード ロール」→ 流れの番号の一覧。呼ばれてから応答を返すまでを、使っている間とみなす */
 export function inUse(model, sc, { log, counts, state }) {
   const out = {};
   sc.flows.forEach((flow, f) => {
@@ -189,7 +189,7 @@ export function suggest(sc) {
   return hits;
 }
 
-/** 線の通り道とラベル位置。i番目の流れの線は平行にずらす。i を省くと土台の線 */
+/** エッジの通り道とラベル位置。i番目の流れのエッジは平行にずらす。i を省くと土台のエッジ */
 export function route(model, key, i = null, n = 1) {
   const e = model.edges[key], a = model.nodes[e.from], b = model.nodes[e.to], A = box(a), B = box(b);
   const [sa, sb] = e.shift ?? [0, 0], off = i === null || n === 1 ? 0 : (i - (n - 1) / 2) * FLOW_GAP;
@@ -220,7 +220,7 @@ export function route(model, key, i = null, n = 1) {
 }
 export const labelBox = (at, text) => { const w = textWidth(text); return { x: at.anchor === 'middle' ? at.x - w / 2 : at.anchor === 'end' ? at.x - w : at.x, y: at.y - 12, w, h: 15 }; };
 
-/** 重ねて表示するときの文言。線ごと、側ごとに積み、箱や線や枠の外に当たるときは番号だけにする */
+/** 重ねて表示するときのテキスト。エッジごと、側ごとに積み、ノードやエッジやグループの外に当たるときは番号だけにする */
 export function bundle(model, sc, items, frame) {
   const n = sc.flows.length, groups = new Map(), solid = [...Object.values(model.nodes).map(box), ...frames(model).map(f => ({ x: f.x + 12, y: f.y + 6, w: textWidth(tr(f.label), 12), h: 15 }))], placed = [];
   const hits = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;

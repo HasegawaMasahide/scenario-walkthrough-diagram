@@ -10,17 +10,17 @@ These are the names for the parts of a diagram. The documents, the page, the che
 
 | Term | 日本語 | Model | Meaning | Also called |
 |---|---|---|---|---|
-| **node** | 要素 | `nodes` | One thing in the diagram, such as a server, a DB, or a state | block, component |
-| **box** | 箱 | `x` `y` `w` `h` | The rectangle drawn for a node. Use it for position, size, and contents | |
-| **edge** | 線 | `edges` | The path of a message or a transition between two nodes | line, arrow, connector |
-| **layout** | 配置 | `x` `y`, `route` `shift` `at` | The positions of boxes and edges. Adjust layout moves them | |
-| **bend** | 曲げ方 | `route` | The directions an edge takes from box to box | path |
-| **via** | 経由 | `via` | A node that an edge passes through, such as a load balancer | |
-| **frame** | 枠 | `groups` | A rectangle around several nodes. Frames can be nested | group, boundary |
-| **caption** | 添え書き | `sub` | Rows under the node name, such as the number of servers or the middleware | description |
-| **role** | 役割 | `roles` | A job that a node does. Roles are listed in the box and colored while in use | function, duty |
-| **value** | 値 | `show` | Data held by a node. Shown in the box, and changes with the steps | state, contents |
-| **style** | スタイル | `styles` | A kind of look for boxes, edges, frames, and rows: color, background, width, dashes, bold | color, kind |
+| **node** | ノード | `nodes` | One thing in the diagram, such as a server, a DB, or a state | box, block, component |
+| **edge** | エッジ | `edges` | The path of a message or a transition between two nodes | line, arrow, connector |
+| **group** | グループ | `groups` | A frame around several nodes. Groups can be nested | frame, boundary |
+| **layout** | レイアウト | `x` `y`, `route` `shift` `at` | The positions of nodes and edges. Adjust layout moves them | |
+| **route** | ルート | `route` | The directions an edge takes from node to node | path, bend |
+| **via** | 経由ノード | `via` | A node that an edge passes through, such as a load balancer | |
+| **label** | ラベル | `label` | The name of a node or a group | name |
+| **sublabel** | サブラベル | `sub` | Rows under the label of a node, such as the number of servers or the middleware | caption |
+| **role** | ロール | `roles` | A job that a node does. Roles are listed in the node and colored while in use | function, duty |
+| **value** | 値 | `show` | Data held by a node. Shown in the node, and changes with the steps | state, contents |
+| **style** | スタイル | `styles` | A kind of look for nodes, edges, groups, and rows: color, background, width, dashes, bold | color, kind |
 | **legend** | 凡例 | `legend` | The list of styles under the diagram | |
 
 ## What moves
@@ -30,7 +30,7 @@ These are the names for the parts of a diagram. The documents, the page, the che
 | **scenario** | シナリオ | `scenarios` | One story on the diagram, such as the normal case or an outage | case |
 | **flow** | 流れ | `flows` | Work with a fixed internal order, such as one request or one worker. Named `A`, `B`, and so on | thread, lane |
 | **step** | ステップ | `steps` | One move in a flow: one message or one transition. Referred to by number, such as `A3` | |
-| **text** | 文言 | `text` | A few words for what a step does, shown next to the edge | label |
+| **text** | テキスト | `text` | A few words for what a step does, shown next to the edge | |
 | **notes** | 補足 | `info` | Conditions or sources of a step, shown outside the diagram | |
 | **order** | 順序 | `startAt`, `presets` | The steps of all flows in one sequence, such as `A1 → B1 → A2` | interleaving |
 | **range** | 区間 | `'A3-A4'` | Consecutive steps of one flow | |
@@ -38,7 +38,7 @@ These are the names for the parts of a diagram. The documents, the page, the che
 | **exclusion** | 排他 | `exclusive` | Cannot continue while another flow is inside a range | lock |
 | **wait** | 待ち合わせ | | A dependency or an exclusion | synchronization |
 | **interruption** | 割り込み | `watch` | A step of another flow that runs in the middle of a range | |
-| **result** | 結果 | `result` | What is true after the last step | |
+| **result** | 結果 | `result` | What is true after the last step | outcome |
 | **inconsistent** | 不整合 | `bad` | A wrong result | failure |
 
 ## How it is shown
@@ -46,10 +46,10 @@ These are the names for the parts of a diagram. The documents, the page, the che
 | Term | 日本語 | Model | Meaning | Also called |
 |---|---|---|---|---|
 | **kind of diagram** | 図の種類 | `type`, `views` | Architecture, state, or sequence | view |
-| **display** | 表示 | `display` | How many steps you see at once: Step by step, All, or Selected | mode |
-| **combined display** | まとめた表示 | | All or Selected | overlay |
+| **display mode** | 表示モード | `display` | How many steps you see at once: Step by step, All, or Selected | |
+| **overlay** | オーバーレイ | | Several steps shown together, as in All and Selected | |
 | **current step** | 現在のステップ | | The step each flow advanced to last | |
-| **band** | 帯 | | The color around styled edges and boxes that marks the current step | highlight |
+| **highlight** | ハイライト | | The color around styled edges and nodes that marks the current step | band |
 | **chapter** | 章 | `chapters` | Scenarios and headings for one part of a document. Chapters share the diagram | |
 
 ## While making one
@@ -57,15 +57,15 @@ These are the names for the parts of a diagram. The documents, the page, the che
 | Term | 日本語 | Meaning |
 |---|---|---|
 | **model** | モデル | The data for the diagram and its scenarios, in `<topic>.model.mjs` |
-| **check** | 検査 | Looking for mistakes in the model and for orders with an inconsistent result |
-| **ERROR** | 誤り | A problem that has to be fixed before the HTML can be written |
-| **CHECK** | 確認 | Something for a person to look at and decide |
+| **check** | チェック | Looking for mistakes in the model and for orders with an inconsistent result |
+| **ERROR** | エラー | A problem that has to be fixed before the HTML can be written |
+| **WARNING** | 警告 | Something for a person to look at and decide |
 
 ## Pointing at a part of the diagram
 
-Names and looks are easy to mix up. The key in the model, or the number of the step, is unambiguous.
+Labels and looks are easy to mix up. The key in the model, or the number of the step, is unambiguous.
 
-- Move the node `db` out of the frame "Our network"
-- Route the edge `aq` so that it does not cross the box `queue`
+- Move the node `db` out of the group "Our network"
+- Give the edge `aq` a route that does not cross the node `queue`
 - Shorten the text of `A3`
 - Make `A3-A4` and `B2` exclusive

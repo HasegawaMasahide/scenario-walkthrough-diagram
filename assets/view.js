@@ -10,7 +10,7 @@ const views = MODEL.views ?? (MODEL.type === 'state' ? ['graph'] : ['graph', 'se
 const detailed = Object.values(MODEL.nodes).some(n => n.sub || n.roles), hasRoles = Object.values(MODEL.nodes).some(n => n.roles);
 if (detailed) document.querySelector('main').classList.add('wide');
 let sc, hist = [], view = views[0], mode = 'step', chosen = false; const picks = new Map();
-// 配置の調整。layout はモデルからの変更、frozen は動かしている間の表示範囲 / Layout changes, and the visible area kept while dragging
+// レイアウトの調整。layout はモデルからの変更、frozen は動かしている間の表示範囲 / Layout changes, and the visible area kept while dragging
 let adjusting = false, layout = { nodes: {}, edges: {} }, frozen = null, guide = null; const BASE = baseOf(MODEL), past = [], live = !!PICK.live || params.has('live');
 // モデルの styles を、描画に使う色に直す。明暗で違う色は CSS の変数にする / Resolve the styles of the model. Light and dark pairs become CSS variables
 const duo = [], paint = c => c == null ? undefined : typeof c === 'string' ? PALETTE[c] ?? c : `var(--duo${duo.push(c) - 1})`;
@@ -18,7 +18,7 @@ const STYLES = Object.fromEntries(Object.entries(MODEL.styles ?? {}).map(([k, v]
 if (duo.length) { const css = k => duo.map((c, i) => `--duo${i}:${c[k]}`).join(';'), tag = document.createElement('style'); tag.textContent = `:root{${css('light')}}@media(prefers-color-scheme:dark){:root:not([data-theme=light]){${css('dark')}}}:root[data-theme=dark]{${css('dark')}}`; document.head.append(tag); }
 /** 文字の行の見た目 */
 const ink = (st, bold = st?.bold) => (st?.text ?? st?.color ? `;fill:${st.text ?? st.color}` : '') + (bold ? ';font-weight:600' : '');
-/** 種類ごとの色がある線は、色を変えずに、流れの色の帯で今のステップを示す */
+/** 種類ごとの色があるエッジは、色を変えずに、流れの色のハイライトで今のステップを示す */
 const stroke = (parent, d, st, { now, done, tone, dash, opacity, ...rest }) => {
   if (now) el(parent, 'path', { d, fill: 'none', stroke: tone, 'stroke-width': 12, 'stroke-opacity': .24, 'stroke-linejoin': 'round' });
   const w = st.width ?? 1.4; el(parent, 'path', { d, fill: 'none', stroke: rest.fail ? 'var(--danger)' : st.color ?? 'var(--line)', 'stroke-width': now ? Math.max(3, w + 1) : done ? w + .6 : w, 'stroke-dasharray': dash || st.dash ? '5 4' : null, 'marker-start': rest.start, 'marker-end': rest.end, opacity });
@@ -34,7 +34,7 @@ const toggle = (parent, group, options, now, set) => {
 };
 // 3つ以上から選ぶ切り替え / Choice among three or more
 const segmented = (parent, group, options, now, set) => { const d = document.createElement('div'); d.className = 'seg'; d.setAttribute('role', 'group'); d.setAttribute('aria-label', group); parent.appendChild(d); options.forEach(o => btn(d, o.text, () => { set(o.value); draw(); }, o.value === now)); };
-/** 値の変化を、箱の幅に収まる形で書く。長ければ最初と最後、それでも長いか、最初と最後が同じなら、最後だけ */
+/** 値の変化を、ノードの幅に収まる形で書く。長ければ最初と最後、それでも長いか、最初と最後が同じなら、最後だけ */
 const change = (chain, w) => { const c = (chain ?? []).filter((x, i, all) => !i || x !== all[i - 1]), arrow = x => x.join(' → '); return [c, ...c[0] === c.at(-1) ? [] : [[c[0], c.at(-1)]], [c.at(-1)]].map(arrow).find(t => textWidth(t, 12) <= w - 10) ?? c.at(-1); };
 const canvas = (w, h, title, x = 0, y = 0) => { const s = el($('stage'), 'svg', { viewBox: frozen ?? `${x} ${y} ${w} ${h}`, role: 'img', 'aria-label': title }); s.style.maxWidth = w * 1.35 + 'px'; if (detailed) s.style.minWidth = Math.max(560, Math.min(960, Math.round(w))) + 'px'; const d = el(s, 'defs'); const m = el(d, 'marker', { id: 'arw', viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 12, markerHeight: 12, markerUnits: 'userSpaceOnUse', orient: 'auto-start-reverse' }); el(m, 'path', { d: 'M2 1L8 5L2 9', fill: 'none', stroke: 'context-stroke', 'stroke-width': 1.6 }); return s; };
 const halo = t => { t.setAttribute('style', (t.getAttribute('style') ?? '') + ';paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round'); return t; };
@@ -48,7 +48,7 @@ function drawGraph(r, o) {
   const cur = o ? [] : sc.flows.map((f, i) => r.log.findLast(x => x.f === i)), show = sc.show?.(r.state) ?? {}, warn = new Set(sc.warn?.((o ?? r).state) ?? []), down = new Set(sc.down ?? []);
   const hotE = new Set(o?.items.map(l => l.step.edge)), touched = new Set(o ? o.items.flatMap(l => ends(MODEL, l.step)) : pos);
   if (o) { doneE.clear(); doneN.clear(); touched.forEach(n => doneN.add(n)); }
-  // 箱の中に記述があるときは、進める前は全体を見せ、進めたら使わない部分を薄くする
+  // サブラベルかロールがあるときは、進める前は全体を見せ、進めたら使わない部分を薄くする
   const all0 = adjusting || detailed && !(o ? o.items : hist).length, faded = detailed ? .45 : .3, using = o ? o.roles : inUse(MODEL, sc, r);
   const groups = frames(MODEL);
   const all = [...Object.values(N).map(box), ...groups, ...Object.keys(MODEL.edges).flatMap(k => route(MODEL, k).pts.map(p => ({ x: p[0], y: p[1], w: 0, h: 0 })))];
@@ -67,9 +67,9 @@ function drawGraph(r, o) {
     if (st) { stroke(s, route(MODEL, k).d, st, { done: did, dash: e.async, end: now ? null : 'url(#arw)', opacity: all0 || did ? null : usedE.has(k) ? .55 : .2 }); continue; }
     el(s, 'path', { d: route(MODEL, k).d, fill: 'none', stroke: c, 'stroke-width': did ? 1.8 : 1, 'stroke-dasharray': e.async ? '5 4' : null, 'marker-end': now ? null : 'url(#arw)', opacity: usedE.has(k) || all0 ? null : .25 });
   }
-  // 途中に箱がある線は、箱の下に現在の線を引く
+  // 途中にノードがあるエッジは、ノードの下に現在のエッジを引く
   sc.flows.forEach((f, i) => { const c = cur[i]; if (c && MODEL.edges[c.step.edge].via) drawNow(c, i); });
-  // 重ねて表示する線。同じ流れが行きと帰りに使う線は、両端に矢印を付ける
+  // 重ねて表示するエッジ。同じ流れが行きと帰りに使うエッジは、両端に矢印を付ける
   const drawAll = via => hotE.forEach(k => !!MODEL.edges[k].via === via && sc.flows.forEach((f, i) => {
     const mine = o.items.filter(l => l.f === i && l.step.edge === k); if (!mine.length) return;
     const d = route(MODEL, k, i, sc.flows.length).d, st = styleOf(MODEL.edges[k]), fail = mine.some(l => l.step.fail), tone = fail ? 'var(--danger)' : color(i), end = mine.some(l => !l.step.back) ? 'url(#arw)' : null, start = mine.some(l => l.step.back) ? 'url(#arw)' : null;
@@ -81,7 +81,7 @@ function drawGraph(r, o) {
     const n = N[k], b = box(n), here = touched.has(k), v = o ? change(o.values[k], b.w) : tr(show[k]), st = styleOf(n), hot = here && !multi && !st && !o, rx = n.shape === 'end' ? b.h / 2 : 8;
     const g = el(s, 'g', { opacity: used.has(k) || down.has(k) || all0 ? null : faded });
     if (detailed) el(s, 'rect', { x: b.x, y: b.y, width: b.w, height: b.h, rx: 8, fill: 'var(--bg)' }).after(g);
-    // 種類ごとの枠線がある箱は、枠線を変えずに、外側の帯で今の位置を示す
+    // 種類ごとの枠線があるノードは、枠線を変えずに、外側のハイライトで今の位置を示す
     if (st && !o) sc.flows.map((f, i) => i).filter(i => pos[i] === k).forEach((i, j) => { const o = 4 + j * 6; el(g, 'rect', { x: b.x - o, y: b.y - o, width: b.w + o * 2, height: b.h + o * 2, rx: rx + o, fill: 'none', stroke: color(i), 'stroke-width': 6, 'stroke-opacity': .3 }); });
     el(g, 'rect', { x: b.x, y: b.y, width: b.w, height: b.h, rx, fill: down.has(k) ? 'var(--danger-bg)' : hot ? 'var(--f0-bg)' : st?.fill ?? 'var(--card)', stroke: down.has(k) ? 'var(--danger)' : st?.color ?? (hot || (!multi && doneN.has(k)) ? color(0) : here ? 'var(--ink)' : 'var(--line)'), 'stroke-width': st ? (st.width ?? 1.5) + (o && here ? 1 : 0) : here ? 2.2 : 1, 'stroke-dasharray': down.has(k) || st?.dash ? '4 3' : null });
     const name = st?.text ? `fill:${st.text}` : null;
@@ -257,11 +257,11 @@ function showAs(spec) { try { const d = parseDisplay(sc, spec); if (d.mode === '
 function report() {
   if (parent !== window) parent.postMessage({ walkthrough: { height: Math.ceil(document.querySelector('main').getBoundingClientRect().height), scenario: SOURCE.scenarios.indexOf(sc), order: label(sc, hist), view, display: display(), lang: getLang(), layout, adjust: adjusting } }, '*');
 }
-// ---- 配置の調整 / Adjusting the layout
-/** 動かした結果を確定する。past は「配置を1つ戻す」に使う */
+// ---- レイアウトの調整 / Adjusting the layout
+/** 動かした結果を確定する。past は「レイアウトを1つ戻す」に使う */
 function settle(next) { if (next && JSON.stringify(next) !== JSON.stringify(layout)) { past.push(layout); layout = next; } place(MODEL, BASE, layout); draw(); }
 const listing = () => listLayout(layout) && `${ui('adjustHead', tr(MODEL.title))}\n${listLayout(layout)}`;
-/** 今の配置を入れたHTML。この画面のもとのHTMLのうち、モデルの値だけを書き換える */
+/** 今のレイアウトを入れたHTML。この画面のもとのHTMLのうち、モデルの値だけを書き換える */
 function adjusted() { const from = PAGE.indexOf('const SOURCE = ('), to = PAGE.indexOf('\nconst PICK = ', from), src = patchLayout(PAGE.slice(from, to), layout); return src && PAGE.slice(0, from) + src + PAGE.slice(to); }
 function adjuster() {
   const p = $('adjust'); if (!adjusting) { btn(p, ui('adjust'), () => { adjusting = true; draw(); }); return; }
@@ -277,7 +277,7 @@ function adjuster() {
   const html = adjusted(); if (html) btn(row, ui('adjustSave'), () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' })); a.download = decodeURIComponent(location.pathname.split('/').pop() || '').replace(/(\.html?)?$/, '.html').replace(/^\.html$/, 'diagram.html'); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); });
   p.append(Object.assign(node('p', '', ui('adjustKeep')), { style: 'margin:8px 0 0' }), area);
 }
-/** つかむ所。線は線分ごと、箱は箱の上に重ねる */
+/** つかむ所。エッジは線分ごとに、ノードは全体に重ねる */
 function grips(s) {
   const g = el(s, 'g', { class: 'grips' }), grip = (tag, id, name, attrs) => el(g, tag, { ...attrs, 'data-grip': id, tabindex: 0, role: 'button', 'aria-label': name }), name = k => tr(MODEL.nodes[k].label), [x, y, w, h] = s.getAttribute('viewBox').split(' ').map(Number);
   if (guide?.x != null) el(g, 'path', { class: 'guide', d: `M${guide.x} ${y}v${h}` });
@@ -288,7 +288,7 @@ function grips(s) {
   }
   for (const k in MODEL.nodes) { const b = box(MODEL.nodes[k]); grip('rect', `nodes:${k}`, ui('gripNode', name(k)), { x: b.x, y: b.y, width: b.w, height: b.h, rx: 8 }); }
 }
-/** つかんだものを [dx, dy] だけ動かした配置。動かせない位置なら null */
+/** つかんだものを [dx, dy] だけ動かしたレイアウト。動かせない位置なら null */
 function moved(id, dx, dy, loose) {
   const [g, k, i] = id.split(':');
   if (g === 'edges') { place(MODEL, BASE, layout); const { pts } = route(MODEL, k); return moveEdge(MODEL, BASE, layout, k, +i, Math.abs(pts[i][1] - pts[+i + 1][1]) < .5 ? dy : dx); }
@@ -316,7 +316,7 @@ $('stage').addEventListener('pointerdown', e => {
   };
   stage.addEventListener('pointermove', move); for (const x of ['pointerup', 'pointercancel']) stage.addEventListener(x, end);
 });
-// 指で触ったときは、箱と線の上でだけスクロールを止める / On touch, stop scrolling only on boxes and edges
+// 指で触ったときは、ノードとエッジの上でだけスクロールを止める / On touch, stop scrolling only on boxes and edges
 $('stage').addEventListener('touchstart', e => { if (e.target.closest?.('[data-grip]')) e.preventDefault(); }, { passive: false });
 $('stage').addEventListener('keydown', e => {
   const id = e.target.dataset?.grip, d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!id || e.ctrlKey || e.metaKey || e.altKey) return;

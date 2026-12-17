@@ -1,4 +1,4 @@
-// 配置の調整。箱と線を大まかに動かし、モデルの x、y、route、shift、at に書き戻す
+// レイアウトの調整。ノードとエッジを大まかに動かし、モデルの x、y、route、shift、at に書き戻す
 // Adjusting the layout. Moves boxes and edges roughly, and writes x, y, route, shift, and at back to the model
 import { box, route } from './core.mjs';
 
@@ -23,14 +23,14 @@ function prune(base, layout) {
   return layout;
 }
 
-/** 線が、両端の箱の辺から外へ出て、相手の箱に外から届いているか */
+/** エッジが、両端のノードの辺から外へ出て、相手のノードに外から届いているか */
 export function reaches(model, k) {
   const e = model.edges[k]; if (e.from === e.to) return true;
   const p = route(model, k).pts, n = p.length - 1, A = box(model.nodes[e.from]), B = box(model.nodes[e.to]), way = (u, v) => { const L = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1; return [(v[0] - u[0]) / L * 8, (v[1] - u[1]) / L * 8]; };
   const a = way(p[0], p[1]), b = way(p[n - 1], p[n]);
   return holds(A, [p[0][0] - a[0], p[0][1] - a[1]], 3) && holds(B, [p[n][0] + b[0], p[n][1] + b[1]], 3) && p.slice(1, n).every(q => !holds(A, q, -6) && !holds(B, q, -6)) && p.slice(1).every((q, i) => Math.hypot(q[0] - p[i][0], q[1] - p[i][1]) >= 10);
 }
-/** 2つの箱の間で使える曲げ方の候補 */
+/** 2つのノードの間で使えるルートの候補 */
 function bends(model, k) {
   const e = model.edges[k], a = model.nodes[e.from], b = model.nodes[e.to], A = box(a), B = box(b), mid = (p, s) => Math.round((b[p] > a[p] ? A[p] + A[s] + B[p] : A[p] + B[p] + B[s]) / 20) * 10;
   const overlap = (p, s) => { const lo = Math.max(A[p], B[p]) + 8, hi = Math.min(A[p] + A[s], B[p] + B[s]) - 8; return lo > hi ? null : [Math.round(near(a[p], lo, hi) - a[p]), 0]; };
@@ -38,19 +38,19 @@ function bends(model, k) {
   const now = { route: e.route, shift: e.shift, at: e.at }, ok = all.filter(c => c.shift && (Object.assign(e, c), reaches(model, k)));
   Object.assign(e, now); return ok;
 }
-/** 箱を動かして線が届かなくなったら、届く曲げ方に直す */
+/** ノードを動かしてエッジが届かなくなったら、届くルートに直す */
 function mend(model, k) {
   if (reaches(model, k)) return null;
   const e = model.edges[k], now = e.shift; e.shift = [0, 0]; const straight = reaches(model, k); e.shift = now;
   return straight ? { shift: [0, 0] } : plainer(model, k, bends(model, k)[0]);
 }
-/** 位置から決まる曲げ方と同じなら、route は書かない */
+/** 位置から決まるルートと同じなら、route は書かない */
 function plainer(model, k, c) {
   if (!c || model.edges[k].route) return c ?? null;
   const { route: kind, ...rest } = c; return kind === route(model, k).kind ? rest : c;
 }
 
-/** 大まかに置いても揃うように、他の箱の中心か、10刻みの位置に合わせる */
+/** 大まかに置いても揃うように、他のノードの中心か、10刻みの位置に合わせる */
 export function snap(model, k, x, y) {
   const fit = (v, p) => { const o = Object.keys(model.nodes).filter(j => j !== k).map(j => model.nodes[j][p]).sort((m, n) => Math.abs(m - v) - Math.abs(n - v))[0]; return o != null && Math.abs(o - v) <= 12 ? [o, true] : [Math.round(v / 10) * 10, false]; };
   const [X, gx] = fit(x, 'x'), [Y, gy] = fit(y, 'y'); return { x: X, y: Y, guide: { x: gx ? X : null, y: gy ? Y : null } };
@@ -60,7 +60,7 @@ export function moveNode(model, base, layout, k, x, y) {
   for (const j in model.edges) if ([model.edges[j].from, model.edges[j].to].includes(k)) { const c = mend(model, j); if (c) next.edges[j] = { ...next.edges[j], ...c }; }
   place(model, base, next); return prune(base, next);
 }
-/** 線の i 番目の線分を、向きに直角に d だけ動かす。箱に届かなくなる位置なら null */
+/** エッジの i 番目の線分を、向きに直角に d だけ動かす。ノードに届かなくなる位置なら null */
 export function moveEdge(model, base, layout, k, i, d) {
   place(model, base, layout);
   const next = copy(layout), e = model.edges[k], n = route(model, k).pts.length - 1, c = next.edges[k] = { ...next.edges[k] };
@@ -69,7 +69,7 @@ export function moveEdge(model, base, layout, k, i, d) {
   place(model, base, next); if (!reaches(model, k)) return null;
   return prune(base, next);
 }
-/** 曲げ方を次の候補に変える */
+/** ルートを次の候補に変える */
 export function turnEdge(model, base, layout, k) {
   place(model, base, layout);
   const all = bends(model, k), c = all[(all.findIndex(x => x.route === route(model, k).kind) + 1) % all.length], next = copy(layout); if (!c) return null;

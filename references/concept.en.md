@@ -35,15 +35,15 @@ Unrelated parts stay visible so that the reader keeps a sense of place. If they 
 
 ## Matching an existing diagram
 
-If there is already an architecture diagram, follow it. That means the layout, and also the captions such as server counts and middleware, the colors and dashes of the edges, and the frames. When a familiar diagram looks different, readers have to work out again which box is which. Before the first step, everything is shown at the same strength, so it reads like an ordinary diagram.
+If there is already an architecture diagram, follow it. That means the layout, and also the sublabels such as server counts and middleware, the colors and dashes of the edges, and the groups. When a familiar diagram looks different, readers have to work out again which node is which. Before the first step, everything is shown at the same strength, so it reads like an ordinary diagram.
 
-There is one conflict. If the original uses color for the kind of edge, such as HTTP or SQL, that color competes with the highlight. Painting the current edge in another color would hide its kind. So the colors of styles never change, and a band in the color of the flow goes around the edge and the box of the current step. The color of the edge tells you the kind, and the band tells you the current step.
+There is one conflict. If the original uses color for the kind of edge, such as HTTP or SQL, that color competes with the emphasis. Painting the current edge in another color would hide its kind. So the colors of styles never change, and a highlight in the color of the flow goes around the edge and the node of the current step. The color of the edge tells you the kind, and the highlight tells you the current step.
 
 ## Touching up the layout
 
 The AI chooses the positions of the nodes when it writes the model. The result is usually readable, but it may not match what people find easy to look at. Asking for changes in words, such as "a little to the right", tends to take many rounds.
 
-So people can move boxes and edges on the page. The result is written back to the model and not kept in a separate place. If it were separate, the next change by the AI would either lose the touch-up or leave an old layout behind.
+So people can move nodes and edges on the page. The result is written back to the model and not kept in a separate place. If it were separate, the next change by the AI would either lose the touch-up or leave an old layout behind.
 
 ## What goes inside the diagram
 
@@ -51,7 +51,7 @@ The content of the current step (the event of a transition, or the content of a 
 
 Conditions, points to look at, and elapsed time go outside the diagram. Values that belong to a node, such as a row in the DB or the number of queued jobs, go inside that node and change with the steps.
 
-The roles of a node go inside its box too. An API server, for example, might list "Post API" and "List API". Roles are always visible, and a row is colored only while it is in use. Two scenarios that go through the same server can then be told apart by the role that is at work.
+The roles of a node go inside the node too. An API server, for example, might list "Post API" and "List API". Roles are always visible, and a row is colored only while it is in use. Two scenarios that go through the same server can then be told apart by the role that is at work.
 
 ## Showing steps together
 
@@ -60,7 +60,7 @@ Moving one step at a time is good for following what happens. The price is that 
 - **All**: every step of the scenario. Use it to see the whole flow, or for paper and images.
 - **Selected**: only the steps you pick. Use it to explain a relation between separate steps in one picture, such as another write that slips in between a read and a write.
 
-Once steps are overlaid, there is no current position. Instead, each edge carries a number and its text, and the values inside boxes show a change such as `¥100 → ¥120`. Values depend on the order of execution, so the page always states which order it used.
+Once steps are overlaid, there is no current position. Instead, each edge carries a number and its text, and the values inside nodes show a change such as `¥100 → ¥120`. Values depend on the order of execution, so the page always states which order it used.
 
 The more steps you overlay, the closer the picture gets to a static diagram, and the harder it is to read. A good sequence is to look at everything first, then pick the steps that matter, and finally go through them one at a time.
 

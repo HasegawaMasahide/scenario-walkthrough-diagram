@@ -1,4 +1,4 @@
-// モデルの検査。Node.js とブラウザの両方で動く / Checks a model. Runs in Node.js and in browsers
+// モデルのチェック。Node.js とブラウザの両方で動く / Checks a model. Runs in Node.js and in browsers
 import { UI } from './i18n.mjs';
 import { MSG } from './messages.mjs';
 import { PALETTE, blockers, box, detail, ends, exclusives, explore, frames, getLang, idOf, inUse, label, labelBox, langsOf, parseDisplay, parseRef, playable, replay, route, select, setLang, stepName, suggest, textWidth, toHistory, tr } from './core.mjs';
@@ -9,7 +9,7 @@ const hit = (a, b, pad = 0) => a.x < b.x + b.w + pad && b.x < a.x + a.w + pad &&
 export function check(model, opt = {}) {
   const langs = langsOf(model ?? {}), printLang = opt.lang ?? (MSG[langs[0]] ? langs[0] : 'ja'), M = MSG[printLang], T = tr;
   const errors = [], warns = [], scenarios = [], say = (list, msg) => { if (!list.includes(msg)) list.push(msg); };
-  const lit = new Set(); // 一度でも使った役割
+  const lit = new Set(); // 一度でも使ったロール
   let stack = null; // モデルの中で起きたエラーの場所。エディターが行番号を出すのに使う
   const attempt = (f, wrap = x => x) => { try { return f(); } catch (e) { if (!errors.length) stack = String(e.stack); say(errors, wrap(e.message)); } };
   setLang(printLang);
@@ -113,7 +113,7 @@ export function check(model, opt = {}) {
     for (const k in model.nodes) for (const { key, text } of detail(model.nodes[k]).roles) if (!lit.has(`${k} ${key}`)) say(warns, M.unusedRole(T(model.nodes[k].label), text));
   }
 
-  /** 今の言語で、文言と図の重なりを調べる */
+  /** 今の言語で、テキストと図の重なりを調べる */
   function layout() {
     const names = Object.keys(model.nodes), boxes = Object.fromEntries(names.map(k => [k, box(model.nodes[k])])), name = k => T(model.nodes[k].label);
     names.forEach((a, i) => {

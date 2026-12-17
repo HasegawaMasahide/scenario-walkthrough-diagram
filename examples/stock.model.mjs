@@ -3,13 +3,13 @@ export default {
   type: 'system',
   title: '在庫を減らす処理が重なる',
   lead: '残り2個の商品を、2つの窓口が同時に1個ずつ売ると、在庫の数は合うか。',
-  // 要素。x と y は中心の座標
+  // ノード。x と y は中心の座標
   nodes: {
     shopA: { label: '窓口A', x: 80, y: 80 },
     shopB: { label: '窓口B', x: 80, y: 260 },
     db: { label: '在庫DB', x: 420, y: 170 },
   },
-  // 線。from から to へ呼び出す。応答はステップの back で表す
+  // エッジ。from から to へ呼び出す。応答はステップの back で表す
   edges: {
     a: { from: 'shopA', to: 'db', route: 'hv' },
     b: { from: 'shopB', to: 'db', route: 'hv' },
@@ -36,7 +36,7 @@ export default {
         ] },
       ],
       participants: ['shopA', 'db', 'shopB'],
-      // 要素の中に出す値
+      // ノードの中に出す値
       show: s => ({ db: `${s.stock}個` }),
       // 全部終わったときに、何が成り立っていれば正しいか
       result: (s, end) => !end ? { text: '進行中' }

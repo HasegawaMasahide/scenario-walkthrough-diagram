@@ -35,14 +35,14 @@ export default {
     db: { label: 'DB', style: 'store', sub: 'MySQL', x: 740, y: 470 },
     files: { label: { ja: '写真の保存先', en: 'Photo storage' }, style: 'store', x: 70, y: 470 },
   },
-  // 2つ目の枠の要素は、1つ目の枠にすべて含まれるので、内側に描かれる
-  // The second frame is drawn inside the first, because the first contains all of its nodes
+  // 2つ目のグループのノードは、1つ目のグループにすべて含まれるので、内側に描かれる
+  // The second group is drawn inside the first, because the first contains all of its nodes
   groups: [
     { label: { ja: '自社環境', en: 'Our network' }, nodes: ['lb', 'web', 'api', 'queue', 'worker', 'db'] },
     { label: { ja: '自動で増減（各2〜6台）', en: 'Auto scaling (2-6 each)' }, nodes: ['web', 'api'], style: 'scaling' },
   ],
   edges: {
-    // 線が通り抜ける要素は via に書く。roles は、両端で使う役割 / via: what the line passes through. roles: used at the two ends
+    // エッジが通り抜けるノードは via に書く。roles は、両端で使うロール / via: what the edge passes through. roles: used at the two ends
     bw: { from: 'browser', to: 'web', via: ['lb'], style: 'http', roles: { web: 'post' }, labelShift: [-42, 0] },
     wa: { from: 'web', to: 'api', style: 'http', roles: { web: 'post', api: 'post' } },
     ad: { from: 'api', to: 'db', style: 'sql', roles: { api: 'post' }, shift: [20, 20] },
@@ -110,7 +110,7 @@ export default {
     {
       id: 'list',
       name: { ja: '一覧を見る', en: 'View the list' },
-      // 同じ線を通るが、使う役割が違う。流れの roles で上書きする / Same lines, different roles. The flow overrides them
+      // 同じエッジを通るが、使うロールが違う。流れの roles で上書きする / Same edges, different roles. The flow overrides them
       flows: [{ id: 'A', name: { ja: '一覧の表示', en: 'Show the list' }, roles: { web: 'list', api: 'list' }, steps: [
         { edge: 'bw', text: { ja: '一覧を開く', en: 'Open the list' } },
         { edge: 'wa', text: { ja: '一覧を求める', en: 'Get the list' } },
