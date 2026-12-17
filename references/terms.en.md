@@ -43,13 +43,10 @@ These are the names for the parts of a diagram. The documents, the page, the che
 
 ## How it is shown
 
-![An overlay with four steps selected](../docs/terms-overlay.en.png)
-
 | Term | 日本語 | Model | Meaning | Also called |
 |---|---|---|---|---|
 | **kind of diagram** | 図の種類 | `type`, `views` | Architecture, state, or sequence | view |
-| **display mode** | 表示モード | `display` | How many steps you see at once: Step by step, All, or Selected | |
-| **overlay** | オーバーレイ | | Several steps shown together, as in All and Selected | |
+| **display mode** | 表示モード | `display` | How many steps you see at once. Step by step shows one at a time, All shows every step together, and Selected shows the steps you pick together | |
 | **current step** | 現在のステップ | | The step each task advanced to last | |
 | **highlight** | ハイライト | | The color around styled edges and nodes that marks the current step | band |
 | **chapter** | 章 | `chapters` | Scenarios and headings for one part of a document. Chapters share the diagram | |
