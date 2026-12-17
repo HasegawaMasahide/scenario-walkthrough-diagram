@@ -106,7 +106,27 @@ For concurrent tasks, have both the architecture and the sequence diagram. Use t
 - A step is treated as something that cannot be interrupted. If an interruption between a query and its response matters, split it into two steps.
 - The enumeration covers only what is in the model. Confirm in the code and with tests that the implementation matches.
 
-## Related work
+## Where the idea came from, and related work
 
-- [archify](https://github.com/tt-a1i/archify): an agent skill that makes interactive diagrams from descriptions, plans, and code. It can light up parts of a diagram as you read through the steps.
-- [prototype in mattpocock/skills](https://github.com/mattpocock/skills): an agent skill that makes an HTML page for testing a state model. It lists the buttons to press for each scenario.
+The idea of playing a diagram by scenario and step did not start here.
+It came from a post on social media. The author had asked an AI to write a state diagram as HTML and to switch the highlighted part by scenario and step.
+We have not been able to find that post again. It was probably by someone trying out architecture-diagram-skill, listed below. If you know the post, please open an [issue](https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/issues).
+
+Tools that play a diagram:
+
+- [architecture-diagram-skill](https://github.com/konraddzbik/architecture-diagram-skill): an agent skill that makes an architecture diagram in HTML. You pick a scenario tab and it plays step by step. Its first commit is from May 2026, more than half a year before this skill.
+- [archify](https://github.com/tt-a1i/archify): an agent skill that makes interactive diagrams from descriptions, plans, and code. It can play parts of a diagram in the order of an explanation.
+- [prototype in mattpocock/skills](https://github.com/mattpocock/skills/blob/main/docs/engineering/prototype.md): an agent skill that makes an HTML page for testing a state model. It lists the buttons to press for each scenario.
+- [Flows in IcePanel](https://docs.icepanel.io/features/flows): part of a service for managing architecture diagrams. It highlights one step at a time on a diagram you have already drawn.
+
+Tools that search every order:
+
+- Model checking: a family of methods that search all the states a system can reach. Running through every order, as this skill does, is a very small version of it. Dedicated tools such as [TLA+](https://lamport.azurewebsites.net/tla/tla.html) can verify far more.
+- [statechart](https://github.com/cursor/plugins/blob/main/harness/pstack/claude-code/skills/statechart/SKILL.md): a skill that checks a TLA+ model, draws it as a Mermaid state diagram, and reports the shortest paths to a bug.
+
+Ideas:
+
+- The [dynamic diagram](https://c4model.com/diagrams/dynamic) of the C4 model: numbered interactions on top of an architecture diagram.
+- [Using Claude Code: The unreasonable effectiveness of HTML](https://claude.com/blog/using-claude-code-the-unreasonable-effectiveness-of-html) by Thariq Shihipar: why it helps to have an AI explain things in HTML.
+
+What this skill adds is that concurrent work can be advanced separately, and that the broken orders found by the search can be played back on the same diagram right away.

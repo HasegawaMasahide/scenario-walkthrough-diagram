@@ -4,37 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>シナリオ駆動ウォークスルー図</title>
+<link rel="alternate" type="text/markdown" title="llms.txt" href="llms.txt">
 <meta name="description" content="状態遷移図、構成図、シーケンス図を、シナリオとステップごとに強調して見せる図のデモ / Demo of state, architecture, and sequence diagrams that highlight one step at a time">
+<link rel="stylesheet" href="editor.css?v=ae1c5211">
 <style>
-:root{color-scheme:light dark;--bg:#fff;--ink:#1a1a1a;--sub:#5f5f5f;--line:#8a8a8a;--rule:#d9d9d9;--accent:#1a62b7;--danger:#b3261e;--warn:#8a5a00;--pane:#f7f7f7;--c:#6b6b6b;--s:#0f6e56;--k:#7a3fb0;--n:#b0500c;--p:#1a62b7}
-@media(prefers-color-scheme:dark){:root{--bg:#161616;--ink:#ececec;--sub:#a8a8a8;--line:#8c8c8c;--rule:#3a3a3a;--accent:#7fb4f5;--danger:#ff9a90;--warn:#e6b450;--pane:#1d1d1d;--c:#969696;--s:#5dcaa5;--k:#c79bf0;--n:#f0a066;--p:#7fb4f5}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.8 system-ui,"Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif}
 main{max-width:1020px;margin:0 auto;padding:40px 20px 72px}body{overflow-x:clip}
 header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 24px}
 h1{font-size:26px;line-height:1.4;margin:0}h2{font-size:20px;margin:56px 0 4px}
 p{margin:8px 0 16px;max-width:46em}a{color:var(--accent)}
-iframe{display:block;width:100%;height:880px;border:1px solid var(--rule);border-radius:12px;background:var(--bg)}
-.stage{position:relative;min-width:0}iframe.loading{position:absolute;inset:0 0 auto;visibility:hidden}
-button{font:inherit;font-size:14px;color:var(--ink);background:none;border:1px solid var(--line);border-radius:8px;padding:4px 12px;cursor:pointer}
-button:hover{border-color:var(--ink)}button:disabled{color:var(--sub);border-style:dashed;cursor:default}
-#lang{display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:2px;border-radius:999px;color:var(--sub)}
-.bar{display:flex;justify-content:flex-end;margin:0 0 8px}.bar:has(.edit[hidden]){display:none}
-.figure.editing{width:min(1720px,calc(100vw - 48px));margin-left:calc(50% - min(1720px,calc(100vw - 48px))/2)}
-.editing .split{display:grid;gap:16px}@media(min-width:1080px){.editing .split{grid-template-columns:minmax(0,9fr) minmax(0,11fr);align-items:start}}
-.pane{min-width:0}.code{--lh:20px;display:flex;height:min(560px,70vh);overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--pane)}
-.code:focus-within{outline:3px solid var(--accent);outline-offset:1px}
-.code pre,.code textarea{margin:0;padding:10px 12px;border:0;font:13px/var(--lh) ui-monospace,"Cascadia Mono",Consolas,Menlo,"BIZ UDGothic","Noto Sans Mono CJK JP",monospace;font-variant-ligatures:none;letter-spacing:0;tab-size:2;white-space:pre}
-.code .gutter{position:sticky;left:0;z-index:2;flex:none;height:max-content;min-height:100%;text-align:right;color:var(--sub);background:var(--pane);border-right:1px solid var(--rule);user-select:none}
-.sheet{position:relative;display:grid;flex:1 0 auto;height:max-content;min-height:100%}.sheet>*{grid-area:1/1}
-.sheet pre{position:relative;min-width:100%;pointer-events:none}.sheet textarea{position:relative;width:100%;height:100%;overflow:hidden;resize:none;outline:0;background:none;color:transparent;caret-color:var(--ink)}
-.mark{position:absolute;left:0;right:0;height:var(--lh);background:var(--danger);opacity:.18}
-.code i{font-style:normal}.code .c{color:var(--c)}.code .s{color:var(--s)}.code .k{color:var(--k)}.code .n{color:var(--n)}.code .p{color:var(--p)}
-.tools{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.report{font-size:14px;line-height:1.7;overflow-wrap:anywhere}.report h3{font-size:15px;margin:16px 0 4px}.report h4{font-size:14px;margin:14px 0 0}.report p{margin:2px 0}.report ul{list-style:none;margin:4px 0;padding:0}
-.jump{border:0;padding:0;color:inherit;text-align:left;text-decoration:underline;text-underline-offset:3px}.errors li,.outcomes .bad span{color:var(--danger)}.warns li{color:var(--warn)}.sub{color:var(--sub)}.outcomes li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:4px 0}.outcomes button{flex:none;font-size:13px;padding:2px 10px}
-#lang span{padding:2px 12px;border-radius:999px}#lang .on{background:var(--accent);color:var(--bg);font-weight:600}
-button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-html[lang=ja] [data-l=en],html[lang=en] [data-l=ja]{display:none}
 </style>
 </head>
 <body>
@@ -78,12 +55,12 @@ html[lang=ja] [data-l=en],html[lang=en] [data-l=ja]{display:none}
 <h2 id="editor"><span data-l="ja">自分で書いてみる</span><span data-l="en">Write your own</span></h2>
 <p data-l="ja">小さなモデルから始められます。書き換えると、図とチェック結果が変わります。まず、<code>exclusive</code>の行の先頭にある<code>//</code>を消してみてください。不整合が0通りになります。「レイアウトを調整」でノードを動かすと、コードの<code>x</code>と<code>y</code>も変わります。書式は<a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/model.d.ts">model.d.ts</a>に、ノードやタスクなどの呼び方は<a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/terms.md">用語</a>にあります。</p>
 <p data-l="en">Start from a small model. The diagram and the check results follow your changes. First, remove the <code>//</code> in front of <code>exclusive</code>, and the number of inconsistent orders drops to 0. When you move a node with Adjust layout, <code>x</code> and <code>y</code> in the code change too. The format is in <a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/model.d.ts">model.d.ts</a>, and words such as node and task are defined in the <a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/references/terms.en.md">terms</a>.</p>
-<p data-l="ja">書いた内容はサーバーに送られず、このブラウザに保存されます。</p>
-<p data-l="en">What you write is not sent to a server. It is kept in this browser.</p>
+<p data-l="ja">書いた内容はサーバーに送られず、このブラウザに保存されます。スキルを入れれば、手元のファイルを同じ画面で開き、Claudeと話しながら直せます（<a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram#手元で話しながら直す">使い方</a>）。</p>
+<p data-l="en">What you write is not sent to a server. It is kept in this browser. With the skill installed, you can open a file on your machine in the same kind of editor and change it while talking to Claude (<a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/README.en.md#edit-on-your-machine-while-talking-to-claude">how to</a>).</p>
 <div class="figure" data-model="stock" data-title="自分で書いてみる / Write your own"></div>
 </main>
-<script src="kit.js?v=deb2c469"></script>
-<script src="editor.js?v=cee5461c"></script>
+<script src="kit.js?v=f4d631d9"></script>
+<script src="editor.js?v=89b2b188"></script>
 <script>
 const root = document.documentElement, button = document.getElementById('lang'), asked = new URLSearchParams(location.search).get('lang');
 let lang = ['ja', 'en'].includes(asked) ? asked : (navigator.languages ?? []).some(l => l.startsWith('ja')) ? 'ja' : 'en';

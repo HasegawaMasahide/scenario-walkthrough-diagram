@@ -1,0 +1,28 @@
+# scenario-walkthrough-diagram
+
+> An Agent Skill for Claude Code that turns a state, architecture, or sequence diagram into one self-contained HTML page. A reader picks a scenario and steps through it. Concurrent work is split into tasks, and a checker runs every order to find the ones that give a wrong result. Needs Node.js, no other packages. MIT License.
+
+This page is a demo with a live editor that runs in the browser. To install the skill or write a model, read the files below.
+
+Install in Claude Code:
+
+    claude plugin marketplace add HasegawaMasahide/scenario-walkthrough-diagram
+    claude plugin install scenario-walkthrough-diagram@hasegawamasahide
+
+## Docs
+
+- [AGENTS.md](https://raw.githubusercontent.com/HasegawaMasahide/scenario-walkthrough-diagram/main/AGENTS.md): how to install, verify, update, and remove it (Japanese)
+- [SKILL.md](https://raw.githubusercontent.com/HasegawaMasahide/scenario-walkthrough-diagram/main/SKILL.md): instructions the agent follows to make a diagram (Japanese)
+- [README (English)](https://raw.githubusercontent.com/HasegawaMasahide/scenario-walkthrough-diagram/main/README.en.md): features and usage
+- [README (日本語)](https://raw.githubusercontent.com/HasegawaMasahide/scenario-walkthrough-diagram/main/README.md): 機能と使い方
+
+## Writing a model
+
+- [model.d.ts](https://raw.githubusercontent.com/HasegawaMasahide/scenario-walkthrough-diagram/main/references/model.d.ts): the model format
+- [stock.en.model.mjs](https://raw.githubusercontent.com/HasegawaMasahide/scenario-walkthrough-diagram/main/examples/stock.en.model.mjs): a small example with concurrent tasks
+- [price-cache.model.mjs](https://raw.githubusercontent.com/HasegawaMasahide/scenario-walkthrough-diagram/main/examples/price-cache.model.mjs): a race between a read and an update
+
+## Optional
+
+- [Terms](https://raw.githubusercontent.com/HasegawaMasahide/scenario-walkthrough-diagram/main/references/terms.en.md): what node, edge, task, and step mean here
+- [Concept](https://raw.githubusercontent.com/HasegawaMasahide/scenario-walkthrough-diagram/main/references/concept.en.md): why the diagrams look the way they do

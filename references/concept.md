@@ -153,7 +153,27 @@ DBの値やキューの件数のようにノードが持つ値は、そのノー
 - 1つのステップは、途中で割り込まれないものとして扱う。照会と応答の間の割り込みが論点なら、ステップを2つに分ける。
 - 順序の列挙で確かめられるのは、モデルに書いた範囲に限られる。実装がモデルどおりかどうかは、コードとテストで確かめる。
 
-## 近い先行例
+## 着想元と先行例
 
-- [archify](https://github.com/tt-a1i/archify)：説明や計画、コードから操作できる図を作るAgent Skill。説明のステップに合わせて、図の該当部分を光らせる機能がある。
-- [mattpocock/skillsのprototype](https://github.com/mattpocock/skills)：状態モデルを確かめるためのHTMLを作るAgent Skill。シナリオごとに、押すボタンを順番に並べる。
+図をシナリオごと、ステップごとに動かす見せ方は、この作者が考え出したものではない。
+きっかけは、状態遷移図をAIにHTMLで書かせ、シナリオとステップで強調する場所を切り替える、というSNSの投稿だった。
+投稿そのものは見つけられていない。おそらく、次のarchitecture-diagram-skillを試した人の投稿だったと考えている。心当たりがあれば[Issue](https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/issues)で教えてほしい。
+
+図を動かして見せるもの：
+
+- [architecture-diagram-skill](https://github.com/konraddzbik/architecture-diagram-skill)：構成図のHTMLを作るAgent Skill。シナリオのタブを選ぶと、ステップごとに再生される。最初のコミットは2026年5月で、このスキルより半年以上早い。
+- [archify](https://github.com/tt-a1i/archify)：説明や計画、コードから操作できる図を作るAgent Skill。説明の順番に合わせて、図の該当部分を再生できる。
+- [mattpocock/skillsのprototype](https://github.com/mattpocock/skills/blob/main/docs/engineering/prototype.md)：状態モデルを確かめるためのHTMLを作るAgent Skill。シナリオごとに、押すボタンを順番に並べる。
+- [IcePanelのFlows](https://docs.icepanel.io/features/flows)：構成図を管理するサービスの機能。描いてある構成図の上で、手順を1つずつ進めて強調できる。
+
+順序を調べ尽くすもの：
+
+- モデル検査：取りうる状態を機械的に調べ尽くす手法。順序の全列挙は、これをごく小さくしたものにあたる。[TLA+](https://lamport.azurewebsites.net/tla/tla.html)のような専用の道具のほうが、ずっと多くのことを確かめられる。
+- [statechart](https://github.com/cursor/plugins/blob/main/harness/pstack/claude-code/skills/statechart/SKILL.md)：TLA+のモデルを検査してMermaidの状態遷移図を描き、バグに至る最短の手順も報告するスキル。
+
+考え方：
+
+- C4モデルの[Dynamic diagram](https://c4model.com/diagrams/dynamic)：構成図の上に、番号を付けたやりとりを描く。
+- Thariq Shihiparの記事「[Using Claude Code: The unreasonable effectiveness of HTML](https://claude.com/blog/using-claude-code-the-unreasonable-effectiveness-of-html)」：AIに説明をHTMLで出させることの利点を述べている。
+
+このスキルで足したのは、並行する処理を別々に進められるようにしたことと、順序を全列挙して見つけた「壊れる順序」を、同じ図の上ですぐ再生できるようにしたことである。

@@ -1,6 +1,8 @@
 ---
 name: scenario-walkthrough-diagram
 description: 状態遷移図、システム構成図、シーケンス図を、シナリオとステップを選んで該当箇所だけを強調できる1枚のHTMLにする。並行する処理はタスクごとに別々に進められ、待ち合わせの抜けと、結果が壊れる実行順序を全列挙で見つける。「状態遷移図を描いて」「構成図で処理の流れを見せて」「シーケンス図にして」「この仕様やコードの動きを図で説明して」「同じ構成図を章ごとに違うシナリオで見せたい」「キャッシュ、キュー、排他、競合(race condition)、再試行、障害時の動きをレビューしたい」と言われたときに使う。HTMLや操作できる図と指定されていなくても、経路が2つ以上ある動きを説明するなら使う。1枚の静止画、経路が1本の手順、組織図、ER図、数値のグラフには使わない。Also use it for requests in English. Turns a state, architecture, or sequence diagram into one HTML page that highlights each step of a chosen scenario, and lists every order of concurrent tasks to find races and missing waits. Typical requests are "draw a state diagram", "show how this system works", "sequence diagram", "what if Redis goes down", "is there a race condition here".
+license: MIT
+compatibility: Requires Node.js (tested on v22). No other packages or network access needed.
 ---
 
 # シナリオ駆動ウォークスルー図
@@ -111,9 +113,21 @@ node <このスキルの場所>/scripts/walkthrough.mjs build <題材>.model.mjs
 ブラウザや画面の撮影が使えるなら、各シナリオを最後まで進めて見る。
 チェックの文字幅は概算なので、テキストがエッジやノードに重なっていないかは目で確かめる。
 
-### 5. レイアウトの手直しを受け取る
+### 5. 手直しを受け取る
 
-図の「レイアウトを調整」で、人がノードとエッジを動かせる。レイアウトの好みは言葉で伝えにくいので、細かい位置の直しを何度も頼まれそうなら、この操作を案内する。
+相手の手元の端末で動いていて、直しが何度か続きそうなら、ローカルのライブエディターを開く。
+図を見ながら、ノードをドラッグする、コードを直す、会話欄から言葉で頼む、の3つができ、どれもモデルのファイルに保存される。
+
+```
+node <このスキルの場所>/scripts/walkthrough.mjs edit <題材>.model.mjs --session "${CLAUDE_SESSION_ID}"
+```
+
+終わるまで動き続けるので、バックグラウンドで実行し、出力に出るURLを相手に伝える。ブラウザは自動で開く。画面を閉じて30分たつと、自分で終わる。
+`--session` を付けると、会話欄のClaudeが、ここまでに読んだ仕様やコードを引き継ぐ。今の会話には影響しない。
+エディターを開いている間と閉じたあとは、ファイルが変わっているものとして、モデルを書き換える前に必ず読み直す。
+クラウドの環境など、相手のブラウザから届かない場所では使えない。次の方法にする。
+
+書き出したHTMLの「レイアウトを調整」でも、人がノードとエッジを動かせる。
 「変更をコピー」で得た文（`nodes.web: x: 430, y: 160` や `edges.wa: shift: [10, 0]` の形）を渡されたら、その値をモデルに写し、もう一度 `build` する。
 人が調整したレイアウトは、後でシナリオを足すときも変えない。重なりが出て変えるしかないときは、動かす前に伝える。
 
@@ -121,7 +135,7 @@ node <このスキルの場所>/scripts/walkthrough.mjs build <題材>.model.mjs
 
 HTMLとモデルの両方を渡す。モデルがあれば、仕様が変わったときに作り直せる。
 成果物を公開する手段（Artifactなど）がある環境では、HTMLをそこに載せる。
-渡した相手が自分で直したいときは、モデルの中身を[ライブエディター](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/#editor)に貼れば、ブラウザだけで書き換えられることを伝える。
+渡した相手が自分で直したいときは、`edit` で開くか、モデルの中身を[デモページのライブエディター](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/#editor)に貼れば、ブラウザだけで書き換えられることを伝える。
 
 報告には次を短く書く。
 

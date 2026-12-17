@@ -1,0 +1,315 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1248" height="480" viewBox="0 0 1248 480" role="img" aria-labelledby="title desc">
+  <title id="title">Scenario Walkthrough Diagram</title>
+  <desc id="desc">Read A fetches ¥100. Update B writes ¥120 and clears Redis. A then caches the old ¥100. The highlighted path follows the nine steps of the price-cache example.</desc>
+  <defs>
+    <linearGradient id="night" x2="1" y2=".55">
+      <stop stop-color="#0d192d"/><stop offset=".45" stop-color="#080f1f"/><stop offset="1" stop-color="#0d1424"/>
+    </linearGradient>
+    <linearGradient id="ice" x1="0" y1=".5" x2="1" y2=".5">
+      <stop stop-color="#77ffe5"/><stop offset=".55" stop-color="#3ad9ff"/><stop offset="1" stop-color="#749bff"/>
+    </linearGradient>
+    <radialGradient id="air">
+      <stop stop-color="#1c4992" stop-opacity=".37"/><stop offset="1" stop-color="#0d2850" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="gridFade" cx=".73" cy=".46" r=".54">
+      <stop stop-color="#fff"/><stop offset=".53" stop-color="#fff" stop-opacity=".76"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="mesh" width="104.4" height="40" x="46" y="2" patternUnits="userSpaceOnUse">
+      <path d="M0 0L104.4 40M104.4 0L0 40" stroke="#7798c9" stroke-width=".85" opacity=".21"/>
+      <circle cx="52.2" cy="20" r="1.45" fill="#93abd2" opacity=".46"/>
+    </pattern>
+    <mask id="grid"><rect width="1248" height="480" fill="url(#gridFade)"/></mask>
+    <radialGradient id="cyanGlow"><stop stop-color="#2a9cff" stop-opacity=".34"/><stop offset="1" stop-color="#184bfd" stop-opacity="0"/></radialGradient>
+    <radialGradient id="redGlow"><stop stop-color="#ff3864" stop-opacity=".22"/><stop offset="1" stop-color="#ce1e58" stop-opacity="0"/></radialGradient>
+    <radialGradient id="goldGlow"><stop stop-color="#ffb445" stop-opacity=".23"/><stop offset="1" stop-color="#ff7822" stop-opacity="0"/></radialGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2=".9" y2="1">
+      <stop stop-color="#547189"/><stop offset=".48" stop-color="#1b304b"/><stop offset="1" stop-color="#0a1124"/>
+    </linearGradient>
+    <linearGradient id="panel" x2=".25" y2="1">
+      <stop stop-color="#172945"/><stop offset="1" stop-color="#0c162a"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2=".94" y2="1">
+      <stop stop-color="#3188dd"/><stop offset=".58" stop-color="#194e99"/><stop offset="1" stop-color="#1b2460"/>
+    </linearGradient>
+    <linearGradient id="blueTop" x1="0" y1=".2" x2=".74" y2=".87">
+      <stop stop-color="#42b3ff"/><stop offset=".45" stop-color="#2b6cf1"/><stop offset="1" stop-color="#163fbe"/>
+    </linearGradient>
+    <linearGradient id="blueSides">
+      <stop stop-color="#285cd3"/><stop offset=".49" stop-color="#153a77"/><stop offset=".51" stop-color="#0f2569"/><stop offset="1" stop-color="#153b8a"/>
+    </linearGradient>
+    <linearGradient id="pinkTop" x1="0" y1=".4" x2=".9" y2=".75">
+      <stop stop-color="#ff9f91"/><stop offset=".55" stop-color="#ff546f"/><stop offset="1" stop-color="#c6235c"/>
+    </linearGradient>
+    <linearGradient id="pinkSides">
+      <stop stop-color="#cc335b"/><stop offset=".48" stop-color="#911a49"/><stop offset=".52" stop-color="#600f37"/><stop offset="1" stop-color="#9c2051"/>
+    </linearGradient>
+    <linearGradient id="dbSides">
+      <stop stop-color="#be5d1e"/><stop offset=".13" stop-color="#ffac49"/><stop offset=".43" stop-color="#e27522"/><stop offset=".78" stop-color="#773719"/><stop offset="1" stop-color="#a45221"/>
+    </linearGradient>
+    <linearGradient id="dbTop" x2=".5" y2="1">
+      <stop stop-color="#ffe693"/><stop offset="1" stop-color="#ff9429"/>
+    </linearGradient>
+    <filter id="halo" filterUnits="userSpaceOnUse" x="-50" y="-45" width="340" height="90">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="bloom" x="-50%" y="-100%" width="200%" height="300%">
+      <feGaussianBlur stdDeviation="3.5" result="haze"/>
+      <feMerge><feMergeNode in="haze"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <clipPath id="edge"><rect width="1248" height="480" rx="22"/></clipPath>
+
+    <!-- Shared isometric plinth. The two rails carry A and B. -->
+    <g id="pad" stroke-linejoin="round">
+      <path d="M-75 7L-7-20Q0-23 7-20L75 7V13Q75 16 70 18L7 42Q0 45-7 42L-70 18Q-75 16-75 13Z" fill="#050b16" stroke="#304766" stroke-width="1.3"/>
+      <path d="M-75 0H75V7Q75 10 70 12L7 36Q0 39-7 36L-70 12Q-75 10-75 7Z" fill="url(#steel)" stroke="#486182"/>
+      <path d="M-70-5L-7-29Q0-32 7-29L70-5Q81 0 70 5L7 29Q0 32-7 29L-70 5Q-81 0-70-5Z" fill="url(#panel)" stroke="#829ac0" stroke-width="1.6"/>
+      <path d="M-63 0L0-24L63 0L0 24Z" fill="currentColor" fill-opacity=".14" stroke="currentColor" stroke-opacity=".44"/>
+      <path d="M-51 19L-7 36Q0 39 7 36L51 19" stroke="currentColor" stroke-width="2" fill="none" filter="url(#bloom)"/>
+    </g>
+    <g id="server">
+      <path d="M-53 0H53V14Q53 17 48 19L6 35Q0 37-6 35L-48 19Q-53 17-53 14Z" fill="url(#blueSides)" stroke="#5499ff" stroke-width="1.5"/>
+      <path d="M-49-4L-6-21Q0-23 6-21L49-4Q58 0 49 4L6 21Q0 23-6 21L-49 4Q-58 0-49-4Z" fill="url(#blueTop)" stroke="#9ddcff" stroke-width="1.6"/>
+      <g transform="matrix(1 .383 0 1 -44 13)">
+        <circle r="2.1" fill="#80ffdf"/><circle cx="7.5" r="2.1" fill="#65dfff"/>
+        <path d="M20 0H35" stroke="#0a2359" stroke-width="4" stroke-linecap="round"/>
+      </g>
+      <path d="M18 20v5m5-7v5m5-7v5m5-7v5m5-7v5m5-7v5" stroke="#4276ca" stroke-width="2"/>
+    </g>
+    <g id="cache">
+      <path d="M-46 0H46V8Q46 10 42 12L5 26Q0 28-5 26L-42 12Q-46 10-46 8Z" fill="url(#pinkSides)" stroke="#ff6686" stroke-width="1.3"/>
+      <path d="M-42-4L-5-18Q0-20 5-18L42-4Q51 0 42 4L5 18Q0 20-5 18L-42 4Q-51 0-42-4Z" fill="url(#pinkTop)" stroke="#ffafac" stroke-width="1.5"/>
+    </g>
+    <g id="store">
+      <path d="M-40 0H40V14A40 15 0 0 1-40 14Z" fill="url(#dbSides)" stroke="#ffb557" stroke-width="1.3"/>
+      <ellipse rx="40" ry="15" fill="#692d16" stroke="#ffc36b" stroke-width="1.3"/>
+      <path d="M-35 8A40 15 0 0 0 35 8" stroke="#5d2517" fill="none" opacity=".48" stroke-width="2"/>
+      <ellipse cx="25" cy="18" rx="2.8" ry="2.2" fill="#ffea9e"/>
+    </g>
+  </defs>
+  <style>
+    text { font-family: Inter, "Helvetica Neue", Arial, sans-serif; fill: #f4f8ff; font-weight: 700 }
+    .mono { font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace }
+    .cyan { color: #51e6ff }
+    .gold { color: #ffb456 }
+    .node { font-size: 22px; text-anchor: middle; letter-spacing: -.6px }
+    .price { font-size: 23px; letter-spacing: -.5px }
+    .trace { fill: none; stroke-width: 2.3; stroke-linecap: round }
+    .chip { fill: currentColor; fill-opacity: .09; stroke: currentColor; stroke-opacity: .54; stroke-width: 1.4 }
+    .step { font: bold 20px "SFMono-Regular", Consolas, "Liberation Mono", monospace; text-anchor: middle; fill: currentColor }
+    .off { opacity: 0 }
+    .signal { stroke: currentColor; stroke-width: 3.6; opacity: 0 }
+    .packet { stroke: #fff; stroke-width: 7.5; stroke-dasharray: .1 200; stroke-dashoffset: -50 }
+    .light { opacity: 0 }
+    .light rect { fill: currentColor }
+    .light text { fill: #061322 }
+    .A4 { opacity: 1 }
+    /* The static frame is A4. Playback opens at B3, the demo's starting step.
+       Each step takes 1.2s, with an extra 1.2s to see the stale write at A4. */
+    @media (prefers-reduced-motion: no-preference) {
+      .signal, .light { animation: highlight 12s linear infinite }
+      .packet { animation: send 12s linear infinite }
+      .A4 { animation-name: staleWrite }
+      .A1 { animation-delay: -6s }
+      .A2 { animation-delay: -4.8s }
+      .A3 { animation-delay: -3.6s }
+      .B1 { animation-delay: -2.4s }
+      .B2 { animation-delay: -1.2s }
+      .B3 { animation-delay: 0s }
+      .A4 { animation-delay: -10.8s }
+      .A5 { animation-delay: -8.4s }
+      .B4 { animation-delay: -7.2s }
+      .signal .packet { animation-delay: inherit }
+      .held { animation: held 12s steps(1,end) infinite }
+      .updated { animation: updated 12s steps(1,end) infinite }
+      .old { animation: old 12s steps(1,end) infinite }
+      .stale { animation: stale 12s steps(1,end) infinite }
+      .empty { animation: empty 12s steps(1,end) infinite }
+    }
+    @keyframes highlight { 0%, 8% { opacity: 1 } 10%, 99% { opacity: 0 } 100% { opacity: 1 } }
+    @keyframes staleWrite { 0%, 18% { opacity: 1 } 20%, 99% { opacity: 0 } 100% { opacity: 1 } }
+    @keyframes send { 0% { stroke-dashoffset: 2 } 7%, 100% { stroke-dashoffset: -102 } }
+    @keyframes held { 0%, 77% { opacity: 1 } 50% { opacity: 0 } }
+    @keyframes updated { 0%, 97% { opacity: 1 } 50% { opacity: 0 } }
+    @keyframes old { 0%, 97% { opacity: 0 } 50% { opacity: 1 } }
+    @keyframes stale { 0%, 50% { opacity: 0 } 17% { opacity: 1 } }
+    @keyframes empty { 0%, 50% { opacity: 1 } 17% { opacity: 0 } }
+  </style>
+  <g clip-path="url(#edge)">
+    <rect width="1248" height="480" fill="url(#night)"/>
+    <ellipse cx="812" cy="174" rx="495" ry="353" fill="url(#air)"/>
+    <rect width="1248" height="480" fill="url(#mesh)" mask="url(#grid)"/>
+    <ellipse cx="829" cy="172" rx="168" ry="146" fill="url(#cyanGlow)"/>
+    <ellipse cx="608" cy="188" rx="123" ry="114" fill="url(#cyanGlow)"/>
+    <ellipse cx="1090" cy="94" rx="156" ry="120" fill="url(#redGlow)"/>
+    <ellipse cx="1090" cy="284" rx="145" ry="105" fill="url(#goldGlow)"/>
+    <rect x=".8" y=".8" width="1246.4" height="478.4" rx="21" fill="none" stroke="#6984a9" stroke-opacity=".34" stroke-width="1.6"/>
+  </g>
+
+  <!-- Wordmark and task key -->
+  <g transform="translate(62 74)">
+    <path d="M4-16L25 0L4 16M23-16L44 0L23 16" stroke="url(#ice)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="7"/>
+    <text class="mono" x="63" y="7" style="fill:#b6cae6;font-size:19px;letter-spacing:2.6px">AGENT SKILL</text>
+  </g>
+  <g font-size="71" letter-spacing="-2.8">
+    <text x="58" y="174">Scenario</text>
+    <text x="58" y="250">Walkthrough</text>
+    <text x="58" y="326" style="fill:url(#ice)">Diagram</text>
+  </g>
+  <g transform="translate(62 427)" font-size="23">
+    <g class="cyan"><rect class="chip" y="-18" width="36" height="36" rx="9"/><text class="step" x="18" y="7">A</text></g>
+    <text x="50" y="8">Read</text>
+    <g class="gold"><rect class="chip" x="156" y="-18" width="36" height="36" rx="9"/><text class="step" x="174" y="7">B</text></g>
+    <text x="206" y="8">Update</text>
+  </g>
+
+  <!-- Browser — API — Redis / DB -->
+  <g class="trace">
+    <path d="M608 202H829L1090 102M829 202L1090 302" stroke="#040913" stroke-width="16"/>
+    <path d="M608 197H829L1090 97M829 197L1090 297" stroke="#43daff" opacity=".55"/>
+    <path d="M608 207H829L1090 107M829 207L1090 307" stroke="#ffa14d" opacity=".56"/>
+    <g class="signal cyan A1" transform="translate(683 197) rotate(0.00)" filter="url(#halo)">
+      <path d="M0 0H72"/>
+      <path class="packet" pathLength="100" d="M0 0H72"/>
+    </g>
+    <g class="signal cyan A2" transform="translate(1026 121) rotate(158.79)" filter="url(#halo)">
+      <path d="M0 0H144"/>
+      <path class="packet" pathLength="100" d="M0 0H144"/>
+    </g>
+    <g class="signal cyan A3" transform="translate(1026 273) rotate(-158.79)" filter="url(#halo)">
+      <path d="M0 0H144"/>
+      <path class="packet" pathLength="100" d="M0 0H144"/>
+    </g>
+    <g class="signal gold B1" transform="translate(683 207) rotate(0.00)" filter="url(#halo)">
+      <path d="M0 0H72"/>
+      <path class="packet" pathLength="100" d="M0 0H72"/>
+    </g>
+    <g class="signal gold B2" transform="translate(892 231) rotate(21.21)" filter="url(#halo)">
+      <path d="M0 0H144"/>
+      <path class="packet" pathLength="100" d="M0 0H144"/>
+    </g>
+    <g class="signal gold B3" transform="translate(892 183) rotate(-21.21)" filter="url(#halo)">
+      <path d="M0 0H144"/>
+      <path class="packet" pathLength="100" d="M0 0H144"/>
+    </g>
+    <g class="signal cyan A4" transform="translate(892 173) rotate(-21.21)" filter="url(#halo)">
+      <path d="M0 0H144"/>
+      <path class="packet" pathLength="100" d="M0 0H144"/>
+    </g>
+    <g class="signal cyan A5" transform="translate(755 197) rotate(180.00)" filter="url(#halo)">
+      <path d="M0 0H72"/>
+      <path class="packet" pathLength="100" d="M0 0H72"/>
+    </g>
+    <g class="signal gold B4" transform="translate(755 207) rotate(180.00)" filter="url(#halo)">
+      <path d="M0 0H72"/>
+      <path class="packet" pathLength="100" d="M0 0H72"/>
+    </g>
+  </g>
+  <g transform="translate(608 202)" color="#65dcff">
+    <use xlink:href="#pad"/>
+    <g transform="matrix(1 .365 0 1 -49 -80)">
+      <rect x="6" y="-4" width="91" height="71" rx="7" fill="#1b548d" stroke="#80dfff" stroke-width="1.6"/>
+      <rect width="91" height="71" rx="7" fill="url(#glass)" stroke="#a4e6ff" stroke-width="1.8"/>
+      <path d="M0 17H91" stroke="#91caff" stroke-width="1.4"/>
+      <g fill="#b7f7ff"><circle cx="9" cy="9" r="2.3"/><circle cx="17" cy="9" r="2.3"/><circle cx="25" cy="9" r="2.3"/></g>
+      <rect x="10" y="26" width="27" height="35" rx="3" fill="#78dfff" fill-opacity=".39" stroke="#7bdfff"/>
+      <path d="M46 29H79M46 39H71M46 49H64" stroke="#99e7ff" stroke-linecap="round" stroke-width="4"/>
+      <path d="M67 41L72 65L78 58L85 66L89 61L82 54L90 51Z" fill="white" stroke="#163577" stroke-width="1.5" stroke-linejoin="round"/>
+    </g>
+    <text y="71" class="node">Browser</text>
+  </g>
+  <g transform="translate(829 202)" color="#55b6ff">
+    <use xlink:href="#pad"/>
+    <use xlink:href="#server" y="-19"/>
+    <use xlink:href="#server" y="-40"/>
+    <use xlink:href="#server" y="-61"/>
+    <path d="M-13-69L-26-63L-13-57M13-65L26-59L13-53M7-72L-7-50" fill="none" stroke="#ebfcff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <text y="71" class="node">API server</text>
+    <text y="102" text-anchor="middle" class="price mono held" style="fill:#60e6ff">¥100</text>
+  </g>
+  <g transform="translate(1090 102)" color="#ff6c87">
+    <use xlink:href="#pad"/>
+    <use xlink:href="#cache" y="-14"/>
+    <use xlink:href="#cache" y="-32"/>
+    <use xlink:href="#cache" y="-50"/>
+    <path d="M-1-62L-22-48L-4-47L-10-38L22-53L3-54L15-61Z" fill="#fff6eb"/>
+    <text x="-35" y="71" class="node">Redis</text>
+    <text x="8" y="71" class="price mono empty off" style="fill:#a9c0dc">—</text>
+    <g class="stale">
+      <text x="8" y="71" class="price mono" style="fill:#ff8696">¥100</text>
+      <g transform="translate(74 -49)">
+        <path d="M-4-15Q0-22 4-15L18 9Q21 15 14 15H-14Q-21 15-18 9Z" fill="#ff7288" stroke="#ffacac" stroke-width="1.8"/>
+        <path d="M0-7V2M0 8v.2" stroke="#390e22" stroke-linecap="round" stroke-width="3.8"/>
+      </g>
+    </g>
+  </g>
+  <g transform="translate(1090 302)" color="#ffae46">
+    <use xlink:href="#pad"/>
+    <use xlink:href="#store" y="-16"/>
+    <use xlink:href="#store" y="-35"/>
+    <use xlink:href="#store" y="-54"/>
+    <ellipse cy="-54" rx="40" ry="15" fill="url(#dbTop)" stroke="#ffe3a4" stroke-width="1.8"/>
+    <text x="-35" y="71" class="node">DB</text>
+    <g class="price mono" style="fill:#ffbf66">
+      <text x="-5" y="71" class="mono old off" style="fill:inherit">¥100</text>
+      <text x="-5" y="71" class="mono updated" style="fill:inherit">¥120</text>
+    </g>
+  </g>
+
+  <!-- Interleaving from examples/price-cache.model.mjs. -->
+  <g transform="translate(554 427)">
+    <g transform="translate(0 0)" class="cyan">
+    <rect class="chip" x="-26" y="-19" width="52" height="38" rx="10"/>
+    <text class="step" y="7">A1</text>
+    <g class="light A1"><rect x="-26" y="-19" width="52" height="38" rx="10"/><text class="step" y="7">A1</text></g>
+  </g>
+    <path d="M26 0h22" stroke="#586b8b" stroke-width="1.8"/>
+    <g transform="translate(74 0)" class="cyan">
+    <rect class="chip" x="-26" y="-19" width="52" height="38" rx="10"/>
+    <text class="step" y="7">A2</text>
+    <g class="light A2"><rect x="-26" y="-19" width="52" height="38" rx="10"/><text class="step" y="7">A2</text></g>
+  </g>
+    <path d="M100 0h22" stroke="#586b8b" stroke-width="1.8"/>
+    <g transform="translate(148 0)" class="cyan">
+    <rect class="chip" x="-26" y="-19" width="52" height="38" rx="10"/>
+    <text class="step" y="7">A3</text>
+    <g class="light A3"><rect x="-26" y="-19" width="52" height="38" rx="10"/><text class="step" y="7">A3</text></g>
+  </g>
+    <path d="M174 0h22" stroke="#586b8b" stroke-width="1.8"/>
+    <g transform="translate(222 0)" class="gold">
+    <rect class="chip" x="-26" y="-19" width="52" height="38" rx="10"/>
+    <text class="step" y="7">B1</text>
+    <g class="light B1"><rect x="-26" y="-19" width="52" height="38" rx="10"/><text class="step" y="7">B1</text></g>
+  </g>
+    <path d="M248 0h22" stroke="#586b8b" stroke-width="1.8"/>
+    <g transform="translate(296 0)" class="gold">
+    <rect class="chip" x="-26" y="-19" width="52" height="38" rx="10"/>
+    <text class="step" y="7">B2</text>
+    <g class="light B2"><rect x="-26" y="-19" width="52" height="38" rx="10"/><text class="step" y="7">B2</text></g>
+  </g>
+    <path d="M322 0h22" stroke="#586b8b" stroke-width="1.8"/>
+    <g transform="translate(370 0)" class="gold">
+    <rect class="chip" x="-26" y="-19" width="52" height="38" rx="10"/>
+    <text class="step" y="7">B3</text>
+    <g class="light B3"><rect x="-26" y="-19" width="52" height="38" rx="10"/><text class="step" y="7">B3</text></g>
+  </g>
+    <path d="M396 0h22" stroke="#586b8b" stroke-width="1.8"/>
+    <g transform="translate(444 0)" class="cyan">
+    <rect class="chip" x="-26" y="-19" width="52" height="38" rx="10"/>
+    <text class="step" y="7">A4</text>
+    <g class="light A4"><rect x="-26" y="-19" width="52" height="38" rx="10"/><text class="step" y="7">A4</text></g>
+  </g>
+    <path d="M470 0h22" stroke="#586b8b" stroke-width="1.8"/>
+    <g transform="translate(518 0)" class="cyan">
+    <rect class="chip" x="-26" y="-19" width="52" height="38" rx="10"/>
+    <text class="step" y="7">A5</text>
+    <g class="light A5"><rect x="-26" y="-19" width="52" height="38" rx="10"/><text class="step" y="7">A5</text></g>
+  </g>
+    <path d="M544 0h22" stroke="#586b8b" stroke-width="1.8"/>
+    <g transform="translate(592 0)" class="gold">
+    <rect class="chip" x="-26" y="-19" width="52" height="38" rx="10"/>
+    <text class="step" y="7">B4</text>
+    <g class="light B4"><rect x="-26" y="-19" width="52" height="38" rx="10"/><text class="step" y="7">B4</text></g>
+  </g>
+  </g>
+</svg>

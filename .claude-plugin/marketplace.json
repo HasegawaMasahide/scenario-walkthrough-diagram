@@ -1,0 +1,17 @@
+{
+  "name": "hasegawamasahide",
+  "description": "長谷川雅秀が公開しているClaude Code用のスキル / Claude Code skills by Masahide Hasegawa",
+  "owner": { "name": "Masahide Hasegawa", "url": "https://github.com/HasegawaMasahide" },
+  "plugins": [
+    {
+      "name": "scenario-walkthrough-diagram",
+      "source": "./",
+      "description": "Turns state, architecture, and sequence diagrams into one HTML page you step through by scenario, and lists every order of concurrent work to find races. 状態遷移図、構成図、シーケンス図をシナリオごとに再生できるHTMLにする。",
+      "author": { "name": "Masahide Hasegawa" },
+      "homepage": "https://hasegawamasahide.github.io/scenario-walkthrough-diagram/",
+      "repository": "https://github.com/HasegawaMasahide/scenario-walkthrough-diagram",
+      "license": "MIT",
+      "keywords": ["diagram", "architecture", "state-machine", "sequence-diagram", "concurrency", "race-condition", "visualization"]
+    }
+  ]
+}

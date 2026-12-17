@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>walkthrough editor</title>
+<link rel="stylesheet" href="editor.css">
+<style>
+body{display:grid;grid-template-rows:auto minmax(0,1fr);height:100dvh;font-size:15px;line-height:1.7}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:8px 16px;border-bottom:1px solid var(--rule)}
+h1{font-size:15px;margin:0;overflow-wrap:anywhere}#saved{color:var(--sub);font-size:13px;margin-right:auto}#saved.bad{color:var(--danger)}
+#notice{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%;font-size:14px;color:var(--danger)}#notice[hidden]{display:none}#notice span{margin-right:8px}
+.figure{min-height:0}.bar{display:none}
+.figure .split,.figure.editing .split{display:grid;grid-template-columns:var(--left,460px) 9px minmax(0,1fr);gap:0;height:100%;align-items:stretch}
+.figure.editing{width:auto;margin:0}
+.pane{display:flex;flex-direction:column;min-height:0;padding:10px 12px 12px 16px}
+.grip{cursor:col-resize;border:0;border-left:1px solid var(--rule);background:none;padding:0;border-radius:0;touch-action:none}.grip:hover,.grip:focus-visible{border-left:3px solid var(--accent);outline:0}
+.stage{overflow:auto;padding:12px 16px 24px 8px}.stage iframe{max-width:1180px;margin:0 auto}.stage iframe.loading{inset:12px 16px auto 8px}
+.tabs{display:flex;gap:4px;margin-bottom:10px}.tabs button{border-color:transparent;color:var(--sub)}.tabs button[aria-selected=true]{border-color:var(--line);color:var(--ink);font-weight:600}
+.badge{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;background:var(--rule);color:var(--ink);font-size:12px;font-weight:600}.badge.bad{background:var(--danger);color:var(--bg)}
+.pane[data-tab=chat]>:is(.code,.tools,.report),.pane[data-tab=code]>:is(.chat,.report),.pane[data-tab=check]>:is(.chat,.code,.tools){display:none}
+.pane .code{flex:1;height:auto;min-height:0}.pane .report{flex:1;overflow:auto;min-height:0}.pane .report h3{display:none}.ask{margin-top:10px}
+.chat{display:flex;flex-direction:column;flex:1;min-height:0;gap:10px}.log{flex:1;overflow:auto;min-height:0;display:flex;flex-direction:column;gap:14px;overflow-wrap:anywhere;padding-right:4px}
+.user{align-self:flex-end;max-width:88%;padding:6px 12px;border-radius:14px 14px 4px 14px;background:var(--rule);white-space:pre-wrap}
+.agent p{margin:0 0 8px}.agent ul{margin:0 0 8px;padding-left:20px}.agent code{font:13px ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace;background:var(--pane);border:1px solid var(--rule);border-radius:4px;padding:0 4px}
+.did{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;color:var(--sub);font-size:13px}.did button{font-size:13px;padding:1px 10px}.did.bad{color:var(--danger)}.did:empty{display:none}
+.hint{color:var(--sub)}.hint p{margin:0 0 8px}.hint button{display:block;margin:6px 0;text-align:left;color:var(--ink)}
+form{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end;margin:0}form textarea{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 10px;resize:none;min-height:38px;max-height:200px;field-sizing:content}form textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+form button{min-height:38px;background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:600}form button:disabled{background:none;color:var(--sub);border-color:var(--line)}
+@media(max-width:860px){body{height:auto;display:block}.figure .split,.figure.editing .split{display:flex;flex-direction:column;height:auto}.pane{height:62dvh;padding:10px 12px}.grip{display:none}.stage{padding:8px 12px 24px;overflow:visible}.stage iframe.loading{inset:8px 12px auto}}
+</style>
+</head>
+<body>
+<header>
+<h1 id="name"></h1><span id="saved" role="status"></span>
+<button type="button" id="html"></button>
+<button type="button" id="lang"><span lang="ja">日本語</span><span lang="en">English</span></button>
+<div id="notice" role="alert" hidden></div>
+</header>
+<div class="figure" data-model="file"></div>
+<script src="kit.js"></script>
+<script src="editor.js"></script>
+<script src="local.js"></script>
+</body>
+</html>

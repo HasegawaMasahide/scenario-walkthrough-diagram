@@ -1,12 +1,31 @@
-# scenario-walkthrough-diagram
+<p align="center">
+  <a href="https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=en"><picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/hero.png">
+    <img src="docs/hero.svg" width="960" alt="Scenario Walkthrough Diagram. The nine steps of a read (A) and an update (B) play on an architecture diagram with a browser, an API server, Redis, and a DB. After the update, the read writes the old ¥100 to Redis">
+  </picture></a>
+</p>
 
-[日本語](README.md) | English
+<h1 align="center">scenario-walkthrough-diagram</h1>
 
-A skill for Claude Code that turns a state, architecture, or sequence diagram into a single HTML page. You pick a scenario, and the page highlights one step at a time.
+<p align="center">
+  A skill for Claude Code that turns a state, architecture, or sequence diagram into a single HTML page.<br>
+  You pick a scenario, and the page highlights one step at a time.
+</p>
 
-Concurrent work is split into tasks that you advance separately. The skill also runs through every possible order, finds the ones that give a wrong result, and tells you which ranges to make exclusive.
+<p align="center">
+  <a href="https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=en"><b>Try the live demo</b></a> |
+  <a href="https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=en#editor"><b>Write one in your browser</b></a> |
+  <a href="#install"><b>Install</b></a> |
+  <a href="#use"><b>Use</b></a>
+</p>
 
-**[Try the live demo](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=en)** | **[Write one in your browser](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=en#editor)**
+<p align="center"><a href="README.md">日本語</a> | English</p>
+
+---
+
+Concurrent work is split into tasks that you advance separately. The skill also runs through every possible order, finds the ones that give a wrong result, and tells you which ranges to make exclusive. The picture above plays one of the broken orders it found in an example (`examples/price-cache.model.mjs`). The DB has ¥120, but ¥100 stays in Redis.
+
+The generated page looks like this.
 
 ![Replaying a race between a read and an update on the architecture diagram](docs/system.en.png)
 
@@ -16,11 +35,27 @@ The thinking behind it is in [references/concept.en.md](references/concept.en.md
 
 You need Node.js (tested on v22). There are no other dependencies.
 
+You can hand the URL to Claude Code and let it do the rest. The steps it follows are in [AGENTS.md](AGENTS.md).
+
+> Install https://github.com/HasegawaMasahide/scenario-walkthrough-diagram as a skill
+
+To install it yourself, choose one of these.
+
+**As a plugin** (run inside Claude Code 2.1.275 or later)
+
+```
+/plugin install scenario-walkthrough-diagram --marketplace HasegawaMasahide/scenario-walkthrough-diagram
+```
+
+**As a folder of skills**
+
 ```sh
 git clone https://github.com/HasegawaMasahide/scenario-walkthrough-diagram ~/.claude/skills/scenario-walkthrough-diagram
 ```
 
 To use it in one project only, put it under `.claude/skills/` in that project.
+
+The skill follows the [Agent Skills](https://agentskills.io/specification) format, but it has not been tried with agents other than Claude Code.
 
 ## Use
 
@@ -48,6 +83,27 @@ node scripts/walkthrough.mjs build examples/price-cache.model.mjs --lang en
 The [demo page](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=en#editor) is also a live editor. The diagram and the check results follow your changes, and a button replays any order that was found. You can save the model and the finished HTML. A saved model also works with the script.
 
 What you write is not sent to a server. The code runs in a sandboxed frame that cannot reach the demo page.
+
+## Edit on your machine while talking to Claude
+
+You can open a model file on your machine in the browser and edit it there.
+
+```sh
+node scripts/walkthrough.mjs edit order.model.mjs
+```
+
+![Asking Claude for a change from the chat (the conversation is a sample)](docs/local-editor.en.png)
+
+The left side switches between a chat with Claude, the code, and the check results. On the right you can drag nodes and edges.
+Every change goes to the same file, and the diagram and the check results follow right away. You can undo each of Claude's changes.
+If the file does not exist, you start from a small template. Describe the diagram you want in the chat.
+
+The chat uses Claude Code (the `claude` command) on your machine. If you made the diagram in Claude Code, ask it to "open this in the live editor", and the chat continues from that session. The longer that session is, the more each request uses.
+
+- Claude can only write to the model file you opened. It cannot run commands.
+- The code in a model runs only inside the browser sandbox here. `check` and `build`, on the other hand, run the model directly in Node.js. If you do not know where a model came from, look at it here or on the demo page first.
+- The server can only be reached from this computer. Apart from what goes to Claude when you use the chat, your model is not sent anywhere.
+- This has only been tested on Linux with Chromium. There is code for Windows, but it has not been tried yet.
 
 ## Adjust the layout
 
@@ -173,10 +229,12 @@ Switch the language at the top right.
 | Path | Contents |
 |---|---|
 | `SKILL.md` | Instructions for Claude |
+| `AGENTS.md` | For agents: how to install the skill, and the rules for changing this repository |
+| `.claude-plugin/` | Lets Claude Code install the skill as a plugin |
 | `references/concept.en.md` | Why the diagrams work this way |
 | `references/terms.en.md` | Terms |
 | `references/model.d.ts` | Format of a model |
-| `scripts/walkthrough.mjs` | Checks a model and writes the HTML |
+| `scripts/walkthrough.mjs` | Checks a model, writes the HTML, and starts the local live editor |
 | `assets/` | Drawing code and template |
 | `examples/` | Example models |
 | `docs/` | Demo page and live editor (GitHub Pages) |
@@ -185,6 +243,17 @@ Switch the language at the top right.
 ## What it can and cannot tell you
 
 The search covers what you wrote in the model. Whether your code behaves like the model is something to confirm in the code and with tests.
+
+## Where the idea came from, and related work
+
+The idea of playing a diagram by scenario and step came from a post on social media. It is not our invention.
+We have not been able to find the post again, but it was probably by someone trying out [architecture-diagram-skill](https://github.com/konraddzbik/architecture-diagram-skill).
+
+- Tools that play a diagram: [architecture-diagram-skill](https://github.com/konraddzbik/architecture-diagram-skill), [archify](https://github.com/tt-a1i/archify), [prototype in mattpocock/skills](https://github.com/mattpocock/skills/blob/main/docs/engineering/prototype.md), [Flows in IcePanel](https://docs.icepanel.io/features/flows)
+- Tools that search every order: model checkers such as [TLA+](https://lamport.azurewebsites.net/tla/tla.html), and [statechart](https://github.com/cursor/plugins/blob/main/harness/pstack/claude-code/skills/statechart/SKILL.md)
+- Ideas: the [dynamic diagram](https://c4model.com/diagrams/dynamic) of the C4 model, and [Using Claude Code: The unreasonable effectiveness of HTML](https://claude.com/blog/using-claude-code-the-unreasonable-effectiveness-of-html) by Thariq Shihipar
+
+What each one does, and what this skill adds, is in [references/concept.en.md](references/concept.en.md#where-the-idea-came-from-and-related-work).
 
 ## License
 

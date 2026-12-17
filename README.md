@@ -1,13 +1,33 @@
-# scenario-walkthrough-diagram
+<p align="center">
+  <a href="https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=ja"><picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/hero.png">
+    <img src="docs/hero.svg" width="960" alt="Scenario Walkthrough Diagram。ブラウザ、APIサーバー、Redis、DBの構成図の上で、閲覧（A）と更新（B）の9ステップを順に再生している。更新のあとに、閲覧が古い100円をRedisへ書いてしまう">
+  </picture></a>
+</p>
 
-日本語 | [English](README.en.md)
+<h1 align="center">scenario-walkthrough-diagram</h1>
 
-状態遷移図、システム構成図、シーケンス図を、シナリオとステップを選んで該当箇所だけを強調できる1枚のHTMLにする、Claude Code向けのスキルです。
+<p align="center">
+  状態遷移図、システム構成図、シーケンス図を、シナリオとステップを選んで<br>
+  該当箇所だけを強調できる1枚のHTMLにする、Claude Code向けのスキルです。
+</p>
+
+<p align="center">
+  <a href="https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=ja"><b>動くデモを見る</b></a> |
+  <a href="https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=ja#editor"><b>ブラウザで書いてみる</b></a> |
+  <a href="#入れ方"><b>入れ方</b></a> |
+  <a href="#使い方"><b>使い方</b></a>
+</p>
+
+<p align="center">日本語 | <a href="README.en.md">English</a></p>
+
+---
 
 並行する処理はタスクごとに別々に進められます。
 実行順序を全列挙して、結果が壊れる順序と、それを防ぐための排他区間も探します。
+上の図は、例題（`examples/price-cache.model.mjs`）で見つかった、壊れる順序の1つを再生しています。DBは120円なのに、Redisに100円が残ります。
 
-**[動くデモを見る](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=ja)** | **[ブラウザで書いてみる](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=ja#editor)**
+できあがるHTMLは、次のような画面です。
 
 ![構成図で、閲覧と更新の競合を再生しているところ](docs/system.png)
 
@@ -17,11 +37,27 @@
 
 Node.jsが必要です（動作を確かめたのはv22です）。外部パッケージは使いません。
 
+Claude Codeに頼むなら、URLを渡すだけです。手順は [AGENTS.md](AGENTS.md) に書いてあります。
+
+> https://github.com/HasegawaMasahide/scenario-walkthrough-diagram をスキルとして入れて
+
+自分で入れるなら、次のどちらかにします。
+
+**プラグインとして入れる**（Claude Codeの中で実行。2.1.275以降）
+
+```
+/plugin install scenario-walkthrough-diagram --marketplace HasegawaMasahide/scenario-walkthrough-diagram
+```
+
+**スキルのフォルダに置く**
+
 ```sh
 git clone https://github.com/HasegawaMasahide/scenario-walkthrough-diagram ~/.claude/skills/scenario-walkthrough-diagram
 ```
 
 特定のプロジェクトだけで使うなら、プロジェクトの `.claude/skills/` の下に置きます。
+
+[Agent Skills](https://agentskills.io/specification) の形式に沿っていますが、Claude Code以外のエージェントでは試していません。
 
 ## 使い方
 
@@ -52,6 +88,27 @@ node scripts/walkthrough.mjs build examples/price-cache.model.mjs
 書いたモデルと、できあがったHTMLは保存できます。保存したモデルは、そのままスクリプトでも使えます。
 
 書いた内容はサーバーに送られません。コードは、デモページの情報に触れられないサンドボックスの中で動きます。
+
+## 手元で、話しながら直す
+
+手元のモデルのファイルを、ブラウザで開いて直せます。
+
+```sh
+node scripts/walkthrough.mjs edit 注文処理.model.mjs
+```
+
+![会話欄からClaudeに頼み、図が変わったところ（会話は見本）](docs/local-editor.png)
+
+左の欄で、Claudeに言葉で頼む、コードを直す、チェックの結果を見る、を切り替えられます。右の図では、ノードとエッジをドラッグで動かせます。
+どの方法で直しても同じファイルに保存され、図とチェックの結果がすぐ変わります。Claudeの変更は、1回ごとに取り消せます。
+ファイルがなければ、小さなひな形から始まります。作りたい図を、会話欄に書いてください。
+
+会話には、手元のClaude Code（`claude` コマンド）を使います。Claude Codeで図を作った続きなら、「ライブエディターで開いて」と頼むと、それまでの会話を引き継いだ状態で開きます。引き継いだ会話が長いほど、1回の依頼で使う量も増えます。
+
+- Claudeが書き換えられるのは、開いているモデルのファイルだけです。コマンドの実行はできません。
+- モデルのコードは、ブラウザのサンドボックスの中だけで動きます。いっぽう `check` と `build` は、モデルをNode.jsでそのまま実行します。出所の分からないモデルは、先にこの画面かデモページで中を確かめてください。
+- サーバーはこのパソコンの中からだけ開けます。モデルの中身は、会話欄で頼んだときにClaudeへ渡るほかは、外に送られません。
+- 確かめたのはLinuxとChromiumの組み合わせだけです。Windows向けの処理も入れてありますが、まだ試していません。
 
 ## レイアウトを調整する
 
@@ -191,10 +248,12 @@ chapters: [
 | 場所 | 内容 |
 |---|---|
 | `SKILL.md` | Claudeへの手順 |
+| `AGENTS.md` | エージェント向けの、導入の手順とリポジトリを直すときの決まり |
+| `.claude-plugin/` | プラグインとして入れるための定義 |
 | `references/concept.md` | この表現方法の考え方（英語版は `concept.en.md`） |
 | `references/terms.md` | 用語（英語版は `terms.en.md`） |
 | `references/model.d.ts` | モデルの書式 |
-| `scripts/walkthrough.mjs` | チェックとHTMLの書き出し |
+| `scripts/walkthrough.mjs` | チェック、HTMLの書き出し、ローカルのライブエディターの起動 |
 | `assets/` | 描画のプログラムとテンプレート |
 | `examples/` | モデルの例 |
 | `docs/` | デモページとライブエディター（GitHub Pages） |
@@ -204,6 +263,17 @@ chapters: [
 
 順序の全列挙で確かめるのは、モデルに書いた範囲です。
 実装がモデルどおりに動くかどうかは、コードとテストで確かめてください。
+
+## 着想元と先行例
+
+図をシナリオごと、ステップごとに動かす見せ方は、SNSの投稿で知ったもので、作者の発明ではありません。
+投稿そのものは見つけられていませんが、おそらく [architecture-diagram-skill](https://github.com/konraddzbik/architecture-diagram-skill) を試した人のものです。
+
+- 図を動かして見せるもの：[architecture-diagram-skill](https://github.com/konraddzbik/architecture-diagram-skill)、[archify](https://github.com/tt-a1i/archify)、[mattpocock/skillsのprototype](https://github.com/mattpocock/skills/blob/main/docs/engineering/prototype.md)、[IcePanelのFlows](https://docs.icepanel.io/features/flows)
+- 順序を調べ尽くすもの：[TLA+](https://lamport.azurewebsites.net/tla/tla.html)などのモデル検査、[statechart](https://github.com/cursor/plugins/blob/main/harness/pstack/claude-code/skills/statechart/SKILL.md)
+- 考え方：C4モデルの[Dynamic diagram](https://c4model.com/diagrams/dynamic)、Thariq Shihiparの記事「[Using Claude Code: The unreasonable effectiveness of HTML](https://claude.com/blog/using-claude-code-the-unreasonable-effectiveness-of-html)」
+
+それぞれの内容と、このスキルで足した点は [references/concept.md](references/concept.md#着想元と先行例) にあります。
 
 ## ライセンス
 
