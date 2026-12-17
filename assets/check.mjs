@@ -1,7 +1,7 @@
 // モデルの検査。Node.js とブラウザの両方で動く / Checks a model. Runs in Node.js and in browsers
 import { UI } from './i18n.mjs';
 import { MSG } from './messages.mjs';
-import { blockers, box, detail, ends, exclusives, explore, getLang, idOf, inUse, label, labelBox, langsOf, parseRef, playable, replay, route, select, setLang, stepName, suggest, textWidth, toHistory, tr } from './core.mjs';
+import { blockers, box, detail, ends, exclusives, explore, getLang, idOf, inUse, label, labelBox, langsOf, parseDisplay, parseRef, playable, replay, route, select, setLang, stepName, suggest, textWidth, toHistory, tr } from './core.mjs';
 
 const hit = (a, b, pad = 0) => a.x < b.x + b.w + pad && b.x < a.x + a.w + pad && a.y < b.y + b.h + pad && b.y < a.y + a.h + pad;
 
@@ -51,7 +51,7 @@ export function check(model, opt = {}) {
           for (const r of [s.after ?? []].flat()) attempt(() => parseRef(sc, r), e => M.after(ref, e));
         });
       }
-      attempt(() => { exclusives(sc); for (const w of sc.watch ?? []) [w.from, w.to, w.when].forEach(r => parseRef(sc, r)); });
+      attempt(() => { exclusives(sc); parseDisplay(sc, sc.display); for (const w of sc.watch ?? []) [w.from, w.to, w.when].forEach(r => parseRef(sc, r)); });
       for (const n of sc.down ?? []) if (!model.nodes[n]) say(errors, M.downNode(name, n));
     }
   }

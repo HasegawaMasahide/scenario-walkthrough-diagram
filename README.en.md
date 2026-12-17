@@ -49,6 +49,26 @@ The [demo page](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/
 
 What you write is not sent to a server. The code runs in a sandboxed frame that cannot reach the demo page.
 
+## Show steps together
+
+The switch above the diagram changes how much you see. It works in architecture, state, and sequence diagrams.
+
+| Show | You see | Good for |
+|---|---|---|
+| Step by step | The current step | Following what happens in order |
+| All | Every step of the scenario | Seeing the whole flow, printing, or taking a screenshot |
+| Selected | The steps you pick in the list | Explaining how separate steps relate in one picture |
+
+With All and Selected, each arrow carries a number such as `A3`. Where the text would overlap a box, only the number is shown, and the list below has the content. Values inside boxes become the change made by the steps shown, such as `¥100 → ¥120`. Values and texts depend on the order of execution, so the order you advanced in Step by step is used, and the remaining steps are added from the first flow.
+
+To open a scenario this way, set `display` on it or use the URL.
+
+```js
+display: ['A3-A4', 'B2'], // or 'all'
+```
+
+In a URL, write `?display=all` or `?display=A3-A4,B2`.
+
 ## Roles inside the boxes
 
 With `sub` and `roles`, a box always lists details such as the number of servers, the middleware, and what the server does. A role is highlighted from the moment it is called until it responds. Before the first step nothing is faded, so the page also reads as an ordinary architecture diagram.

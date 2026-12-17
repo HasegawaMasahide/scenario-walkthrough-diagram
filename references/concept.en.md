@@ -35,9 +35,20 @@ Unrelated parts stay visible so that the reader keeps a sense of place. If they 
 
 ## What goes inside the diagram
 
-The content of the current step (the event of a transition, or the content of a message) goes next to the highlighted arrow. In a table outside the diagram, it would send the reader's eyes back and forth. Only the current one is shown, because a request and its response often use the same arrow.
+The content of the current step (the event of a transition, or the content of a message) goes next to the highlighted arrow. In a table outside the diagram, it would send the reader's eyes back and forth. When you move step by step, only the current one is shown, because a request and its response often use the same arrow.
 
 Conditions, points to look at, and elapsed time go outside the diagram. Values that belong to a node, such as a row in the DB or the number of queued jobs, go inside that node and change with the steps.
+
+## Showing steps together
+
+Moving one step at a time is good for following what happens. The price is that the reader has to remember how distant steps relate. So there are also views that overlay several steps.
+
+- **All**: every step of the scenario. Use it to see the whole flow, or for paper and images.
+- **Selected**: only the steps you pick. Use it to explain a relation between separate steps in one picture, such as another write that slips in between a read and a write.
+
+Once steps are overlaid, there is no current position. Instead, each arrow carries a number and its content, and the values inside boxes show a change such as `¥100 → ¥120`. Values depend on the order of execution, so the page always states which order it used.
+
+The more steps you overlay, the closer the picture gets to a static diagram, and the harder it is to read. A good sequence is to look at everything first, then pick the steps that matter, and finally go through them one at a time.
 
 ## Concurrent flows
 

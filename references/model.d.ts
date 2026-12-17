@@ -135,6 +135,11 @@ export interface Scenario<State = any> {
   participants?: (string | { node: string; flow?: string; label?: Text })[];
   /** 開いたときの位置。例：'A1 A2 B1' / Where the scenario opens */
   startAt?: string;
+  /**
+   * 開いたときの表示。'step'：ステップごと（既定）。'all'：全ステップを重ねる。['A3-A4', 'B2']：選んだステップを重ねる
+   * How the scenario opens: one step at a time (default), all steps together, or the listed steps together
+   */
+  display?: 'step' | 'all' | string[];
   /** 特定の順序へ飛ぶボタン / Buttons that jump to an order */
   presets?: { name: Text; order: string }[];
 }

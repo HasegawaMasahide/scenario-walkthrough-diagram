@@ -129,13 +129,13 @@ class Figure {
     const w = e.data?.walkthrough; if (!w) return;
     if (this.next && e.source === this.next.contentWindow) { this.frame.remove(); this.frame = this.next; this.next = null; this.frame.classList.remove('loading'); }
     if (e.source !== this.frame?.contentWindow) return;
-    this.frame.style.height = w.height + 2 + 'px'; this.at = { scenario: w.scenario, order: w.order, view: w.view };
+    this.frame.style.height = w.height + 2 + 'px'; this.at = { scenario: w.scenario, order: w.order, view: w.view, display: w.display };
   }
   tell(r) {
     const t = this.t, num = n => n.toLocaleString('en-US'), list = (cls, items) => items?.length ? make('ul', { className: cls }, ...items.map(x => make('li', {}, x))) : null;
     this.mark.hidden = !r.line; if (r.line) this.mark.style.top = `calc(${r.line - 1} * var(--lh) + 10px)`;
     const blocks = (r.errors.length ? [] : r.scenarios.map((s, i) => [s, i]).filter(([, i]) => r.shown.includes(i))).map(([s, i]) => s.multi && make('section', {}, make('h4', {}, s.name), make('p', {}, t.count(num(s.total), num(s.bad))),
-      make('ul', { className: 'outcomes' }, ...s.outcomes.map(o => make('li', { className: o.bad ? 'bad' : '' }, make('span', {}, `${o.bad ? '×' : '○'} ${o.text}（${t.times(num(o.count))}）`), make('button', { type: 'button', title: o.order, onclick: () => { this.at = { ...this.at, scenario: i, order: o.order }; this.render(); } }, t.play)))),
+      make('ul', { className: 'outcomes' }, ...s.outcomes.map(o => make('li', { className: o.bad ? 'bad' : '' }, make('span', {}, `${o.bad ? '×' : '○'} ${o.text}（${t.times(num(o.count))}）`), make('button', { type: 'button', title: o.order, onclick: () => { this.at = { ...this.at, scenario: i, order: o.order, display: this.at?.scenario === i ? this.at.display : 'step' }; this.render(); } }, t.play)))),
       s.fix && make('p', {}, s.fix.length ? t.fix + s.fix.map(p => p.join(t.join)).join(t.or) : t.noFix))).filter(Boolean);
     this.report.replaceChildren(...[make('h3', {}, t.result), list('errors', r.errors.map((m, i) => r.line && !i ? make('button', { type: 'button', className: 'jump', onclick: () => this.jump(r.line) }, m) : m)), r.errors.length && this.good ? make('p', { className: 'sub' }, t.stale) : null, list('warns', r.warns), !r.errors.length && !r.warns.length ? make('p', { className: 'sub' }, t.clean) : null, ...blocks].filter(Boolean));
   }

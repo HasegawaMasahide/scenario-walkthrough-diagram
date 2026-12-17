@@ -75,12 +75,14 @@ export function playable(sc, history) {
   const c = sc.flows.map(() => 0), stop = history.findIndex(f => f < 0 || !sc.flows[f].steps[c[f]] || blockers(sc, c, f).length > 0 || (c[f]++, false));
   return stop < 0 ? history : history.slice(0, stop);
 }
-/** 進められる流れから順に、最後まで進めた記録。文言の長さを見積もるのに使う */
-export function sampleRun(sc) {
-  const h = [], c = sc.flows.map(() => 0);
+/** 途中までの順序に、進められる流れから順に補って、最後まで進める。待ち合わせで止まるときは、そこまで */
+export function complete(sc, history) {
+  const h = [...history], c = sc.flows.map((_, i) => h.filter(f => f === i).length);
   for (let f; (f = sc.flows.findIndex((x, i) => x.steps[c[i]] && !blockers(sc, c, i).length)) >= 0; c[f]++) h.push(f);
-  return replay(sc, h).log;
+  return h;
 }
+/** 最後まで進めた記録。文言の長さを見積もるのに使う */
+export const sampleRun = sc => replay(sc, complete(sc, [])).log;
 export const toHistory = (sc, order) => order.trim().split(/[\s→,]+/).filter(Boolean).map(r => r.replace(/\d+$/, '')).map(id => sc.flows.findIndex(f => f.id === id));
 export const label = (sc, history) => { const c = {}; return history.map(f => { const id = sc.flows[f].id; return id + (c[id] = (c[id] ?? 0) + 1); }).join(' → '); };
 export const ends = (model, step) => { const e = model.edges[step.edge]; return step.back ? [e.to, e.from] : [e.from, e.to]; };
@@ -99,6 +101,32 @@ export function inUse(model, sc, { log, counts, state }) {
   return out;
 }
 
+/** ステップの呼び名。流れが1本なら番号だけ */
+export const refOf = (sc, f, i) => (sc.flows.length > 1 ? sc.flows[f].id : '') + (i + 1);
+/** 表示の指定を読む。'step'、'all'、または ['A3-A4', 'B2'] のような一覧（文字列なら , で区切る） */
+export function parseDisplay(sc, spec) {
+  const list = (Array.isArray(spec) ? spec : String(spec ?? 'step').split(',')).map(s => s.trim()).filter(Boolean);
+  if (list.length === 1 && ['step', 'all', 'pick'].includes(list[0])) return { mode: list[0], picks: new Set() };
+  return { mode: 'pick', picks: new Set(list.flatMap(s => {
+    const [a, b = a] = s.split('-').map(r => parseRef(sc, r.trim()));
+    if (a.flow !== b.flow || a.step > b.step) throw new Error(ui('noStep', tr(sc.name), s));
+    return Array.from({ length: b.step - a.step + 1 }, (_, k) => `${a.flow}:${a.step + k}`);
+  })) };
+}
+/** 重ねて表示する材料を集める。picked は「流れ:ステップ」の集まりで、省くと全部。値は、表示するステップが変えた前後を並べる */
+export function overlay(model, sc, history, picked) {
+  const items = [], chain = {}, roles = {}, at = state => Object.fromEntries(Object.entries(sc.show?.(state) ?? {}).map(([k, v]) => [k, tr(v) ?? '']));
+  let { state } = replay(sc, []);
+  history.forEach((_, k) => {
+    const now = replay(sc, history.slice(0, k + 1)), l = now.log[k];
+    if (picked && !picked.has(`${l.f}:${l.i}`)) return;
+    const a = at(replay(sc, history.slice(0, k)).state), b = at(now.state); state = now.state; items.push({ ...l, k, ref: refOf(sc, l.f, l.i) });
+    for (const n of new Set([...Object.keys(a), ...Object.keys(b)])) if (a[n] !== b[n]) { const c = chain[n] ??= []; if (c.at(-1) !== a[n]) c.push(a[n]); c.push(b[n]); }
+    for (const n of ends(model, l.step)) { const r = roleAt(model, sc.flows[l.f], l.step, n, now.state); if (r) { const u = roles[`${n} ${r}`] ??= []; if (!u.includes(l.f)) u.push(l.f); } }
+  });
+  const values = at(state); for (const n in values) values[n] = [values[n]]; for (const n in chain) values[n] = chain[n].filter(Boolean);
+  return { items, values, roles, state };
+}
 /** 全順序を数える。同じ状態は1度だけ調べるので、通り数が多くても速い */
 export function explore(sc, excl = exclusives(sc), limit = 200000) {
   const memo = new Map(), texts = new Map(); let visited = 0;
@@ -173,9 +201,33 @@ export function route(model, key, i = null, n = 1) {
   const [dx, dy] = e.labelShift ?? [0, 0];
   const at = s.h ? { x: (u[0] + v[0]) / 2 + dx, y: u[1] + (below ? 19 + lv * 17 : -9 - lv * 17) + dy, anchor: 'middle' }
     : { x: u[0] + (below ? 10 : -10) + dx, y: (u[1] + v[1]) / 2 + 5 + lv * 17 + dy, anchor: below ? 'start' : 'end' };
-  return { d: 'M' + pts.map(q => q.map(x => Math.round(x * 10) / 10).join(' ')).join('L'), pts, label: at };
+  return { d: 'M' + pts.map(q => q.map(x => Math.round(x * 10) / 10).join(' ')).join('L'), pts, label: at, line: { h: s.h, at: s.h ? u[1] : u[0], mid: s.h ? (u[0] + v[0]) / 2 + dx : (u[1] + v[1]) / 2 + 5 + dy }, below };
 }
 export const labelBox = (at, text) => { const w = textWidth(text); return { x: at.anchor === 'middle' ? at.x - w / 2 : at.anchor === 'end' ? at.x - w : at.x, y: at.y - 12, w, h: 15 }; };
+
+/** 重ねて表示するときの文言。線ごと、側ごとに積み、箱や線や枠の外に当たるときは番号だけにする */
+export function bundle(model, sc, items, frame) {
+  const n = sc.flows.length, groups = new Map(), solid = Object.values(model.nodes).map(box), placed = [];
+  const hits = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  const wires = Object.keys(model.edges).map(k => [k, route(model, k).pts.slice(1).map((q, i, all) => { const p = route(model, k).pts[i]; return { x: Math.min(p[0], q[0]), y: Math.min(p[1], q[1]), w: Math.abs(p[0] - q[0]), h: Math.abs(p[1] - q[1]) }; })]);
+  for (const it of items) {
+    const r = route(model, it.step.edge, it.f, n), key = `${it.step.edge} ${r.below}`;
+    if (!groups.has(key)) groups.set(key, { edge: it.step.edge, below: r.below, h: r.line.h, mid: r.line.mid, rows: [] });
+    groups.get(key).rows.push(it);
+  }
+  return [...groups.values()].map(g => {
+    const at = items.filter(i => i.step.edge === g.edge).map(i => route(model, g.edge, i.f, n).line.at), [dx, dy] = model.edges[g.edge].labelShift ?? [0, 0];
+    const lay = texts => texts.map((t, k) => g.h
+      ? { x: g.mid, y: (g.below ? Math.max(...at) + 19 + k * 17 : Math.min(...at) - 9 - (texts.length - 1 - k) * 17) + dy, anchor: 'middle', ...t }
+      : { x: (g.below ? Math.max(...at) + 10 : Math.min(...at) - 10) + dx, y: g.mid + (k - (texts.length - 1) / 2) * 17, anchor: g.below ? 'start' : 'end', ...t });
+    const full = lay(g.rows.map(i => ({ text: `${i.ref} ${i.text}`, f: i.f, fail: i.step.fail }))), rects = full.map(l => labelBox(l, l.text));
+    const bad = rects.some(b => b.x < frame.x || b.y < frame.y || b.x + b.w > frame.x + frame.w || b.y + b.h > frame.y + frame.h || [...solid, ...placed].some(o => hits(b, o)) || wires.some(([k, segs]) => k !== g.edge && segs.some(o => hits(b, o))));
+    // 番号だけにするときも、流れごとに色を分ける
+    const rows = bad ? lay([...new Set(g.rows.map(i => i.f))].map(f => ({ text: g.rows.filter(i => i.f === f).map(i => i.ref).join(', '), f, fail: g.rows.some(i => i.f === f && i.step.fail) }))) : full;
+    placed.push(...rows.map(l => labelBox(l, l.text)));
+    return { edge: g.edge, compact: bad, rows };
+  });
+}
 
 /** シーケンス図の列。指定がなければ、流れの出現順に並べる */
 export function participants(model, sc) {
