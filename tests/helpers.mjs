@@ -47,7 +47,12 @@ export function command(dir, script) {
 }
 
 /** ライブエディターを起動し、画面の代わりに通信する */
-export async function editor(t, model, args = [], { answer = 'OK', cwd = dirname(model) } = {}) {
+export async function editor(
+  t,
+  model,
+  args = [],
+  { answer = { text: 'OK', errors: false }, cwd = dirname(model) } = {},
+) {
   const child = spawn(
     process.execPath,
     [join(root, 'scripts', 'walkthrough.mjs'), 'edit', model, '--no-open', '--lang', 'ja', ...args],
@@ -87,7 +92,8 @@ export async function editor(t, model, args = [], { answer = 'OK', cwd = dirname
       for (const line of lines.filter(Boolean)) {
         const m = JSON.parse(line);
         heard.push(m);
-        if (m.type === 'check') call('POST', 'checked', { id: m.id, text: answer });
+        if (m.type === 'check')
+          call('POST', 'checked', { id: m.id, ...(typeof answer === 'function' ? answer(m.src) : answer) });
       }
     }
   })().catch(() => {});

@@ -1,6 +1,6 @@
 {
   "name": "hasegawamasahide",
-  "description": "長谷川雅秀が公開しているClaude Code用のスキル / Claude Code skills by Masahide Hasegawa",
+  "description": "長谷川雅秀が公開しているスキル / Agent skills by Masahide Hasegawa",
   "owner": { "name": "Masahide Hasegawa", "url": "https://github.com/HasegawaMasahide" },
   "plugins": [
     {

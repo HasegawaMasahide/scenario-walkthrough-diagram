@@ -8,7 +8,7 @@
 <h1 align="center">scenario-walkthrough-diagram</h1>
 
 <p align="center">
-  A skill for Claude Code that turns a state, architecture, or sequence diagram into a single HTML page.<br>
+  A skill for AI agents that turns a state, architecture, or sequence diagram into a single HTML page.<br>
   You pick a scenario, and the page highlights one step at a time.
 </p>
 
@@ -35,37 +35,43 @@ The thinking behind it is in [references/concept.en.md](references/concept.en.md
 
 You need Node.js (tested on v22). There are no other dependencies.
 
-You can hand the URL to Claude Code and let it do the rest. The steps it follows are in [AGENTS.md](AGENTS.md).
+The skill follows the [Agent Skills](https://agentskills.io/specification) format, so it works with Claude Code, Codex, Gemini CLI, GitHub Copilot, Cursor, OpenCode, and others.
+You can hand the URL to your agent and let it do the rest. The steps it follows are in [AGENTS.md](AGENTS.md).
 
 > Install https://github.com/HasegawaMasahide/scenario-walkthrough-diagram as a skill
 
-To install it yourself, choose one of these.
+To install it yourself, pick the part for your agent.
 
-**As a plugin** (run inside Claude Code 2.1.275 or later)
+**Codex, Gemini CLI, GitHub Copilot, Cursor, and OpenCode**
+
+They all read skills from `~/.agents/skills/`, so one copy serves them all.
+
+```sh
+git clone https://github.com/HasegawaMasahide/scenario-walkthrough-diagram ~/.agents/skills/scenario-walkthrough-diagram
+```
+
+**Claude Code**
+
+Run this inside Claude Code (2.1.275 or later).
 
 ```
 /plugin install scenario-walkthrough-diagram --marketplace HasegawaMasahide/scenario-walkthrough-diagram
 ```
 
-**As a folder of skills**
+A `git clone` into `~/.claude/skills/scenario-walkthrough-diagram` works too, without the plugin.
 
-```sh
-git clone https://github.com/HasegawaMasahide/scenario-walkthrough-diagram ~/.claude/skills/scenario-walkthrough-diagram
-```
-
-To use it in one project only, put it under `.claude/skills/` in that project.
-
-The skill follows the [Agent Skills](https://agentskills.io/specification) format, but it has not been tried with agents other than Claude Code.
+To use it in one project only, put it under `.agents/skills/` in that project (`.claude/skills/` for Claude Code).
+For Cursor, this follows its documentation and has not been tried. The others were seen to find the skill.
 
 ## Use
 
-Tell Claude Code what you want to see.
+Tell your agent what you want to see.
 
 > Draw a state diagram of our order process. I want to see payment retries and cancelling at the retry limit.
 
 > Show me whether the cache can stay stale when a price update overlaps with a page view.
 
-Claude writes a model (the nodes, edges, and scenarios as data). The bundled script checks it and writes the HTML. To run it yourself:
+The agent writes a model (the nodes, edges, and scenarios as data). The bundled script checks it and writes the HTML. To run it yourself:
 
 ```sh
 node scripts/walkthrough.mjs build examples/price-cache.model.mjs --lang en
@@ -84,7 +90,7 @@ The [demo page](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/
 
 What you write is not sent to a server. The code runs in a sandboxed frame that cannot reach the demo page.
 
-## Edit on your machine while talking to Claude
+## Edit on your machine while talking to your agent
 
 You can open a model file on your machine in the browser and edit it there.
 
@@ -92,18 +98,25 @@ You can open a model file on your machine in the browser and edit it there.
 node scripts/walkthrough.mjs edit order.model.mjs
 ```
 
-![Asking Claude for a change from the chat (the conversation is a sample)](docs/local-editor.en.png)
+![Asking the agent for a change from the chat (the conversation is a sample)](docs/local-editor.en.png)
 
-The left side switches between a chat with Claude, the code, and the check results. On the right you can drag nodes and edges.
-Every change goes to the same file, and the diagram and the check results follow right away. You can undo each of Claude's changes.
+The left side switches between a chat with your agent, the code, and the check results. On the right you can drag nodes and edges.
+Every change goes to the same file, and the diagram and the check results follow right away. You can undo each of the agent's changes.
 If the file does not exist, you start from a small template. Describe the diagram you want in the chat.
 
-The chat uses Claude Code (the `claude` command) on your machine. If you made the diagram in Claude Code, ask it to "open this in the live editor", and the chat continues from that session. The longer that session is, the more each request uses.
+The chat uses an agent installed on your machine. Choose it with `--agent`.
 
-- Claude can only write to the model file you opened. It cannot run commands.
+```sh
+node scripts/walkthrough.mjs edit order.model.mjs --agent gemini
+```
+
+The names are `claude`, `codex`, `gemini`, `copilot`, `cursor`, and `opencode`. Any other agent that speaks the [Agent Client Protocol](https://agentclientprotocol.com/) works too if you give the command that starts it.
+What each one needs, the versions that were checked, and how their permissions differ are in [references/guide.en.md](references/guide.en.md#agents-for-the-chat).
+
+- The agent can only write to the model file you opened. Writing to other files and running commands that change files are refused. Actions that an agent takes without asking cannot be stopped ([details](references/guide.en.md#agents-for-the-chat)).
 - The code in a model runs only inside the browser sandbox here. `check` and `build`, on the other hand, run the model directly in Node.js. If you do not know where a model came from, look at it here or on the demo page first.
-- The server can only be reached from this computer. Apart from what goes to Claude when you use the chat, your model is not sent anywhere.
-- This has only been tested on Linux with Chromium. There is code for Windows, but it has not been tried yet.
+- The server can only be reached from this computer. Apart from what goes to the agent when you use the chat, your model is not sent anywhere.
+- The page has only been checked on Linux with Chromium. Automated tests cover the server on Windows and macOS as well.
 
 ## What the diagrams can do
 
@@ -130,7 +143,7 @@ Switch the language at the top right.
 
 | Path | Contents |
 |---|---|
-| `SKILL.md` | Instructions for Claude |
+| `SKILL.md` | Instructions for the agent |
 | `AGENTS.md` | For agents: how to install the skill, and the rules for changing this repository |
 | `.claude-plugin/` | Lets Claude Code install the skill as a plugin |
 | `references/concept.en.md` | Why the diagrams work this way |

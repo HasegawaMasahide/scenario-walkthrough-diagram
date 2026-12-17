@@ -19,11 +19,13 @@ const SAY = {
     send: '送る',
     stop: '止める',
     place: '図について頼む、聞く',
-    placeBusy: 'Claudeが作業している間は送れない',
+    placeTo: a => `${a} に頼む、聞く`,
+    placeBusy: a => `${a} が作業している間は送れない`,
     name: 'メッセージ',
     size: '会話欄と図の幅を変える',
-    none: 'claude コマンドが見つからないので、会話は使えません。コードの編集とチェックはできます。',
-    hint: '作りたい図や、直したいところを書いてください。Claudeがモデルのファイルを書き換えると、右の図が変わります。',
+    none: c => `会話に使えるエージェントが見つかりません（${c}）。コードの編集とチェックはできます。`,
+    hint: a =>
+      `作りたい図や、直したいところを書いてください。${a} がモデルのファイルを書き換えると、右の図が変わります。`,
     resumed: 'これまでの会話を引き継いでいます。',
     tries: [
       '注文処理の状態遷移図に作り替えて。決済の再試行と、上限でのキャンセルを見たい',
@@ -40,11 +42,11 @@ const SAY = {
     undone: '取り消した',
     stopped: '途中で止めた',
     failed: '失敗した: ',
-    login: '端末で claude を開いて /login を実行し、もう一度送る',
+    login: c => `端末で ${c} を開いてログインし、もう一度送る`,
     denied: n => `許可されていない操作を断った（${n}）`,
-    fix: 'Claudeに直してもらう',
+    fix: a => `${a} に直してもらう`,
     fixText: 'チェックに出ているエラーを直して',
-    busyNote: 'Claudeが作業中。終わるまでコードは変えられない',
+    busyNote: a => `${a} が作業中。終わるまでコードは変えられない`,
     view: (s, v, o) => `表示中 / On screen: シナリオ「${s}」、${v}、進んだ順序 ${o || 'なし'}`,
     result: 'チェック結果 / Check results',
   },
@@ -66,11 +68,13 @@ const SAY = {
     send: 'Send',
     stop: 'Stop',
     place: 'Ask for a change, or ask about the diagram',
-    placeBusy: 'Claude is working. Wait to send the next message',
+    placeTo: a => `Ask ${a}`,
+    placeBusy: a => `${a} is working. Wait to send the next message`,
     name: 'Message',
     size: 'Resize the chat and the diagram',
-    none: 'The claude command was not found, so the chat is off. You can still edit the code and check it.',
-    hint: 'Describe the diagram you want, or what to change. When Claude edits the model file, the diagram on the right follows.',
+    none: c => `No agent was found for the chat (${c}). You can still edit the code and check it.`,
+    hint: a =>
+      `Describe the diagram you want, or what to change. When ${a} edits the model file, the diagram on the right follows.`,
     resumed: 'This continues your earlier session.',
     tries: [
       'Turn this into a state diagram for order processing, with payment retries and a cancel at the limit',
@@ -87,11 +91,11 @@ const SAY = {
     undone: 'Undone',
     stopped: 'Stopped',
     failed: 'Failed: ',
-    login: 'Open claude in a terminal, run /login, then send again',
+    login: c => `Open ${c} in a terminal, sign in, then send again`,
     denied: n => `Refused an action that is not allowed (${n})`,
-    fix: 'Ask Claude to fix this',
+    fix: a => `Ask ${a} to fix this`,
     fixText: 'Fix the errors shown by the check',
-    busyNote: 'Claude is working. The code is locked until it finishes',
+    busyNote: a => `${a} is working. The code is locked until it finishes`,
     view: (s, v, o) => `On screen: scenario "${s}", ${v}, order so far ${o || 'none'}`,
     result: 'Check results',
   },
@@ -124,6 +128,8 @@ let lang = 'ja',
   file,
   busy = false,
   agent = null,
+  missing = [],
+  login = '',
   resumed = false,
   online = true,
   stray = false;
@@ -339,7 +345,7 @@ class LocalFigure extends Figure {
               this.chat.send(s.fixText);
             },
           },
-          s.fix,
+          s.fix(agent),
         ),
       );
   }
@@ -353,7 +359,7 @@ class LocalFigure extends Figure {
     ['chat', 'codeTab', 'check'].forEach((k, i) =>
       this.tabs.children[i].replaceChildren(s[k], ...(i === 2 ? [this.badge] : [])),
     );
-    this.locked.textContent = s.busyNote;
+    this.locked.textContent = s.busyNote(agent ?? '');
     this.chat.words();
   }
   lock(on) {
@@ -508,7 +514,7 @@ class Chat {
       { className: 'hint' },
       ...(agent
         ? [
-            make('p', {}, s.hint),
+            make('p', {}, s.hint(agent)),
             resumed ? make('p', {}, s.resumed) : null,
             ...s.tries.map(t =>
               make(
@@ -525,7 +531,7 @@ class Chat {
               ),
             ),
           ]
-        : [make('p', {}, s.none)]),
+        : [make('p', {}, s.none(missing.join(', ')))]),
     );
   }
   item(e) {
@@ -550,7 +556,7 @@ class Chat {
       did.classList.add('bad');
       did.append(
         s.failed + (e.error ?? ''),
-        ...(/log ?in|auth/i.test(e.error ?? '') ? [make('span', {}, s.login)] : []),
+        ...(/log ?in|auth/i.test(e.error ?? '') ? [make('span', {}, s.login(login))] : []),
       );
     }
     if (e.denied?.length)
@@ -594,7 +600,7 @@ class Chat {
   }
   words() {
     const s = say();
-    this.input.placeholder = busy ? s.placeBusy : s.place;
+    this.input.placeholder = busy ? s.placeBusy(agent) : agent ? s.placeTo(agent) : s.place;
     this.input.setAttribute('aria-label', s.name);
     this.input.disabled = !agent;
     this.button.textContent = busy ? s.stop : s.send;
@@ -637,6 +643,8 @@ $('html').onclick = async () => {
 const hear = {
   hello(m) {
     agent = m.agent;
+    missing = m.missing;
+    login = m.login;
     resumed = m.resumed;
     online = true;
     if (!figure) {
@@ -656,11 +664,10 @@ const hear = {
   chat: m => figure.chat.put(m.entry),
   delta: m => figure.chat.add(m.id, m.text),
   busy: m => work(m.busy),
-  check: async m =>
-    call('POST', 'checked', {
-      id: m.id,
-      text: figure.digest(await examine('agent', m.src, { lang, pick: {} }, figure.t)),
-    }),
+  async check(m) {
+    const r = await examine('agent', m.src, { lang, pick: {} }, figure.t);
+    call('POST', 'checked', { id: m.id, text: figure.digest(r), errors: r.errors.length > 0 });
+  },
 };
 async function listen() {
   try {

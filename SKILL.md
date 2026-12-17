@@ -2,7 +2,7 @@
 name: scenario-walkthrough-diagram
 description: 状態遷移図、システム構成図、シーケンス図を、シナリオとステップを選んで該当箇所だけを強調できる1枚のHTMLにする。並行する処理はタスクごとに別々に進められ、待ち合わせの抜けと、結果が壊れる実行順序を全列挙で見つける。「状態遷移図を描いて」「構成図で処理の流れを見せて」「シーケンス図にして」「この仕様やコードの動きを図で説明して」「同じ構成図を章ごとに違うシナリオで見せたい」「キャッシュ、キュー、排他、競合(race condition)、再試行、障害時の動きをレビューしたい」と言われたときに使う。HTMLや操作できる図と指定されていなくても、経路が2つ以上ある動きを説明するなら使う。1枚の静止画、経路が1本の手順、組織図、ER図、数値のグラフには使わない。Also use it for requests in English. Turns a state, architecture, or sequence diagram into one HTML page that highlights each step of a chosen scenario, and lists every order of concurrent tasks to find races and missing waits. Typical requests are "draw a state diagram", "show how this system works", "sequence diagram", "what if Redis goes down", "is there a race condition here".
 license: MIT
-compatibility: Requires Node.js (tested on v22). No other packages or network access needed.
+compatibility: Works with any agent that supports Agent Skills. Requires Node.js (tested on v22). No other packages or network access needed.
 ---
 
 # シナリオ駆動ウォークスルー図
@@ -119,11 +119,15 @@ node <このスキルの場所>/scripts/walkthrough.mjs build <題材>.model.mjs
 図を見ながら、ノードをドラッグする、コードを直す、会話欄から言葉で頼む、の3つができ、どれもモデルのファイルに保存される。
 
 ```
-node <このスキルの場所>/scripts/walkthrough.mjs edit <題材>.model.mjs --session "${CLAUDE_SESSION_ID}"
+# Claude Code
+node <このスキルの場所>/scripts/walkthrough.mjs edit <題材>.model.mjs --agent claude --session "${CLAUDE_SESSION_ID}"
+# ほかのエージェント。自分に当たる名前を codex、gemini、copilot、cursor、opencode から選ぶ
+node <このスキルの場所>/scripts/walkthrough.mjs edit <題材>.model.mjs --agent <名前>
 ```
 
 終わるまで動き続けるので、バックグラウンドで実行し、出力に出るURLを相手に伝える。ブラウザは自動で開く。画面を閉じて30分たつと、自分で終わる。
-`--session` を付けると、会話欄のClaudeが、ここまでに読んだ仕様やコードを引き継ぐ。今の会話には影響しない。
+`--session` を付けると、会話欄のClaude Codeが、ここまでに読んだ仕様やコードを引き継ぐ。今の会話には影響しない。ほかのエージェントでは新しい会話で始まるので、必要な仕様やコードの場所を会話欄で伝えるよう、相手に案内する。
+名前の一覧にないとき、コマンドが見つからないときは `references/guide.md` の「会話に使うエージェント」を読む。
 エディターを開いている間と閉じたあとは、ファイルが変わっているものとして、モデルを書き換える前に必ず読み直す。
 クラウドの環境など、相手のブラウザから届かない場所では使えない。次の方法にする。
 

@@ -17,7 +17,7 @@ Press Adjust layout at the bottom right of the diagram to drag nodes and edges. 
 
 Closing the page discards the changes. To keep them, do one of these.
 
-- Press Copy changes, then give the text to Claude or copy the values into the model
+- Press Copy changes, then give the text to your agent or copy the values into the model
 - Press Save HTML to get a page with the new layout
 
 On the demo page, moving things also updates the code of the model.
@@ -107,8 +107,40 @@ chapters: [
 
 The checks always cover the whole model. Scenarios you leave out are still in the source of the HTML, so use a separate model for anything you must not share.
 
+## Agents for the chat
+
+`--agent` picks the agent that `edit` calls from the chat. Without it, the first one found in the order of this table is used.
+Sign in to the agent in a terminal first.
+
+| `--agent` | Agent | Command it uses | Version checked |
+|---|---|---|---|
+| `claude` | Claude Code | `claude` | 2.1.351 |
+| `codex` | Codex | `codex-acp`, from `npm install -g @agentclientprotocol/codex-acp` | 2.16.1 (Codex 0.178.0) |
+| `gemini` | Gemini CLI | `gemini` | 0.74.0 |
+| `copilot` | GitHub Copilot CLI | `copilot` | 1.0.128 |
+| `cursor` | Cursor CLI | `cursor-agent` or `agent` | Not tried. Follows its documentation |
+| `opencode` | OpenCode | `opencode` | 1.19.6 |
+
+These were checked on Linux on December 17, 2026. The real commands were connected to a server that returns fixed answers in place of an AI, to see edits, refusals, error fixes, and a continued conversation. Conversations with a real AI have not been tried yet.
+
+Any other agent that speaks the [Agent Client Protocol](https://agentclientprotocol.com/) (ACP) works if you give the command that starts it, for example `--agent "goose acp"`.
+If the command is not on your PATH, give its location with `--command`, for example `--agent gemini --command /opt/gemini/bin/gemini`.
+
+**Limits on writing**: the only file an agent may change is the model you opened. When an agent asks for permission, the server answers by this rule.
+Some agents act without asking, so `claude`, `codex`, `gemini`, `copilot`, and `opencode` are started with settings that make them ask or refuse. `cursor` and agents you start with your own command are not.
+Actions that an agent takes without asking cannot be stopped. That can include anything you once allowed with "don't ask again".
+
+**Reading**: an agent can read the folder you started in, the folder of the model, and the folder of this skill. Two of them can read more.
+
+- `codex`: it reads by running commands in a sandbox that cannot write, so it can read other files on this computer too
+- `copilot`: it can also read the temporary folder of the system
+
+**Check results**: Claude Code gets the results after every edit. Other agents are asked to fix any errors left when they finish, up to twice, automatically. This uses more of your allowance.
+
+**Continuing a session**: if you made the diagram in Claude Code, ask it to "open this in the live editor", and the chat continues from that session. The longer that session is, the more each request uses. With other agents, the chat starts fresh.
+
 ## Languages
 
 Diagrams can be in Japanese, English, or both. With `langs: ['ja', 'en']` in the model, the page shows a language switch. It opens in the language of the browser, and `?lang=en` at the end of the URL sets it explicitly. Use `--lang ja` or `--lang en` for the output of the checker.
 
-`SKILL.md` is written in Japanese with a short English section. Claude follows it and answers in your language.
+`SKILL.md` is written in Japanese with a short English section. The agent follows it and answers in your language.

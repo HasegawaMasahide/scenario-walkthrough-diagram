@@ -11,12 +11,15 @@ const USAGE = `使い方 / Usage:
   node walkthrough.mjs check <model.mjs> [--lang ja|en]
   node walkthrough.mjs build <model.mjs> [output.html] [--only id,id] [--lang ja|en]
   node walkthrough.mjs build <model.mjs> [output-folder] --chapters [--lang ja|en]
-  node walkthrough.mjs edit  <model.mjs> [--session id] [--port n] [--no-open] [--claude path] [--lang ja|en]
+  node walkthrough.mjs edit  <model.mjs> [--agent name] [--session id] [--port n] [--no-open] [--lang ja|en]
 
   --only      選んだシナリオだけを出す / Include only these scenarios
   --chapters  モデルの chapters ごとに1つずつ書き出す / Write one file per chapter in the model
-  edit        ブラウザで図を見ながら直す。画面から Claude Code に頼める / Edit in the browser and talk to Claude Code from the page
-  --session   この会話の続きとして頼む。元の会話は変わらない / Continue from this session without changing it
+  edit        ブラウザで図を見ながら直す。画面からエージェントに頼める / Edit in the browser and talk to your agent from the page
+  --agent     claude、codex、gemini、copilot、cursor、opencode か、ACPで話すコマンド。省くと、入っているものを使う
+              One of those names, or any command that speaks ACP. The default is the first one installed
+  --command   --agent の実行ファイルの場所 / Path to the executable of --agent
+  --session   Claude Code のこの会話の続きとして頼む。元の会話は変わらない / Continue from this Claude Code session without changing it
   --no-open   ブラウザを開かず、URLだけを出す / Print the URL without opening a browser`;
 
 const argv = process.argv.slice(2),
@@ -29,16 +32,19 @@ const asked = take('--lang', 2),
   byChapter = take('--chapters', 1) !== null,
   session = take('--session', 2),
   port = take('--port', 2),
-  claude = take('--claude', 2),
+  agent = take('--agent', 2),
+  command = take('--command', 2),
   hold = take('--no-open', 1) !== null,
   [cmd, file, out, ...rest] = argv;
 const editing = cmd === 'edit',
-  extra = [session, port, claude].some(v => v !== null) || hold;
+  extra = [session, port, agent, command].some(v => v !== null) || hold;
 if (
   !['check', 'build', 'edit'].includes(cmd) ||
   (extra && !editing) ||
   (editing && (out || only !== null || byChapter)) ||
-  claude === '' ||
+  agent === '' ||
+  command === '' ||
+  (command !== null && agent === null) ||
   (port !== null && !/^\d{1,5}$/.test(port)) ||
   !file ||
   rest.length ||
@@ -58,7 +64,8 @@ if (editing) {
     path,
     session: session || null,
     port: +(port ?? 0),
-    claude: claude ?? 'claude',
+    agent,
+    command,
     browser: !hold,
     lang: asked ?? (/^ja/i.test(Intl.DateTimeFormat().resolvedOptions().locale) ? 'ja' : 'en'),
   }).catch(e => {

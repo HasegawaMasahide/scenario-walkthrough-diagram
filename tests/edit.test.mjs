@@ -13,10 +13,13 @@ const read = path => readFileSync(path, 'utf8'),
       .split('\n')
       .map(l => JSON.parse(l));
 
+const NONE = ['--agent', 'no-such-command'];
+const claude = dir => ['--agent', 'claude', '--command', command(dir, 'fake-claude.mjs')];
+
 test('鍵を知らない相手と、名前を偽った相手を断る', async t => {
   const { model } = workspace(t),
     before = read(model),
-    e = await editor(t, model, ['--claude', 'no-such-command']),
+    e = await editor(t, model, NONE),
     port = new URL(e.base).port;
   for (const headers of [{}, { 'x-key': 'a'.repeat(e.key.length) }, { 'x-key': '' }]) {
     assert.equal((await e.call('PUT', 'model', { src: 'x', force: true }, headers)).status, 403);
@@ -37,7 +40,7 @@ test('鍵を知らない相手と、名前を偽った相手を断る', async t 
 
 test('画面での変更を保存し、外での変更を知らせ、ぶつかったら断る', async t => {
   const { model } = workspace(t),
-    e = await editor(t, model, ['--claude', 'no-such-command']);
+    e = await editor(t, model, NONE);
   const mine = e.hello.src.replace('Redis', 'キャッシュ'),
     saved = await e.call('PUT', 'model', { src: mine, base: e.hello.hash });
   assert.equal(saved.status, 200);
@@ -52,7 +55,7 @@ test('画面での変更を保存し、外での変更を知らせ、ぶつか�
 test('改行の種類と、先頭の印を保つ', async t => {
   const { model } = workspace(t);
   writeFileSync(model, '\uFEFF' + read(model).replaceAll('\n', '\r\n'));
-  const e = await editor(t, model, ['--claude', 'no-such-command']);
+  const e = await editor(t, model, NONE);
   assert.ok(!e.hello.src.includes('\r') && !e.hello.src.startsWith('\uFEFF'));
   await e.call('PUT', 'model', { src: '// 1\n' + e.hello.src, base: e.hello.hash });
   assert.ok(read(model).startsWith('\uFEFF// 1\r\n'));
@@ -62,14 +65,14 @@ test('改行の種類と、先頭の印を保つ', async t => {
 test('ファイルがなければ、ひな形から始める', async t => {
   const { dir } = workspace(t),
     path = join(dir, 'sub', 'new.model.mjs');
-  const e = await editor(t, path, ['--claude', 'no-such-command'], { cwd: dir });
+  const e = await editor(t, path, NONE, { cwd: dir });
   assert.equal(read(path), e.hello.src);
   assert.match(e.hello.src, /^export default \{/m);
 });
 
-test('claude がなければ、会話だけを使えなくする', async t => {
+test('エージェントがなければ、会話だけを使えなくする', async t => {
   const { model } = workspace(t),
-    e = await editor(t, model, ['--claude', 'no-such-command']);
+    e = await editor(t, model, NONE);
   assert.equal(e.hello.agent, null);
   assert.equal((await e.call('POST', 'chat', { text: 'x' })).status, 503);
 });
@@ -77,7 +80,7 @@ test('claude がなければ、会話だけを使えなくする', async t => {
 test('頼むとファイルが変わり、確かめた結果が届き、取り消せる', async t => {
   const { dir, model } = workspace(t),
     before = read(model),
-    e = await editor(t, model, ['--claude', command(dir, 'fake-claude.mjs')], { answer: 'エラーはない' });
+    e = await editor(t, model, claude(dir), { answer: { text: 'エラーはない' } });
   const reply = await e.talk('変えて');
   assert.equal(reply.state, 'done');
   assert.match(reply.text, /\[check\] エラーはない[\s\S]*終わりました/);
@@ -90,7 +93,7 @@ test('頼むとファイルが変わり、確かめた結果が届き、取り�
 test('その後に変わっていたら、確かめてから取り消す', async t => {
   const { dir, model } = workspace(t),
     before = read(model),
-    e = await editor(t, model, ['--claude', command(dir, 'fake-claude.mjs')]);
+    e = await editor(t, model, claude(dir));
   const reply = await e.talk('変えて');
   writeFileSync(model, read(model) + '// 後から\n');
   assert.equal((await e.call('POST', 'undo', { id: reply.id })).status, 409);
@@ -101,7 +104,7 @@ test('その後に変わっていたら、確かめてから取り消す', async
 
 test('エージェントが書いたコードを、サーバーの側で実行しない', async t => {
   const { dir, model } = workspace(t),
-    e = await editor(t, model, ['--claude', command(dir, 'fake-claude.mjs')]);
+    e = await editor(t, model, claude(dir));
   await e.talk('実行');
   assert.ok(read(model).includes('writeFileSync'));
   await e.call('POST', 'html', { html: '<!doctype html>' });
@@ -111,7 +114,7 @@ test('エージェントが書いたコードを、サーバーの側で実行�
 
 test('Claude Code に渡す権限は、モデルの書き換えだけにする', async t => {
   const { dir, model } = workspace(t),
-    e = await editor(t, model, ['--claude', command(dir, 'fake-claude.mjs')]);
+    e = await editor(t, model, claude(dir));
   await e.talk('こんにちは');
   const [{ args, prompt, role }] = log(dir),
     get = n => args[args.indexOf(n) + 1];
@@ -125,20 +128,20 @@ test('Claude Code に渡す権限は、モデルの書き換えだけにする',
 
 test('元の会話を分けて引き継ぎ、なければ新しく始める', async t => {
   const { dir, model } = workspace(t),
-    claude = command(dir, 'fake-claude.mjs'),
-    e = await editor(t, model, ['--claude', claude, '--session', 'parent']);
+    fake = claude(dir),
+    e = await editor(t, model, [...fake, '--session', 'parent']);
   await e.talk('1回目');
   await e.talk('2回目');
   const [a, b] = log(dir).map(x => x.args.slice(x.args.indexOf('--resume')));
   assert.deepEqual(a, ['--resume', 'parent', '--fork-session']);
   assert.deepEqual(b, ['--resume', 'forked']);
-  const f = await editor(t, model, ['--claude', claude, '--session', 'gone']);
+  const f = await editor(t, model, [...fake, '--session', 'gone']);
   assert.equal((await f.talk('3回目')).state, 'done');
 });
 
 test('止める、失敗、断った操作を、それぞれ伝える', async t => {
   const { dir, model } = workspace(t),
-    e = await editor(t, model, ['--claude', command(dir, 'fake-claude.mjs')]);
+    e = await editor(t, model, claude(dir));
   const long = e.talk('長い');
   await e.until(() => e.heard.some(m => m.type === 'busy' && m.busy), '開始');
   assert.equal((await e.call('POST', 'chat', { text: 'x' })).status, 409, '同時には頼めない');
@@ -151,6 +154,6 @@ test('止める、失敗、断った操作を、それぞれ伝える', async t 
 });
 
 test('サーバーのプログラムは、モデルを読み込まない', () => {
-  for (const f of ['edit.mjs', 'agent.mjs'])
+  for (const f of ['edit.mjs', 'agent.mjs', 'claude.mjs', 'acp.mjs', 'launch.mjs', 'document.mjs'])
     assert.doesNotMatch(read(join(root, 'scripts', f)), /\bimport\(|walkthrough\.mjs/, f);
 });

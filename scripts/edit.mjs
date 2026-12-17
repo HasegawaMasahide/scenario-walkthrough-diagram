@@ -1,22 +1,24 @@
 // モデルのファイルを、ブラウザで開いて直すためのローカルサーバー / A local server for editing a model file in the browser
 import { spawn } from 'node:child_process';
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, unwatchFile, watchFile, writeFileSync } from 'node:fs';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { basename, dirname, join } from 'node:path';
-import { ask, version } from './agent.mjs';
+import { choose } from './agent.mjs';
+import { changedLines, openDocument } from './document.mjs';
 import { kit, read } from './kit.mjs';
 
-const digest = s => createHash('sha256').update(s).digest('hex').slice(0, 16),
-  LIMIT = 4e6;
+const LIMIT = 4e6;
 const SAY = {
   ja: {
     made: f => `${f} がなかったので、小さなひな形から作った`,
     open: u => `ライブエディターを開いた: ${u}`,
     file: f => `モデル: ${f}`,
-    chat: v => `会話: Claude Code ${v}`,
+    chat: a => `会話: ${a}`,
     fork: 'これまでの会話を引き継ぐ（元の会話は変わらない）',
+    noFork: a => `--session は ${a} では使えないので、新しい会話で始める`,
     noChat: c => `会話: 使えない（${c} が見つからない）。編集とチェックはできる`,
+    fix: 'チェックで次のエラーが出た。モデルを直す。',
     end: m => `終わるときは Ctrl+C。画面を閉じて${m}分たつと、自動で終わる`,
     idle: '画面が開かれていないので終わる',
     unseen: 'チェックできなかった。画面が閉じているか、応答がない',
@@ -25,9 +27,11 @@ const SAY = {
     made: f => `${f} did not exist, so it was created from a small starter`,
     open: u => `Live editor: ${u}`,
     file: f => `Model: ${f}`,
-    chat: v => `Chat: Claude Code ${v}`,
+    chat: a => `Chat: ${a}`,
     fork: 'The chat continues from the given session. The original session does not change',
-    noChat: c => `Chat: not available (${c} was not found). Editing and checking still work`,
+    noFork: a => `--session does not work with ${a}, so the chat starts fresh`,
+    noChat: c => `Chat: not available. None of these was found: ${c}. Editing and checking still work`,
+    fix: 'The check found these errors. Fix the model.',
     end: m => `Press Ctrl+C to stop. It stops by itself ${m} minutes after the page is closed`,
     idle: 'Stopping because no page is open',
     unseen: 'Could not check. The page is closed or did not answer',
@@ -40,7 +44,8 @@ export async function edit({
   browser = true,
   lang = 'ja',
   session = null,
-  claude = 'claude',
+  agent: wanted = null,
+  command = null,
   idle = 30,
 }) {
   const say = SAY[lang],
@@ -51,34 +56,7 @@ export async function edit({
     log(say.made(basename(path)));
   }
 
-  // ---- ファイル。画面には改行を \n に揃えて渡し、書くときに元の形へ戻す
-  const load = () => {
-    const raw = readFileSync(path, 'utf8');
-    return {
-      src: raw.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n'),
-      bom: raw.startsWith('\uFEFF'),
-      crlf: /\r\n/.test(raw),
-    };
-  };
-  let doc = load();
-  const hash = () => digest(doc.src);
-  const save = src => {
-    writeFileSync(path, (doc.bom ? '\uFEFF' : '') + (doc.crlf ? src.replace(/\n/g, '\r\n') : src));
-    doc = { ...doc, src };
-  };
-  const refresh = () => {
-    let next;
-    try {
-      next = load();
-    } catch {
-      return false;
-    }
-    const changed = next.src !== doc.src;
-    doc = next;
-    if (changed) tell({ type: 'model', src: doc.src, hash: hash() });
-    return changed;
-  };
-  watchFile(path, { interval: 300 }, refresh);
+  const doc = openDocument(path, d => tell({ type: 'model', src: d.src, hash: d.hash }));
 
   // ---- 開いている画面への知らせ
   const pages = new Set(),
@@ -88,11 +66,23 @@ export async function edit({
     };
   const chat = [];
   let busy = null,
-    talk = session,
-    fork = !!session,
-    resumed = !!session,
     seq = 0;
-  const agent = version(claude);
+  const kind = choose(wanted, command);
+  // Claude Code 以外には、会話を分けて引き継ぐ共通の方法がない
+  const inherit = kind.name === 'claude' ? session : null;
+  const agent =
+    kind.file &&
+    kind.connect({
+      ...kind,
+      path,
+      cwd: process.cwd(),
+      session: inherit,
+      hook: () => ({ url: `http://127.0.0.1:${server.address().port}/api/hook`, headers: { 'x-key': hookKey } }),
+      write: src => {
+        doc.save(src);
+        tell({ type: 'model', src: doc.src, hash: doc.hash });
+      },
+    });
   const show = e => tell({ type: 'chat', entry: view(e) }),
     view = ({ before, after, ...e }) => e;
 
@@ -101,18 +91,18 @@ export async function edit({
   const verify = () =>
     new Promise(done => {
       const id = ++seq,
-        end = text => {
+        end = result => {
           clearTimeout(limit);
           waiting.delete(id);
-          done(text);
+          done(result);
         },
-        limit = setTimeout(() => end(say.unseen), pages.size ? 12000 : 0);
+        limit = setTimeout(() => end({ text: say.unseen, errors: false }), pages.size ? 12000 : 0);
       waiting.set(id, end);
       tell({ type: 'check', id, src: doc.src });
     });
 
   async function send(text, state) {
-    refresh();
+    doc.refresh();
     const before = doc.src,
       mine = { id: ++seq, role: 'user', text },
       reply = { id: ++seq, role: 'agent', text: '', tools: [], state: 'running' };
@@ -121,61 +111,43 @@ export async function edit({
     show(reply);
     busy = new AbortController();
     tell({ type: 'busy', busy: true });
-    const prompt = `${text}\n\n<editor-state>\nモデルのファイル / Model file: ${path}\n${state}\n</editor-state>\n`;
-    const go = () =>
-      ask({
-        command: claude,
-        prompt,
-        path,
-        cwd: process.cwd(),
-        session: talk,
-        fork,
-        signal: busy.signal,
-        hook: { url: `http://127.0.0.1:${server.address().port}/api/hook`, headers: { 'x-key': hookKey } },
-        onEvent: e => {
-          if (e.session) {
-            talk = e.session;
-            fork = false;
-            known = true;
-          }
-          if (e.text) {
-            reply.text += e.text;
-            tell({ type: 'delta', id: reply.id, text: e.text });
-          }
-          if (e.tool) {
-            reply.tools.push({ name: e.tool.name, target: basename(e.tool.target) });
-            show(reply);
-          }
-        },
-      });
-    let known = false,
-      r = await go();
-    // 引き継ぐはずの会話が見つからなければ、新しい会話で始め直す
-    if (!r.ok && !r.stopped && !known && fork) {
-      talk = null;
-      fork = false;
-      resumed = false;
-      r = await go();
+    const onEvent = e => {
+      if (e.text) {
+        reply.text += e.text;
+        tell({ type: 'delta', id: reply.id, text: e.text });
+      }
+      if (e.tool) {
+        const { id, name, target } = e.tool;
+        const old = id && reply.tools.find(x => x.id === id);
+        if (old) old.target = basename(target);
+        else reply.tools.push({ id, name, target: basename(target) });
+        show(reply);
+      }
+    };
+    const about = `<editor-state>\nモデルのファイル / Model file: ${path}\n${state}\n</editor-state>`;
+    const denied = [];
+    let r = await agent.ask({ prompt: `${text}\n\n${about}\n`, signal: busy.signal, onEvent });
+    denied.push(...r.denied);
+    // 書き換えた直後に自分で確かめられないエージェントには、終わってから結果を伝えて直してもらう
+    for (let left = 2, seen = before; r.ok && !agent.checksItself && left > 0; left--) {
+      doc.refresh();
+      if (doc.src === seen) break;
+      seen = doc.src;
+      const checked = await verify();
+      if (!checked.errors) break;
+      if (reply.text) onEvent({ text: '\n\n' });
+      r = await agent.ask({ prompt: `${say.fix}\n\n${checked.text}\n`, signal: busy.signal, onEvent });
+      denied.push(...r.denied);
     }
-    refresh();
+    doc.refresh();
     busy = null;
     reply.state = r.stopped ? 'stopped' : r.ok ? 'done' : 'failed';
     if (reply.state === 'failed') reply.error = r.error;
-    if (r.denied.length) reply.denied = r.denied.map(d => ({ ...d, target: basename(d.target) }));
-    if (doc.src !== before) Object.assign(reply, { before, after: doc.src, changed: span(before, doc.src) });
+    if (denied.length) reply.denied = denied.map(d => ({ ...d, target: basename(d.target) }));
+    if (doc.src !== before) Object.assign(reply, { before, after: doc.src, changed: changedLines(before, doc.src) });
     show(reply);
     tell({ type: 'busy', busy: false });
   }
-  /** 変わった範囲を、新しいほうの行番号で返す */
-  const span = (a, b) => {
-    const x = a.split('\n'),
-      y = b.split('\n');
-    let i = 0,
-      j = 0;
-    while (i < x.length && i < y.length && x[i] === y[i]) i++;
-    while (j < x.length - i && j < y.length - i && x.at(-1 - j) === y.at(-1 - j)) j++;
-    return [i + 1, Math.max(i + 1, y.length - j)];
-  };
 
   // ---- 通信。この機械の、鍵を知っている画面だけを相手にする
   const [key, hookKey] = [0, 0].map(() => randomBytes(18).toString('base64url')),
@@ -221,11 +193,13 @@ export async function edit({
           type: 'hello',
           name: basename(path),
           src: doc.src,
-          hash: hash(),
+          hash: doc.hash,
           chat: chat.map(view),
           busy: !!busy,
-          agent,
-          resumed,
+          agent: agent ? kind.label : null,
+          login: kind.login ?? kind.command,
+          missing: kind.missing ?? [kind.command],
+          resumed: !!agent?.resumed(),
           lang,
         }) + '\n',
       );
@@ -239,10 +213,10 @@ export async function edit({
     async 'PUT /api/model'(req) {
       const { src, base, force } = await body(req);
       if (typeof src !== 'string') return [400, {}];
-      refresh();
-      if (base !== hash() && !force) return [409, { src: doc.src, hash: hash() }];
-      if (src !== doc.src) save(src);
-      return [200, { hash: hash() }];
+      doc.refresh();
+      if (base !== doc.hash && !force) return [409, { src: doc.src, hash: doc.hash }];
+      if (src !== doc.src) doc.save(src);
+      return [200, { hash: doc.hash }];
     },
     async 'POST /api/chat'(req) {
       const { text, state } = await body(req);
@@ -265,23 +239,23 @@ export async function edit({
         e = chat.find(x => x.id === id);
       if (!e?.changed || e.undone) return [404, {}];
       if (busy) return [409, { busy: true }];
-      refresh();
+      doc.refresh();
       if (doc.src !== e.after && !force) return [409, {}];
-      save(e.before);
+      doc.save(e.before);
       e.undone = true;
       show(e);
-      tell({ type: 'model', src: doc.src, hash: hash() });
+      tell({ type: 'model', src: doc.src, hash: doc.hash });
       return [200, {}];
     },
     // エージェントがモデルを書き換えた直後に、Claude Code のフックが呼ぶ
     async 'POST /api/hook'(req) {
       await body(req);
-      refresh();
-      return [200, { hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: await verify() } }];
+      doc.refresh();
+      return [200, { hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: (await verify()).text } }];
     },
     async 'POST /api/checked'(req) {
-      const { id, text } = await body(req);
-      waiting.get(id)?.(String(text).slice(0, 8000));
+      const { id, text, errors } = await body(req);
+      waiting.get(id)?.({ text: String(text).slice(0, 8000), errors: !!errors });
       return [200, {}];
     },
     // 画面が組み立てたHTMLを、モデルの隣に置く
@@ -337,7 +311,8 @@ export async function edit({
   };
   const quit = () => {
     busy?.abort();
-    unwatchFile(path);
+    agent?.close?.();
+    doc.close();
     setTimeout(() => process.exit(0), busy ? 800 : 0);
   };
   process.on('SIGINT', quit);
@@ -346,8 +321,8 @@ export async function edit({
   rest();
   const url = `http://127.0.0.1:${server.address().port}/#k=${key}`;
   log(say.file(path));
-  log(agent ? say.chat(agent) : say.noChat(claude));
-  if (agent && session) log(say.fork);
+  log(agent ? say.chat(kind.label) : say.noChat((kind.missing ?? [kind.command]).join(lang === 'en' ? ', ' : '、')));
+  if (agent && session) log(inherit ? say.fork : say.noFork(kind.label));
   log(say.open(url));
   log(say.end(idle));
   if (browser) {

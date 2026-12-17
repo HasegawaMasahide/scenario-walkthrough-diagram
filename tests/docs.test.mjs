@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import test from 'node:test';
+import { AGENTS } from '../scripts/agent.mjs';
 import { root } from './helpers.mjs';
 
 const read = f => readFileSync(join(root, f), 'utf8');
@@ -85,4 +86,13 @@ test('SKILL.md と AGENTS.md が挙げるファイルがある', () => {
 test('例に、実在の場所や顧客をうかがわせるURLがない', () => {
   for (const name of ['order-status', 'price-cache', 'photo-share', 'stock', 'stock.en'])
     assert.doesNotMatch(read(`examples/${name}.model.mjs`), /https?:\/\//, basename(name));
+});
+
+test('--agent で選べる名前が、どの説明にも載っている', () => {
+  for (const name of Object.keys(AGENTS)) {
+    for (const doc of ['README.md', 'README.en.md', 'SKILL.md', 'scripts/walkthrough.mjs'])
+      assert.match(read(doc), new RegExp(`\\b${name}\\b`), `${doc}: ${name}`);
+    for (const doc of ['references/guide.md', 'references/guide.en.md'])
+      assert.ok(read(doc).includes(`\n| \`${name}\` |`), `${doc}: ${name}`);
+  }
 });

@@ -9,7 +9,7 @@
 
 <p align="center">
   状態遷移図、システム構成図、シーケンス図を、シナリオとステップを選んで<br>
-  該当箇所だけを強調できる1枚のHTMLにする、Claude Code向けのスキルです。
+  該当箇所だけを強調できる1枚のHTMLにする、AIエージェント向けのスキルです。
 </p>
 
 <p align="center">
@@ -37,37 +37,43 @@
 
 Node.jsが必要です（動作を確かめたのはv22です）。外部パッケージは使いません。
 
-Claude Codeに頼むなら、URLを渡すだけです。手順は [AGENTS.md](AGENTS.md) に書いてあります。
+[Agent Skills](https://agentskills.io/specification) の形式なので、Claude Code、Codex、Gemini CLI、GitHub Copilot、Cursor、OpenCodeなどで使えます。
+エージェントに頼むなら、URLを渡すだけです。手順は [AGENTS.md](AGENTS.md) に書いてあります。
 
 > https://github.com/HasegawaMasahide/scenario-walkthrough-diagram をスキルとして入れて
 
-自分で入れるなら、次のどちらかにします。
+自分で入れるなら、使うエージェントに合わせて次のようにします。
 
-**プラグインとして入れる**（Claude Codeの中で実行。2.1.275以降）
+**Codex、Gemini CLI、GitHub Copilot、Cursor、OpenCode**
+
+どれも `~/.agents/skills/` のスキルを読むので、1回置けば全部で使えます。
+
+```sh
+git clone https://github.com/HasegawaMasahide/scenario-walkthrough-diagram ~/.agents/skills/scenario-walkthrough-diagram
+```
+
+**Claude Code**
+
+Claude Codeの中で次を実行します（2.1.275以降）。
 
 ```
 /plugin install scenario-walkthrough-diagram --marketplace HasegawaMasahide/scenario-walkthrough-diagram
 ```
 
-**スキルのフォルダに置く**
+プラグインにせず、`~/.claude/skills/scenario-walkthrough-diagram` に `git clone` しても使えます。
 
-```sh
-git clone https://github.com/HasegawaMasahide/scenario-walkthrough-diagram ~/.claude/skills/scenario-walkthrough-diagram
-```
-
-特定のプロジェクトだけで使うなら、プロジェクトの `.claude/skills/` の下に置きます。
-
-[Agent Skills](https://agentskills.io/specification) の形式に沿っていますが、Claude Code以外のエージェントでは試していません。
+特定のプロジェクトだけで使うなら、プロジェクトの中の `.agents/skills/`（Claude Codeは `.claude/skills/`）に置きます。
+Cursorで読み込めるかは、公式の文書で確かめただけです。ほかは、実際に見つかることを確かめました。
 
 ## 使い方
 
-Claude Codeに、図にしたい動きを伝えます。
+エージェントに、図にしたい動きを伝えます。
 
 > 注文処理の状態遷移図を作って。決済の再試行と、上限でのキャンセルを見たい
 
 > 商品価格の更新と閲覧が重なったとき、キャッシュが古いままにならないか図で確かめて
 
-Claudeはモデル（ノード、エッジ、シナリオのデータ）を書き、付属のスクリプトがチェックとHTMLの書き出しを行います。
+エージェントはモデル（ノード、エッジ、シナリオのデータ）を書き、付属のスクリプトがチェックとHTMLの書き出しを行います。
 手で実行するときは次のようにします。
 
 ```sh
@@ -97,18 +103,25 @@ node scripts/walkthrough.mjs build examples/price-cache.model.mjs
 node scripts/walkthrough.mjs edit 注文処理.model.mjs
 ```
 
-![会話欄からClaudeに頼み、図が変わったところ（会話は見本）](docs/local-editor.png)
+![会話欄からエージェントに頼み、図が変わったところ（会話は見本）](docs/local-editor.png)
 
-左の欄で、Claudeに言葉で頼む、コードを直す、チェックの結果を見る、を切り替えられます。右の図では、ノードとエッジをドラッグで動かせます。
-どの方法で直しても同じファイルに保存され、図とチェックの結果がすぐ変わります。Claudeの変更は、1回ごとに取り消せます。
+左の欄で、エージェントに言葉で頼む、コードを直す、チェックの結果を見る、を切り替えられます。右の図では、ノードとエッジをドラッグで動かせます。
+どの方法で直しても同じファイルに保存され、図とチェックの結果がすぐ変わります。エージェントの変更は、1回ごとに取り消せます。
 ファイルがなければ、小さなひな形から始まります。作りたい図を、会話欄に書いてください。
 
-会話には、手元のClaude Code（`claude` コマンド）を使います。Claude Codeで図を作った続きなら、「ライブエディターで開いて」と頼むと、それまでの会話を引き継いだ状態で開きます。引き継いだ会話が長いほど、1回の依頼で使う量も増えます。
+会話には、手元に入っているエージェントを使います。`--agent` で選べます。
 
-- Claudeが書き換えられるのは、開いているモデルのファイルだけです。コマンドの実行はできません。
+```sh
+node scripts/walkthrough.mjs edit 注文処理.model.mjs --agent gemini
+```
+
+選べるのは `claude`、`codex`、`gemini`、`copilot`、`cursor`、`opencode` です。[Agent Client Protocol](https://agentclientprotocol.com/) で話すほかのエージェントも、起動するコマンドを書けば使えます。
+それぞれに要るもの、確かめた版、権限の違いは [references/guide.md](references/guide.md#会話に使うエージェント) にあります。
+
+- エージェントが書き換えられるのは、開いているモデルのファイルだけです。ほかのファイルへの書き込みと、ファイルを変えるコマンドは断ります。ただし、エージェントが尋ねずに行う操作は止められません（[詳しい説明](references/guide.md#会話に使うエージェント)）。
 - モデルのコードは、ブラウザのサンドボックスの中だけで動きます。いっぽう `check` と `build` は、モデルをNode.jsでそのまま実行します。出所の分からないモデルは、先にこの画面かデモページで中を確かめてください。
-- サーバーはこのパソコンの中からだけ開けます。モデルの中身は、会話欄で頼んだときにClaudeへ渡るほかは、外に送られません。
-- 確かめたのはLinuxとChromiumの組み合わせだけです。Windows向けの処理も入れてありますが、まだ試していません。
+- サーバーはこのパソコンの中からだけ開けます。モデルの中身は、会話欄で頼んだときにエージェントへ渡るほかは、外に送られません。
+- 画面を確かめたのは、LinuxとChromiumの組み合わせだけです。サーバーの動きは、WindowsとmacOSでも自動の試験で確かめています。
 
 ## 図でできること
 
@@ -135,9 +148,9 @@ node scripts/walkthrough.mjs edit 注文処理.model.mjs
 
 | 場所 | 内容 |
 |---|---|
-| `SKILL.md` | Claudeへの手順 |
+| `SKILL.md` | エージェントへの手順 |
 | `AGENTS.md` | エージェント向けの、導入の手順とリポジトリを直すときの決まり |
-| `.claude-plugin/` | プラグインとして入れるための定義 |
+| `.claude-plugin/` | Claude Codeのプラグインとして入れるための定義 |
 | `references/concept.md` | この表現方法の考え方（英語版は `concept.en.md`） |
 | `references/terms.md` | 用語（英語版は `terms.en.md`） |
 | `references/guide.md` | 使い方の詳しい説明（英語版は `guide.en.md`） |
