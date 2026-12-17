@@ -1,6 +1,7 @@
-// レイアウトの調整。ノードとエッジを大まかに動かし、モデルの x、y、route、shift、at に書き戻す
-// Adjusting the layout. Moves boxes and edges roughly, and writes x, y, route, shift, and at back to the model
+// レイアウトの調整。ノードとエッジを大まかに動かし、x、y、route、shift、at を決める。モデルの文章への書き戻しは source.mjs にある
+// Adjusting the layout. Moves boxes and edges roughly and decides x, y, route, shift, and at. source.mjs writes them to the model
 import { box, route } from './core.mjs';
+import { literal } from './source.mjs';
 
 const copy = x => JSON.parse(JSON.stringify(x)),
   near = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -155,7 +156,6 @@ export function turnEdge(model, base, layout, k) {
   return prune(base, next);
 }
 
-const literal = v => (Array.isArray(v) ? `[${v.join(', ')}]` : typeof v === 'string' ? `'${v}'` : String(v));
 /** 変更を、モデルのキーで書いた一覧にする */
 export const listLayout = layout =>
   ['nodes', 'edges']
@@ -168,74 +168,3 @@ export const listLayout = layout =>
       ),
     )
     .join('\n');
-
-/** モデルの文章のうち、変わった値だけを書き換える。書き方が特殊で場所が分からなければ null */
-export function patchLayout(src, layout) {
-  // 文字列か注釈の始まりなら、その終わりの次の位置を返す
-  const pass = i => {
-    const c = src[i],
-      d = src[i + 1];
-    let j = i + 1;
-    if (c === '/' && d === '/') return (j = src.indexOf('\n', i)) < 0 ? src.length : j;
-    if (c === '/' && d === '*') return (j = src.indexOf('*/', i + 2)) < 0 ? src.length : j + 2;
-    if (!'\'"`'.includes(c)) return i;
-    for (; j < src.length && src[j] !== c; j++)
-      if (src[j] === '\\') j++;
-      else if (c === '`' && src[j] === '$' && src[j + 1] === '{') j = close(j + 1) - 1;
-    return j + 1;
-  };
-  const step = i => {
-    const j = pass(i);
-    return j !== i ? j : '([{'.includes(src[i]) ? close(i) : i + 1;
-  };
-  const close = i => {
-    for (let j = i + 1; j < src.length; j = step(j)) if (')]}'.includes(src[j])) return j + 1;
-    throw new Error('unclosed');
-  };
-  const members = open => {
-    const out = {},
-      end = close(open) - 1;
-    if (src[open] !== '{') throw new Error('not an object');
-    for (let j = open + 1; j < end;) {
-      if (/[\s,]/.test(src[j])) {
-        j++;
-        continue;
-      }
-      if (src[j] === '/') {
-        j = step(j);
-        continue;
-      }
-      const m = /^(?:([\p{L}_$][\p{L}\p{N}_$]*)|'([^'\\]*)'|"([^"\\]*)"|(\d+))\s*:\s*/u.exec(src.slice(j, j + 200)),
-        from = j + (m?.[0].length ?? 0);
-      let to = from;
-      let solid = from; // 後ろの空白と注釈は値に含めない
-      while (to < end && src[to] !== ',') {
-        const j = step(to);
-        if (!/\s/.test(src[to]) && !/^\/[/*]/.test(src.slice(to, to + 2))) solid = j;
-        to = j;
-      }
-      if (m) out[m[1] ?? m[2] ?? m[3] ?? m[4]] = { from, to: solid };
-      j = Math.max(to, j + 1);
-    }
-    return out;
-  };
-  try {
-    const root = /^(?:export default|return) *\{/m.exec(src),
-      top = members(root.index + root[0].length - 1),
-      edits = [];
-    for (const g of ['nodes', 'edges']) {
-      const all = members(top[g].from);
-      for (const k in layout[g]) {
-        const own = members(all[k].from),
-          end = Math.max(...Object.values(own).map(m => m.to)),
-          add = Object.entries(layout[g][k]).filter(
-            ([p, v]) => !own[p] || !edits.push({ ...own[p], text: literal(v) }),
-          );
-        if (add.length) edits.push({ from: end, to: end, text: add.map(([p, v]) => `, ${p}: ${literal(v)}`).join('') });
-      }
-    }
-    return edits.sort((a, b) => b.from - a.from).reduce((s, e) => s.slice(0, e.from) + e.text + s.slice(e.to), src);
-  } catch {
-    return null;
-  }
-}

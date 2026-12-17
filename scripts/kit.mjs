@@ -5,17 +5,18 @@ import { fileURLToPath } from 'node:url';
 
 export const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const read = (...p) => readFileSync(join(root, ...p), 'utf8');
+/** 1枚のHTMLを組み立てる材料 */
+export const parts = () => ({
+  i18n: read('assets', 'i18n.mjs'),
+  core: read('assets', 'core.mjs'),
+  source: read('assets', 'source.mjs'),
+  layout: read('assets', 'layout.mjs'),
+  view: read('assets', 'view.js'),
+  template: read('assets', 'template.html'),
+});
 /** examples は、モデルの名前と中身 */
 export function kit(examples) {
-  const files = {
-    i18n: read('assets', 'i18n.mjs'),
-    core: read('assets', 'core.mjs'),
-    layout: read('assets', 'layout.mjs'),
-    view: read('assets', 'view.js'),
-    template: read('assets', 'template.html'),
-    messages: read('assets', 'messages.mjs'),
-    check: read('assets', 'check.mjs'),
-  };
+  const files = { ...parts(), messages: read('assets', 'messages.mjs'), check: read('assets', 'check.mjs') };
   const code = f =>
     read('assets', f)
       .replace(/^import [^;]*;$/gm, '')
@@ -23,8 +24,8 @@ export function kit(examples) {
   return `const KIT = (() => {
 ${code('compose.mjs')}
 ${code('messages.mjs')}
-${code('layout.mjs')}
-return { compose, patchLayout, wrapModel, checker, MSG, files: ${JSON.stringify(files)}, examples: ${JSON.stringify(examples)} };
+${code('source.mjs')}
+return { compose, patchLayout, patchText, lineOf, outline, wrapModel, checker, MSG, files: ${JSON.stringify(files)}, examples: ${JSON.stringify(examples)} };
 })();
 `;
 }

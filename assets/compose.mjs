@@ -13,7 +13,7 @@ export function wrapModel(src) {
 /** files は assets の中身。pick は出すシナリオなどの指定 */
 export function compose(files, src, { title, lang, pick = {} }) {
   const parts = {
-    '/*__CORE__*/': safe(plain(files.i18n) + plain(files.core) + plain(files.layout)),
+    '/*__CORE__*/': safe(['i18n', 'core', 'source', 'layout'].map(f => plain(files[f])).join('')),
     '/*__MODEL__*/': `const SOURCE = (${safe(wrapModel(src))})();`,
     '/*__PICK__*/': `const PICK = ${safe(JSON.stringify(pick))};`,
     '/*__VIEW__*/': safe(files.view),
