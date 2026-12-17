@@ -51,7 +51,10 @@
 | `scripts/claude.mjs`、`scripts/acp.mjs` | Claude Codeと、Agent Client Protocolで話すエージェントとのやりとり |
 | `scripts/scope.mjs` | 触ってよい場所の判断と、エージェントに渡す役割 |
 | `scripts/launch.mjs` | コマンドの探し方、起動、停止 |
-| `assets/` | 描画、チェック、レイアウト調整のプログラム |
+| `assets/core.mjs`、`assets/check.mjs` | 順序や位置の計算と、モデルのチェック。画面に依存しない |
+| `assets/layout.mjs`、`assets/source.mjs` | 動かした後の位置の計算と、モデルの文章への書き戻し |
+| `assets/view.js`、`graph.js`、`move.js`、`write.js`、`start.js` | 図の画面。この順につないで1枚のHTMLに入れる。`write.js`（その場での編集）は、編集欄の中の図だけに入れる |
+| `assets/editor.js`、`assets/local.js` | デモページと手元で共用する編集欄と、手元のライブエディターの画面 |
 | `docs/` | デモページ（GitHub Pages） |
 | `tests/` | 試験。外部パッケージは使わない |
 
@@ -78,5 +81,5 @@ node scripts/site.mjs && git diff --stat docs/   # コミット後なら差分�
 pushとプルリクエストのたびに、同じ内容がLinux、Windows、macOSで自動で実行される（`.github/workflows/test.yml`）。
 動きを変えたら、先に `tests/` に試験を足す。文書のリンク切れや、日英の見出しのずれも試験で見つかる。
 
-ブラウザの画面の動きは、自動では確かめていない。描画を変えたら、ブラウザで各シナリオを最後まで進めて見る。
+画面の動きは `tests/browser.test.mjs` が本物のChromeで確かめる。手元にChromeかEdgeがなければ飛ばされるので、その場合は環境変数 `CHROME` で場所を指定する。見た目の良し悪しまでは分からないので、描画を変えたら、ブラウザで開いて目でも見る。
 コードの整形は `npx prettier@3 --write "assets/*.{js,mjs}" "scripts/*.mjs" "tests/*.mjs"` で揃える。

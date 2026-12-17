@@ -16,7 +16,10 @@ export function compose(files, src, { title, lang, pick = {} }) {
     '/*__CORE__*/': safe(['i18n', 'core', 'source', 'layout'].map(f => plain(files[f])).join('')),
     '/*__MODEL__*/': `const SOURCE = (${safe(wrapModel(src))})();`,
     '/*__PICK__*/': `const PICK = ${safe(JSON.stringify(pick))};`,
-    '/*__VIEW__*/': safe(files.view),
+    // その場での編集は、編集欄の中の図だけに入れる。渡した先のHTMLでは、外から有効にもできない
+    '/*__VIEW__*/': safe(
+      ['view', 'graph', 'move', ...(pick.edit ? ['write'] : []), 'start'].map(f => files[f]).join('\n'),
+    ),
     __TITLE__: esc(title),
     __LANG__: lang,
   };

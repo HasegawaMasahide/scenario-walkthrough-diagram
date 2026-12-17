@@ -7,7 +7,8 @@ import { Script } from 'node:vm';
 import { check } from '../assets/check.mjs';
 import { parseDisplay } from '../assets/core.mjs';
 import stock from '../examples/stock.model.mjs';
-import { kit } from '../scripts/kit.mjs';
+import { compose } from '../assets/compose.mjs';
+import { kit, parts } from '../scripts/kit.mjs';
 import { cli, root, workspace } from './helpers.mjs';
 
 const example = name => join(root, 'examples', `${name}.model.mjs`);
@@ -147,6 +148,10 @@ test('まとめて埋め込んだスクリプトに、名前の重なりも書�
   const html = readFileSync(join(dir, 'out.html'), 'utf8');
   const read = f => readFileSync(join(root, 'assets', f), 'utf8');
   new Script(html.match(/<script>([\s\S]*)<\/script>/)[1]);
+  assert.doesNotMatch(html, /walkthroughState/, '編集のプログラムは、書き出したHTMLに入れない');
+  const inEditor = compose(parts(), readFileSync(model, 'utf8'), { title: '', lang: 'ja', pick: { edit: 'on' } });
+  assert.match(inEditor, /walkthroughState/);
+  new Script(inEditor.match(/<script>([\s\S]*)<\/script>/)[1]);
   new Script([kit({}), read('editor.js'), read('local.js')].join('\n'));
 });
 

@@ -11,7 +11,7 @@ export const parts = () => ({
   core: read('assets', 'core.mjs'),
   source: read('assets', 'source.mjs'),
   layout: read('assets', 'layout.mjs'),
-  view: read('assets', 'view.js'),
+  ...Object.fromEntries(['view', 'graph', 'move', 'write', 'start'].map(f => [f, read('assets', `${f}.js`)])),
   template: read('assets', 'template.html'),
 });
 /** examples は、モデルの名前と中身 */
