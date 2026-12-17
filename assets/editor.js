@@ -358,6 +358,7 @@ class Figure {
       order: w.order,
       view: w.view,
       display: w.display,
+      chosen: w.chosen,
       adjust: w.adjust,
       lang: w.lang,
     };
@@ -412,6 +413,7 @@ class Figure {
                           scenario: i,
                           order: o.order,
                           display: this.at?.scenario === i ? this.at.display : 'step',
+                          chosen: true,
                         };
                         this.render();
                       },

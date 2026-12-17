@@ -76,6 +76,7 @@ export default {
         return { text: end ? { ja: '整合。次の閲覧には120円が表示される', en: 'Consistent. The next view shows ¥120' } : { ja: '進行中', en: 'In progress' } };
       },
       startAt: 'A1 A2 A3 B1 B2 B3',
+      display: 'step',
       presets: [{ name: { ja: '不整合になる直前へ', en: 'Jump to just before it breaks' }, order: 'A1 A2 A3 B1 B2 B3' }],
     },
     {

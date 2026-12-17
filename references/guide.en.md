@@ -34,10 +34,11 @@ The switch above the diagram changes how much you see. It works in architecture,
 
 With All and Selected, each edge carries a number such as `A3`. Where the text would overlap a node, only the number is shown, and the list below has the text. Values inside nodes become the change made by the steps shown, such as `¥100 → ¥120`. Values and texts depend on the order of execution, so the order you advanced in Step by step is used, and the remaining steps are added from the first task.
 
-To open a scenario this way, set `display` on it or use the URL.
+A diagram opens with All. To open a scenario another way, set `display` on it or use the URL.
 
 ```js
-display: ['A3-A4', 'B2'], // or 'all'
+display: 'step', // Step by step. For replaying from startAt, or when there are many steps
+display: ['A3-A4', 'B2'], // Selected
 ```
 
 In a URL, write `?display=all` or `?display=A3-A4,B2`. For example, [this diagram](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/price-cache.html?lang=en&display=A3-A4,B2-B3) opens with the four steps that leave a stale price in the cache.

@@ -437,9 +437,9 @@ function inUse(model, sc, { log, counts, state }) {
 
 /** ステップの呼び名。タスクが1つなら番号だけ */
 const refOf = (sc, f, i) => (sc.tasks.length > 1 ? sc.tasks[f].id : '') + (i + 1);
-/** 表示の指定を読む。'step'、'all'、または ['A3-A4', 'B2'] のような一覧（文字列なら , で区切る） */
+/** 表示の指定を読む。'step'、'all'、または ['A3-A4', 'B2'] のような一覧（文字列なら , で区切る）。省くと、シナリオの全体が見える 'all' */
 function parseDisplay(sc, spec) {
-  const list = (Array.isArray(spec) ? spec : String(spec ?? 'step').split(',')).map(s => s.trim()).filter(Boolean);
+  const list = (Array.isArray(spec) ? spec : String(spec ?? 'all').split(',')).map(s => s.trim()).filter(Boolean);
   if (list.length === 1 && ['step', 'all', 'pick'].includes(list[0])) return { mode: list[0], picks: new Set() };
   return {
     mode: 'pick',
@@ -1047,6 +1047,7 @@ return {
         { edge: 'ship', text: { ja: '出荷を登録する', en: 'Ship' }, info: { ja: { 条件: '伝票番号がある', 副作用: '発送メールを送る' }, en: { Condition: 'A tracking number exists', 'Side effect': 'Send a shipping email' } } },
       ] }],
       startAt: 'A1 A2',
+      display: 'step',
     },
     {
       id: 'limit',
@@ -2081,6 +2082,7 @@ function report() {
           order: label(sc, hist),
           view,
           display: display(),
+          chosen,
           lang: told,
           layout,
           adjust: adjusting,
@@ -2300,7 +2302,7 @@ function keys() {
 function pick(x) {
   sc = x;
   hist = x.startAt ? toHistory(x, x.startAt) : [];
-  chosen ? setMode(mode) : showAs(x.display) || showAs('step');
+  chosen ? setMode(mode) : showAs(x.display) || showAs();
 }
 // 言語は ?lang= の指定、ブラウザの設定、英語、モデルの先頭の順に決める / Language: ?lang=, the browser, English, then the first in the model
 setLang(
@@ -2334,7 +2336,8 @@ if (MODEL.scenarios.includes(first)) {
   if (views.includes(open.view)) view = open.view;
 }
 adjusting = !!open?.adjust;
-const asked = open?.display ?? params.get('display');
+// 読み手が選んでいなければ、モデルの指定に従う / Follow the model unless the reader picked a display
+const asked = open ? open.chosen && open.display : params.get('display');
 if (asked && showAs(asked)) chosen = true;
 draw();
 new ResizeObserver(report).observe(document.querySelector('main'));

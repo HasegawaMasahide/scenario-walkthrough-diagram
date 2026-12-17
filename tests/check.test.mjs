@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
+import { parseDisplay } from '../assets/core.mjs';
 import { cli, root, workspace } from './helpers.mjs';
 
 const example = name => join(root, 'examples', `${name}.model.mjs`);
@@ -101,6 +102,31 @@ test('英語だけのモデルで langs に両方を書いても、切り替え�
   const { langs, out } = offered(t, 'stock.en', s => s.replace("langs: ['en']", "langs: ['en', 'ja']"));
   assert.deepEqual(langs, ['en']);
   assert.match(out, /The language switch is hidden because nothing is translated/);
+});
+
+test('display を書かないシナリオは「全部」で開き、書けばそれに従う', () => {
+  const sc = {
+    name: 's',
+    tasks: [
+      { id: 'A', steps: [{}, {}] },
+      { id: 'B', steps: [{}] },
+    ],
+  };
+  const as = spec => {
+    const { mode, picks } = parseDisplay(sc, spec);
+    return [mode, ...picks];
+  };
+  assert.deepEqual(as(undefined), ['all']);
+  assert.deepEqual(as('step'), ['step']);
+  assert.deepEqual(as(['A1-A2', 'B1']), ['pick', '0:0', '0:1', '1:0']);
+  assert.throws(() => as(['C1']));
+});
+
+test('途中の順序から開く例は、ステップごとに再生する', async () => {
+  for (const name of ['price-cache', 'order-status', 'photo-share', 'stock', 'stock.en']) {
+    const model = (await import(`../examples/${name}.model.mjs`)).default;
+    for (const sc of model.scenarios) assert.equal(sc.display === 'step', !!sc.startAt, `${name}: ${sc.id}`);
+  }
 });
 
 test('章ごとに、1つずつ書き出す', t => {

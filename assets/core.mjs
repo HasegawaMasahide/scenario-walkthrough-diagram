@@ -227,9 +227,9 @@ export function inUse(model, sc, { log, counts, state }) {
 
 /** ステップの呼び名。タスクが1つなら番号だけ */
 export const refOf = (sc, f, i) => (sc.tasks.length > 1 ? sc.tasks[f].id : '') + (i + 1);
-/** 表示の指定を読む。'step'、'all'、または ['A3-A4', 'B2'] のような一覧（文字列なら , で区切る） */
+/** 表示の指定を読む。'step'、'all'、または ['A3-A4', 'B2'] のような一覧（文字列なら , で区切る）。省くと、シナリオの全体が見える 'all' */
 export function parseDisplay(sc, spec) {
-  const list = (Array.isArray(spec) ? spec : String(spec ?? 'step').split(',')).map(s => s.trim()).filter(Boolean);
+  const list = (Array.isArray(spec) ? spec : String(spec ?? 'all').split(',')).map(s => s.trim()).filter(Boolean);
   if (list.length === 1 && ['step', 'all', 'pick'].includes(list[0])) return { mode: list[0], picks: new Set() };
   return {
     mode: 'pick',

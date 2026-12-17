@@ -33,6 +33,7 @@ export default {
         { edge: 'ship', text: { ja: '出荷を登録する', en: 'Ship' }, info: { ja: { 条件: '伝票番号がある', 副作用: '発送メールを送る' }, en: { Condition: 'A tracking number exists', 'Side effect': 'Send a shipping email' } } },
       ] }],
       startAt: 'A1 A2',
+      display: 'step',
     },
     {
       id: 'limit',

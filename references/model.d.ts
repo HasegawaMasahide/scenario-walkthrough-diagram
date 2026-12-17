@@ -179,8 +179,8 @@ export interface Scenario<State = any> {
   /** 開いたときの位置。例：'A1 A2 B1' / Where the scenario opens */
   startAt?: string;
   /**
-   * 開いたときの表示。'step'：ステップごと（既定）。'all'：全ステップを重ねる。['A3-A4', 'B2']：選んだステップを重ねる
-   * How the scenario opens: one step at a time (default), all steps together, or the listed steps together
+   * 開いたときの表示。'all'：全ステップを重ねる（既定）。'step'：ステップごと。startAt の位置から再生して見せるときに書く。['A3-A4', 'B2']：選んだステップを重ねる
+   * How the scenario opens: all steps together (default), one step at a time (use it with startAt to replay from there), or the listed steps together
    */
   display?: 'step' | 'all' | string[];
   /** 特定の順序へ飛ぶボタン / Buttons that jump to an order */

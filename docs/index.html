@@ -27,8 +27,8 @@ p{margin:8px 0 16px;max-width:46em}a{color:var(--accent)}
 <p data-l="ja">次の2つは、同じ構成図です。章ごとに、論点に合うシナリオだけを出しています。1章では、Aを進めてみてください。古い価格がRedisに残ります。</p>
 <p data-l="en">The next two use the same architecture diagram. Each chapter shows only the scenario that fits its question. In chapter 1, advance A and the old price ends up in Redis.</p>
 <div class="figure" data-model="price-cache" data-page="price-cache.html" data-chapter="cache" data-title="1章 古い価格がキャッシュに残る / Chapter 1: A stale price in the cache"></div>
-<p data-l="ja" style="margin-top:32px">2章では、Bが待ち合わせをしています。Aがジョブをキューに積むと、Bを進められるようになります。</p>
-<p data-l="en" style="margin-top:32px">In chapter 2, B has to wait. It can move once A has put a job in the queue.</p>
+<p data-l="ja" style="margin-top:32px">2章では、Bが待ち合わせをしています。「ステップごと」に切り替えて、Aを進めてみてください。Aがジョブをキューに積むと、Bを進められるようになります。</p>
+<p data-l="en" style="margin-top:32px">In chapter 2, B has to wait. Switch to Step by step and advance A. B can move once A has put a job in the queue.</p>
 <div class="figure" data-model="price-cache" data-page="price-cache.html" data-chapter="email" data-title="2章 注文の受付とメール送信 / Chapter 2: Accepting an order and sending the email"></div>
 <p data-l="ja">2つの章は、1つのモデルから出しています。どちらかで構成図を書き換えると、もう一方にも反映されます。</p>
 <p data-l="en">Both chapters come from one model, so a change to the diagram in one also shows up in the other.</p>
@@ -41,15 +41,15 @@ p{margin:8px 0 16px;max-width:46em}a{color:var(--accent)}
 <div class="figure" data-model="price-cache" data-page="price-cache.html" data-display="A3-A4,B2-B3" data-title="離れたステップをまとめて見せる / Separate steps in one picture"></div>
 
 <h2 id="existing"><span data-l="ja">今ある構成図に合わせる</span><span data-l="en">Match a diagram you already have</span></h2>
-<p data-l="ja">エッジの種類ごとの色、台数やミドルウェアのサブラベル、ノードの中のロール、入れ子のグループを、今ある構成図に合わせて描けます。進める前は、ふつうの構成図として読めます。AとBを進めると、通ったエッジとノードにハイライトが付き、使っているロールの行に色が付きます。</p>
-<p data-l="en">The colors of each kind of edge, the sublabels, the roles inside the nodes, and the nested groups can follow a diagram you already have. Before the first step, it reads like an ordinary diagram. Advance A and B, and highlights appear around the current edges and nodes, and the roles in use are colored.</p>
+<p data-l="ja">エッジの種類ごとの色、台数やミドルウェアのサブラベル、ノードの中のロール、入れ子のグループを、今ある構成図に合わせて描けます。「ステップごと」に切り替えると、進める前は、ふつうの構成図として読めます。AとBを進めると、通ったエッジとノードにハイライトが付き、使っているロールの行に色が付きます。</p>
+<p data-l="en">The colors of each kind of edge, the sublabels, the roles inside the nodes, and the nested groups can follow a diagram you already have. In Step by step, it reads like an ordinary diagram before the first step. Advance A and B, and highlights appear around the current edges and nodes, and the roles in use are colored.</p>
 <p data-l="ja">この構成では、ワーカーが1台しかありません。「ワーカーが止まっている」を選ぶと、そのとき投稿がどうなるかを確かめられます。</p>
 <p data-l="en">This system has only one worker. Choose "The worker is down" to see what happens to a post then.</p>
 <div class="figure" data-model="photo-share" data-page="photo-share.html" data-title="今ある構成図に合わせる / Match a diagram you already have"></div>
 
 <h2><span data-l="ja">状態遷移図</span><span data-l="en">State diagram</span></h2>
-<p data-l="ja">シナリオを選び、「次へ」か右矢印キーで進めます。</p>
-<p data-l="en">Pick a scenario, then press Next or the right arrow key.</p>
+<p data-l="ja">「ステップごと」では、「次へ」か右矢印キーで進めます。「全部」では、シナリオの経路を1枚で見られます。</p>
+<p data-l="en">In Step by step, press Next or the right arrow key to advance. All shows the whole path of a scenario at once.</p>
 <div class="figure" data-model="order-status" data-page="order-status.html" data-title="注文の状態遷移 / Order status"></div>
 
 <h2 id="editor"><span data-l="ja">自分で書いてみる</span><span data-l="en">Write your own</span></h2>
@@ -59,8 +59,8 @@ p{margin:8px 0 16px;max-width:46em}a{color:var(--accent)}
 <p data-l="en">What you write is not sent to a server. It is kept in this browser. With the skill installed, you can open a file on your machine in the same kind of editor and change it while talking to your AI agent (<a href="https://github.com/HasegawaMasahide/scenario-walkthrough-diagram/blob/main/README.en.md#edit-on-your-machine-while-talking-to-your-agent">how to</a>).</p>
 <div class="figure" data-model="stock" data-title="自分で書いてみる / Write your own"></div>
 </main>
-<script src="kit.js?v=b485f8bb"></script>
-<script src="editor.js?v=a81c687b"></script>
+<script src="kit.js?v=89b66ccf"></script>
+<script src="editor.js?v=15e8fe50"></script>
 <script>
 const root = document.documentElement, button = document.getElementById('lang'), asked = new URLSearchParams(location.search).get('lang');
 let lang = ['ja', 'en'].includes(asked) ? asked : (navigator.languages ?? []).some(l => l.startsWith('ja')) ? 'ja' : 'en';

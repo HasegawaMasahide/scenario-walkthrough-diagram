@@ -1008,6 +1008,7 @@ function report() {
           order: label(sc, hist),
           view,
           display: display(),
+          chosen,
           lang: told,
           layout,
           adjust: adjusting,
@@ -1227,7 +1228,7 @@ function keys() {
 function pick(x) {
   sc = x;
   hist = x.startAt ? toHistory(x, x.startAt) : [];
-  chosen ? setMode(mode) : showAs(x.display) || showAs('step');
+  chosen ? setMode(mode) : showAs(x.display) || showAs();
 }
 // 言語は ?lang= の指定、ブラウザの設定、英語、モデルの先頭の順に決める / Language: ?lang=, the browser, English, then the first in the model
 setLang(
@@ -1261,7 +1262,8 @@ if (MODEL.scenarios.includes(first)) {
   if (views.includes(open.view)) view = open.view;
 }
 adjusting = !!open?.adjust;
-const asked = open?.display ?? params.get('display');
+// 読み手が選んでいなければ、モデルの指定に従う / Follow the model unless the reader picked a display
+const asked = open ? open.chosen && open.display : params.get('display');
 if (asked && showAs(asked)) chosen = true;
 draw();
 new ResizeObserver(report).observe(document.querySelector('main'));
