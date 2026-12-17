@@ -84,6 +84,26 @@ The [demo page](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/
 
 What you write is not sent to a server. The code runs in a sandboxed frame that cannot reach the demo page.
 
+## Edit on your machine while talking to Claude
+
+You can open a model file on your machine in the browser and edit it there.
+
+```sh
+node scripts/walkthrough.mjs edit order.model.mjs
+```
+
+![Asking Claude for a change from the chat (the conversation is a sample)](docs/local-editor.en.png)
+
+The left side switches between a chat with Claude, the code, and the check results. On the right you can drag nodes and edges.
+Every change goes to the same file, and the diagram and the check results follow right away. You can undo each of Claude's changes.
+If the file does not exist, you start from a small template. Describe the diagram you want in the chat.
+
+The chat uses Claude Code (the `claude` command) on your machine. If you made the diagram in Claude Code, ask it to "open this in the live editor", and the chat continues from that session. The longer that session is, the more each request uses.
+
+- Claude can only write to the model file you opened. It cannot run commands.
+- The server can only be reached from this computer. Apart from what goes to Claude when you use the chat, your model is not sent anywhere.
+- This has only been tested on Linux with Chromium. There is code for Windows, but it has not been tried yet.
+
 ## Adjust the layout
 
 Press Adjust layout at the bottom right of the diagram to drag nodes and edges. Rough placement is enough. A node lines up with the center of another node or with a grid of 10. Edges follow the nodes, and take another route when they would no longer reach.
@@ -213,7 +233,7 @@ Switch the language at the top right.
 | `references/concept.en.md` | Why the diagrams work this way |
 | `references/terms.en.md` | Terms |
 | `references/model.d.ts` | Format of a model |
-| `scripts/walkthrough.mjs` | Checks a model and writes the HTML |
+| `scripts/walkthrough.mjs` | Checks a model, writes the HTML, and starts the local live editor |
 | `assets/` | Drawing code and template |
 | `examples/` | Example models |
 | `docs/` | Demo page and live editor (GitHub Pages) |

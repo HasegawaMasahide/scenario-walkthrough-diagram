@@ -38,17 +38,19 @@
 | `references/model.d.ts` | モデルの書式 |
 | `references/terms.md` | 用語 |
 | `examples/*.model.mjs` | モデルの例 |
-| `scripts/walkthrough.mjs` | チェックとHTMLの書き出し |
+| `scripts/walkthrough.mjs` | チェック（`check`）、HTMLの書き出し（`build`）、ローカルのライブエディター（`edit`） |
+| `scripts/edit.mjs`、`scripts/agent.mjs` | ライブエディターのサーバーと、会話欄からClaude Codeを呼ぶ部分 |
 | `assets/` | 描画、チェック、レイアウト調整のプログラム |
 | `docs/` | デモページ（GitHub Pages） |
 
 ## このリポジトリを直すとき
 
-- `docs/kit.js` と `docs/*.html`（`index.html` の本文を除く）は生成物なので、手で直さない。`assets/` か `examples/` を変えたら `node scripts/site.mjs` を実行し、できた差分も一緒にコミットする。
+- `docs/kit.js`、`docs/editor.js`、`docs/editor.css`、`docs/*.html`（`index.html` の本文を除く）は生成物なので、手で直さない。`assets/` か `examples/` を変えたら `node scripts/site.mjs` を実行し、できた差分も一緒にコミットする。
 - 外部パッケージを足さない。Node.jsだけで動くことが、導入の手軽さを支えている。
 - 文言は日本語と英語の両方を直す（`README.md` と `README.en.md`、`references/*.md` と `*.en.md`、`assets/i18n.mjs`、`assets/messages.mjs`）。
 - 用語は `references/terms.md` に合わせる。
 - 例は架空の題材にする。実在のシステムや顧客の名前、URLを書かない。
+- `scripts/agent.mjs` の権限を広げない。会話欄から書き換えられるのはモデルのファイルだけで、コマンドは実行できない、とREADMEで約束している。
 - `assets/template.html` と `assets/view.js` を直すときは、`SKILL.md` の「見せ方の決まり」を崩さない。
 
 直したら、次が全部通ることを確かめる。

@@ -11,15 +11,22 @@ const USAGE = `使い方 / Usage:
   node walkthrough.mjs check <model.mjs> [--lang ja|en]
   node walkthrough.mjs build <model.mjs> [output.html] [--only id,id] [--lang ja|en]
   node walkthrough.mjs build <model.mjs> [output-folder] --chapters [--lang ja|en]
+  node walkthrough.mjs edit  <model.mjs> [--session id] [--port n] [--no-open] [--claude path] [--lang ja|en]
 
   --only      選んだシナリオだけを出す / Include only these scenarios
-  --chapters  モデルの chapters ごとに1つずつ書き出す / Write one file per chapter in the model`;
+  --chapters  モデルの chapters ごとに1つずつ書き出す / Write one file per chapter in the model
+  edit        ブラウザで図を見ながら直す。画面から Claude Code に頼める / Edit in the browser and talk to Claude Code from the page
+  --session   この会話の続きとして頼む。元の会話は変わらない / Continue from this session without changing it
+  --no-open   ブラウザを開かず、URLだけを出す / Print the URL without opening a browser`;
 
 const argv = process.argv.slice(2), take = (name, size) => { const i = argv.indexOf(name); return i < 0 ? null : argv.splice(i, size)[size - 1] ?? ''; };
-const asked = take('--lang', 2), only = take('--only', 2), byChapter = take('--chapters', 1) !== null, [cmd, file, out, ...rest] = argv;
-if (!['check', 'build'].includes(cmd) || !file || rest.length || argv.some(a => a.startsWith('--')) || (asked !== null && !MSG[asked]) || only === '' || (only !== null && byChapter)) { console.error(USAGE); process.exit(2); }
+const asked = take('--lang', 2), only = take('--only', 2), byChapter = take('--chapters', 1) !== null, session = take('--session', 2), port = take('--port', 2), claude = take('--claude', 2), hold = take('--no-open', 1) !== null, [cmd, file, out, ...rest] = argv;
+const editing = cmd === 'edit', extra = [session, port, claude].some(v => v !== null) || hold;
+if (!['check', 'build', 'edit'].includes(cmd) || (extra && !editing) || (editing && (out || only !== null || byChapter)) || claude === '' || (port !== null && !/^\d{1,5}$/.test(port)) || !file || rest.length || argv.some(a => a.startsWith('--')) || (asked !== null && !MSG[asked]) || only === '' || (only !== null && byChapter)) { console.error(USAGE); process.exit(2); }
 
-const path = resolve(file), model = (await import(pathToFileURL(path).href)).default, ids = only?.split(',');
+const path = resolve(file);
+if (editing) { const { edit } = await import('./edit.mjs'); await edit({ path, session: session || null, port: +(port ?? 0), claude: claude ?? 'claude', browser: !hold, lang: asked ?? (/^ja/i.test(Intl.DateTimeFormat().resolvedOptions().locale) ? 'ja' : 'en') }).catch(e => { console.error(e.message); process.exit(1); }); await new Promise(() => {}); }
+const model = (await import(pathToFileURL(path).href)).default, ids = only?.split(',');
 const { errors, warns, scenarios, lang, langs } = check(model, { lang: asked ?? undefined, only: ids, needChapters: byChapter }), M = MSG[lang], num = n => n.toLocaleString('en-US');
 for (const s of scenarios) {
   console.log(`\n${M.scenario(s.name)}${s.multi ? M.orders(num(s.total), num(s.bad)) : ''}`);
