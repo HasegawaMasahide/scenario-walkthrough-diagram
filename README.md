@@ -65,3 +65,7 @@ node scripts/walkthrough.mjs build examples/price-cache.model.mjs
 
 順序の全列挙で確かめるのは、モデルに書いた範囲です。
 実装がモデルどおりに動くかどうかは、コードとテストで確かめてください。
+
+## ライセンス
+
+[MIT License](LICENSE)
