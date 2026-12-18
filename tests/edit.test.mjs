@@ -49,6 +49,7 @@ test('画面での変更を保存し、外での変更を知らせ、ぶつか�
   writeFileSync(model, outside);
   const news = await e.until(() => e.heard.find(m => m.type === 'model' && m.src === outside), '外での変更');
   assert.equal((await e.call('PUT', 'model', { src: 'x', base: saved.hash })).status, 409);
+  assert.equal((await e.call('PUT', 'model', { src: 'x', base: saved.hash, force: true })).status, 409);
   assert.equal(read(model), outside);
   assert.equal((await e.call('PUT', 'model', { src: mine, base: news.hash })).status, 200);
 });
@@ -106,15 +107,23 @@ test('頼むとファイルが変わり、確かめた結果が届き、取り�
   assert.equal((await e.call('POST', 'undo', { id: reply.id })).status, 404, '2度は取り消せない');
 });
 
-test('その後に変わっていたら、確かめてから取り消す', async t => {
+test('取り消しの確認後にもう一度変わったファイルは、再確認するまで残す', async t => {
   const { dir, model } = workspace(t),
     before = read(model),
     e = await editor(t, model, claude(dir));
-  const reply = await e.talk('変えて');
+  const { id } = await e.talk('変えて');
   writeFileSync(model, read(model) + '// 後から\n');
-  assert.equal((await e.call('POST', 'undo', { id: reply.id })).status, 409);
-  assert.ok(read(model).includes('後から'));
-  assert.equal((await e.call('POST', 'undo', { id: reply.id, force: true })).status, 200);
+  const first = await e.call('POST', 'undo', { id });
+  assert.equal(first.status, 409);
+  assert.ok(first.hash);
+  const latest = read(model) + '// 確認中の変更\n';
+  writeFileSync(model, latest);
+  assert.equal((await e.call('POST', 'undo', { id, force: true })).status, 409);
+  const second = await e.call('POST', 'undo', { id, base: first.hash });
+  assert.equal(second.status, 409);
+  assert.notEqual(second.hash, first.hash);
+  assert.equal(read(model), latest);
+  assert.equal((await e.call('POST', 'undo', { id, base: second.hash })).status, 200);
   assert.equal(read(model), before);
 });
 

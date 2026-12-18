@@ -217,11 +217,11 @@ export async function edit({
       });
     },
     async 'PUT /api/model'(req) {
-      const { src, base, force, page } = await body(req);
+      const { src, base, page } = await body(req);
       if (typeof src !== 'string') return [400, {}];
       if (busy) return [409, { busy: true }];
       doc.refresh();
-      if (base !== doc.hash && !force) return [409, { src: doc.src, hash: doc.hash }];
+      if (base !== doc.hash) return [409, { src: doc.src, hash: doc.hash }];
       if (src !== doc.src) {
         doc.save(src);
         tell({ type: 'model', src: doc.src, hash: doc.hash }, page);
@@ -245,12 +245,13 @@ export async function edit({
       return [200, {}];
     },
     async 'POST /api/undo'(req) {
-      const { id, force } = await body(req),
+      const { id, base } = await body(req),
         e = chat.find(x => x.id === id);
       if (!e?.changed || e.undone) return [404, {}];
       if (busy) return [409, { busy: true }];
       doc.refresh();
-      if (doc.src !== e.after && !force) return [409, {}];
+      // 変更直後か、取り消しを確認した版に限る。確認後の編集も保護する。
+      if (base === undefined ? doc.src !== e.after : base !== doc.hash) return [409, { hash: doc.hash }];
       doc.save(e.before);
       e.undone = true;
       show(e);

@@ -39,6 +39,7 @@ const SAY = {
     changed: ([a, b]) => (a === b ? `${a}行目を変えた` : `${a}〜${b}行目を変えた`),
     undo: 'この変更を取り消す',
     undoSure: 'その後の変更も消える。もう一度押すと取り消す',
+    undoChanged: 'ファイルがまた変わった。その変更も含めて取り消すにはもう一度押す',
     undone: '取り消した',
     stopped: '途中で止めた',
     failed: '失敗した: ',
@@ -88,6 +89,7 @@ const SAY = {
     changed: ([a, b]) => (a === b ? `Changed line ${a}` : `Changed lines ${a}–${b}`),
     undo: 'Undo this change',
     undoSure: 'Later changes will be lost too. Press again to undo',
+    undoChanged: 'The file changed again. Press again to discard those changes too',
     undone: 'Undone',
     stopped: 'Stopped',
     failed: 'Failed: ',
@@ -587,18 +589,21 @@ class Chat {
   }
   undo(e) {
     const b = make('button', { type: 'button', disabled: busy }, say().undo);
-    let sure = false;
+    let base, timer;
+    const reset = () => {
+      base = undefined;
+      b.textContent = say().undo;
+    };
     b.onclick = async () => {
-      if (!(await file.push())) return;
-      const r = await call('POST', 'undo', { id: e.id, force: sure });
-      if (r.status === 409 && !r.busy) {
-        sure = true;
-        b.textContent = say().undoSure;
-        setTimeout(() => {
-          sure = false;
-          b.textContent = say().undo;
-        }, 5000);
-      }
+      // 押した時点で確認した版だけを対象にする。保存待ちの間に警告が変わったら押し直す。
+      const confirmed = base;
+      if (!(await file.push()) || confirmed !== base) return;
+      const r = await call('POST', 'undo', { id: e.id, base: confirmed });
+      clearTimeout(timer);
+      if (r.status !== 409 || r.busy || !r.hash) return reset();
+      b.textContent = confirmed ? say().undoChanged : say().undoSure;
+      base = r.hash;
+      timer = setTimeout(reset, 5000);
     };
     return b;
   }

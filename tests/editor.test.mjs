@@ -13,6 +13,7 @@ const scripts = read('assets', 'editor.js') + '\n' + read('assets', 'local.js');
 
 function page(save, draft = null) {
   const elements = {},
+    timers = new Map(),
     element = () => ({
       setAttribute() {},
       append() {},
@@ -20,14 +21,14 @@ function page(save, draft = null) {
         this.children = children;
       },
     });
-  const { model, figure } = runInNewContext(
+  const { model, figure, undo } = runInNewContext(
     scripts +
       `
       file = new FileModel('stock', KIT.examples.stock, 'first');
       figure = Object.assign(Object.create(LocalFigure.prototype), {
         model: file, area: {}, frame: {}, draw() {}, render() {},
       });
-      ({ model: file, figure });
+      ({ model: file, figure, undo: Chat.prototype.undo });
     `,
     {
       KIT: { examples: { stock: source }, patchLayout },
@@ -40,8 +41,14 @@ function page(save, draft = null) {
       URLSearchParams,
       localStorage: { getItem: () => draft },
       addEventListener() {},
-      setTimeout() {},
-      clearTimeout() {},
+      setTimeout(fn, ms) {
+        const id = { fn };
+        timers.set(id, ms);
+        return id;
+      },
+      clearTimeout(id) {
+        timers.delete(id);
+      },
       fetch: async (path, options) => {
         if (path === '/api/events') return new Promise(() => {});
         const reply = await save(JSON.parse(options.body));
@@ -49,7 +56,7 @@ function page(save, draft = null) {
       },
     },
   );
-  return { model, figure, elements };
+  return { model, figure, elements, undo, timers };
 }
 
 const move = x => ({ nodes: { db: { x } }, edges: {} });
@@ -134,6 +141,49 @@ test('競合後の上書きは、確認した時点のファイルに対して�
   assert.equal(writes[0].base, 'second');
   assert.ok(!writes[0].force);
   assert.equal(model.saved, source);
+});
+
+test('取り消しの再確認では対象の版を更新し、5秒たつと確認をやり直す', async () => {
+  const requests = [];
+  const { undo, timers } = page(data => {
+    requests.push(data);
+    return { status: 409, hash: 'v' + requests.length };
+  });
+  const button = undo({ id: 7 });
+  await button.onclick();
+  assert.match(button.textContent, /その後の変更/);
+  await button.onclick();
+  assert.match(button.textContent, /また変わった/);
+  await button.onclick();
+  assert.deepEqual(requests, [{ id: 7 }, { id: 7, base: 'v1' }, { id: 7, base: 'v2' }]);
+  assert.deepEqual([...timers.values()], [5000]);
+  const [timer] = timers.keys();
+  timer.fn();
+  assert.equal(button.textContent, 'この変更を取り消す');
+  await button.onclick();
+  assert.deepEqual(requests.at(-1), { id: 7 });
+});
+
+test('取り消しを続けて押しても、保存待ちの間に出た警告への同意にしない', async () => {
+  const sent = Promise.withResolvers(),
+    reply = Promise.withResolvers(),
+    saved = Promise.withResolvers(),
+    requests = [];
+  const { model, undo } = page(data => {
+    requests.push(data);
+    sent.resolve();
+    return reply.promise;
+  });
+  const button = undo({ id: 7 });
+  const first = button.onclick();
+  await sent.promise;
+  model.push = () => saved.promise;
+  const second = button.onclick();
+  reply.resolve({ status: 409, hash: 'later' });
+  await first;
+  saved.resolve(true);
+  await second;
+  assert.deepEqual(requests, [{ id: 7 }]);
 });
 
 test('保存の応答より先にファイルが元の内容に戻っても、競合に気付く', async () => {
