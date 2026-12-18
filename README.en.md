@@ -189,6 +189,9 @@ Switch the language at the top right.
 
 The search covers what you wrote in the model. Whether your code behaves like the model is something to confirm in the code and with tests.
 
+We [compare the scheduler with Quint specifications](formal/README.en.md) for the stock and price cache examples.
+The checks cover enabled steps, intermediate states and order counts including deadlocks. TLC also verifies the effect of each proposed exclusion on the price cache.
+
 ## Where the idea came from, and related work
 
 The idea of playing a diagram by scenario and step came from a post on social media. It is not our invention.
