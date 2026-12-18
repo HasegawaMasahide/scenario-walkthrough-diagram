@@ -27,6 +27,10 @@ jobs:
       - name: docs/ が最新か確かめる
         run: node scripts/site.mjs && git diff --exit-code
   formal:
+    strategy:
+      fail-fast: false
+      matrix:
+        scope: [skill, examples]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -38,5 +42,5 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Quint と実装を照合し、TLC で価格キャッシュの不変条件を検査する
-        run: npx --yes --package=@informalsystems/quint@0.35.0 -- node formal/verify.mjs
+      - name: Quint と実装の照合と TLC による不変条件の検査
+        run: npx --yes --package=@informalsystems/quint@0.35.0 -- node formal/verify.mjs ${{ matrix.scope }}

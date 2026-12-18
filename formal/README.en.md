@@ -1,49 +1,48 @@
-# Checking the scheduler with Quint
+# Formal verification of the skill
 
-[日本語](README.md) · [Project overview](../README.en.md)
+[日本語](README.md) · [Project overview](../README.en.md) · [Bundled examples](examples/README.en.md)
 
-[verify.mjs](verify.mjs) compares the legal orders in the [Quint](https://quint-lang.org/) specifications with [core.mjs](../assets/core.mjs), which powers both the player and the checker.
-For each prefix it compares the enabled tasks, the state after replay and the way the player completes the order. It then checks counts of successful runs, inconsistent results and deadlocks, plus the example order for each outcome.
+This suite checks the skill's programs and instructions using synthetic inputs. It reads no user models and launches no user agents.
 
 ## Running the checks
 
 Use Node.js 24 and Java 21 on Linux (WSL on Windows). From the repository root, run
 
 ```sh
-npx --yes --package=@informalsystems/quint@0.35.0 -- node formal/verify.mjs
+npx --yes --package=@informalsystems/quint@0.35.0 -- node formal/verify.mjs skill
 ```
 
-The first run downloads Quint and Apalache 0.62.4, which includes TLC. Building diagrams and running the regular tests require only Node.js.
+The default suite is `skill`. The first run downloads [Quint](https://quint-lang.org/) and Apalache 0.62.4, which includes TLC. Building diagrams and running the regular tests require only Node.js.
+[GitHub Actions](../.github/workflows/test.yml) reports separate results for `formal (skill)` and `formal (examples)`.
 
-A mismatch produces a nonzero exit code. For example, `blockers BA` means the specification and the implementation disagree on whether A1 can run after B1.
-In the stock case each `after` pair lists the prerequisite first and the waiting step second. The `exclusive` list gives the start and end of A's interval followed by those of B's. TLC prints a trace to a state that violates an invariant.
+[verify.mjs](verify.mjs) enumerates finite sets with Quint and saves temporary ITF traces. Each matching `.mjs` file calls the implementation and compares its behavior with the specification.
+A mismatch prints the input and fails the run. For example, `blockers BA` means the checks disagree on whether A1 can run after B1.
+TLC checks invariants of the transition system and prints a trace to any violation.
 
-## Waiting and exclusion in the stock example
+## What the suite checks
 
-In the [stock example](../examples/stock.model.mjs), if both shops read before either writes, the database shows one item left after both items have sold.
-[scheduling.qnt](scheduling.qnt) starts with all 19 prefixes, including the empty order, in which each shop reads before writing. It filters them by the relative positions of steps.
+| Subject | Bounds and expected behavior |
+|---|---|
+| [Scheduler](skill/scheduling.qnt) | Two tasks of two steps each. All subsets of eight dependencies and ten exclusion choices give 2,560 cases and 6,208 prefixes. Compare enabled steps, replayed state, completion order, outcome counts, deadlocks and example orders with [core.mjs](../assets/core.mjs). |
+| Suggested exclusions | For 260 cases with inconsistent results and no deadlocks, intersect the allowed orders with each additional exclusion. Compare `suggest` with all shortest fixes that avoid both inconsistent results and new deadlocks. A fix exists for 69 cases. |
+| [Model checker](skill/checker.qnt) | Vary waits, exclusions, sequence columns and starting orders for A1, A2 and B1. Cross 4,284 cases with initial position or preset and consistent or inconsistent results. Check that [check](../assets/check.mjs) accepts valid inputs and rejects invalid ones across 17,136 inputs. An inconsistent result alone is valid. |
+| [Live editor](skill/editor.qnt) | Compare the draft, save result and target revision of [FileModel](../assets/local.js) across 66 traces of edits and reversions during a save, lost replies, external changes and conflict resolution. Mock the DOM and transport. |
+| [Save and undo API](skill/revision.qnt) | Run the [real server](../scripts/edit.mjs) with a temporary file and a simulated agent. Check responses and file contents across 24 combinations of current and confirmed revisions, including requests carrying the old `force` flag. |
+| [Agent sessions](skill/agent.qnt) | Send two successive requests to the [ACP client](../scripts/acp.mjs) in 103 traces. Exercise cancellation, disconnects, failures and retries during initialization, session creation and prompting. Check late events from an old process and writes after cancellation. |
+| [Permissions](skill/permissions.qnt) | Send 5,840 requests through ACP and [scope.mjs](../scripts/scope.mjs) covering five operations, zero to two targets from eight classes including links, and 16 option sets. Reject permanent grants and requests with any out-of-scope target. Check 16 direct file operations too. |
+| [Instructions and constraints](skill/instructions.qnt) | Check the sequence and selected clauses of [SKILL.md](../SKILL.md). Compare its output table and task limit with the specification. Exercise the [CLI](../scripts/walkthrough.mjs) with four commands, five inputs and two languages, including errors outside the selection, warnings, inconsistent results and old HTML left after failure. |
 
-- All subsets of eight possible cross-task dependencies combine with zero or one pair of mutually exclusive intervals, giving 256 × 10 = 2,560 cases.
-- Across the cases there are 6,208 prefixes. Of 768 complete orders, 448 lose an update. Another 2,176 runs end in deadlock.
-- For example, make A2 wait for B1 and exclude A1–A2 from B1–B2. Starting with A1 causes deadlock, while B1 → B2 → A1 → A2 finishes.
+### Concurrent saves and undo
 
-## Price cache invariant
+[concurrent.qnt](skill/concurrent.qnt) shares the revision rule checked against the server. TLC explores 37 states for two saves and one undo, including renewed confirmation after a conflict.
+If the editor asks for confirmation after A saves and B then saves another change, confirming A's revision cannot discard B's work.
 
-[priceCache.qnt](priceCache.qnt) models the `race` scenario in the [price cache example](../examples/price-cache.model.mjs).
-TLC explores 607 reachable states. It checks that a step is enabled until completion, that a stale final price occurs exactly when **A3 → B2 → B3 → A4** occur in that relative order, and that either proposed exclusion prevents a stale final price. Other steps can occur in between.
-
-[priceTraces.qnt](priceTraces.qnt) uses the same transition rules to produce 1,217 prefixes, keeping separate orders that reach the same state.
-The checks also compare the exclusions suggested by the implementation.
-
-| Step excluded from A3–A4 | Complete orders | Stale final prices |
-|---|---:|---:|
-| None | 126 | 12 |
-| B2 (update the database) | 102 | 0 |
-| B3 (clear the cache) | 96 | 0 |
-
-## Large counts and scope
+### Large counts
 
 For three independent tasks of 14 steps each, the check compares the total from `explore` with Quint's integer calculation of `42! / (14!)³ = 2,120,572,665,910,728,000`.
 Each of `total`, `bad` and each outcome's `count` becomes a `bigint` only when it exceeds `Number.MAX_SAFE_INTEGER`. Convert any `bigint` to a decimal string before serializing to JSON.
 
-The checks cover these finite models and assume atomic steps. Arbitrary JavaScript models and real systems require separate verification.
+## Limits
+
+The checks cover the inputs and transitions above. The model treats each step and the server's revision check and write as atomic. The concurrency model assumes distinct contents for each revision.
+Arbitrary JavaScript, OS-level interleavings, changes to symbolic links during access and actions taken independently by external agents are outside the scope. The checks cover explicit rules in the instructions. They cannot establish the full meaning of natural language or guarantee an agent's compliance.
