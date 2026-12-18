@@ -283,7 +283,8 @@ export function overlay(model, sc, history, picked) {
   for (const n in chain) values[n] = chain[n].filter(Boolean);
   return { items, values, roles, state };
 }
-/** 全順序を数える。同じ状態は1度だけ調べ、指定があれば visit に渡す */
+/** 全順序を数える。同じ状態は1度だけ調べ、指定があれば visit に渡す。
+ * total、bad、count は、安全な整数の範囲を超えたときだけ bigint で返す */
 export function explore(sc, excl = exclusives(sc), limit = 200000, visit) {
   const memo = new Map(),
     texts = new Map();
@@ -318,7 +319,7 @@ export function explore(sc, excl = exclusives(sc), limit = 200000, visit) {
         ? { ...(sc.result?.(state, true) ?? { text: ui('done') }) }
         : { text: ui('deadlock'), bad: true, deadlock: true };
       r.text = tr(r.text);
-      out.set(JSON.stringify([done, !!r.bad, r.text]), { ...r, count: 1, example: [] });
+      out.set(JSON.stringify([done, !!r.bad, r.text]), { ...r, count: 1n, example: [] });
     }
     visit?.(state, moved);
     memo.set(key, out);
@@ -330,8 +331,15 @@ export function explore(sc, excl = exclusives(sc), limit = 200000, visit) {
       sc.tasks.map(() => 0),
     ).values(),
   ];
-  const sum = f => outcomes.filter(f).reduce((a, o) => a + o.count, 0);
-  return { total: sum(() => true), bad: sum(o => o.bad), outcomes, texts };
+  const narrow = n => (n <= Number.MAX_SAFE_INTEGER ? Number(n) : n);
+  let total = 0n,
+    bad = 0n;
+  for (const o of outcomes) {
+    total += o.count;
+    if (o.bad) bad += o.count;
+    o.count = narrow(o.count);
+  }
+  return { total: narrow(total), bad: narrow(bad), outcomes, texts };
 }
 
 /** 不整合をなくす最小の排他区間を探す */

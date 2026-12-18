@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { check } from '../assets/check.mjs';
+import { explore } from '../assets/core.mjs';
 import stock from '../examples/stock.model.mjs';
 import { cli, root, workspace } from './helpers.mjs';
 
@@ -72,11 +73,21 @@ test('タスクが1つでも、自分の後のステップを待って進めな�
 
 test('正しい結果の先頭に ! があっても、不整合とは別に数える', () => {
   const { scenarios } = checkStock({ result: s => (s.stock === 0 ? { text: '!確認' } : { text: '確認', bad: true }) });
+  assert.equal(scenarios[0].total, 6);
   assert.equal(scenarios[0].bad, 4);
   assert.deepEqual(
     scenarios[0].outcomes.map(o => o.count),
     [2, 4],
   );
+});
+
+test('14ステップずつの3タスクでも、順序の数を丸めない', () => {
+  const tasks = Array.from('ABC', id => ({ id, steps: Array(14).fill({ text: id }) }));
+  const { total, bad, outcomes } = explore({ tasks, result: () => ({ text: '不整合', bad: true }) });
+  const expected = 2_120_572_665_910_728_000n; // 42! / (14!)³
+  assert.equal(total, expected);
+  assert.equal(bad, expected);
+  assert.equal(outcomes[0].count, expected);
 });
 
 test('シーケンス図の列が存在しないノードやタスクを指していればエラーになる', () => {

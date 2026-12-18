@@ -333,8 +333,9 @@ class LocalFigure extends Figure {
     this.last = r;
     const s = say(),
       bad =
-        r.errors.length || r.scenarios?.reduce((n, x, i) => n + (r.shown?.includes(i) && x.multi ? x.bad : 0), 0) || 0,
-      n = r.errors.length || bad || r.warns?.length || 0;
+        r.errors.length ||
+        r.scenarios?.reduce((n, x, i) => (r.shown?.includes(i) && x.multi ? n + BigInt(x.bad) : n), 0n),
+      n = bad || r.warns?.length || 0;
     this.badge.hidden = !n;
     this.badge.textContent = n.toLocaleString('en-US');
     this.badge.classList.toggle('bad', !!bad);

@@ -24,7 +24,7 @@ function page(save, draft = null) {
     scripts +
       `
       file = new FileModel('stock', KIT.examples.stock, 'first');
-      figure = Object.assign(Object.create(Figure.prototype), {
+      figure = Object.assign(Object.create(LocalFigure.prototype), {
         model: file, area: {}, frame: {}, draw() {}, render() {},
       });
       ({ model: file, figure });
@@ -53,6 +53,17 @@ function page(save, draft = null) {
 }
 
 const move = x => ({ nodes: { db: { x } }, edges: {} });
+
+test('チェック欄の印に、表示中のシナリオの不整合を丸めずに合計する', () => {
+  const { figure } = page();
+  figure.lang = 'ja';
+  figure.mark = {};
+  figure.report = { replaceChildren() {} };
+  figure.badge = { classList: { toggle() {} } };
+  const scenarios = [2_120_572_665_910_728_000n, 4, 10].map(bad => ({ multi: true, total: bad, bad, outcomes: [] }));
+  figure.tell({ errors: [], warns: [], scenarios, shown: [0, 1] });
+  assert.equal(figure.badge.textContent, '2,120,572,665,910,728,004');
+});
 
 test('古い図を動かしても、書きかけのコードや作業中のエージェントの変更を消さない', () => {
   const { model, figure } = page();
