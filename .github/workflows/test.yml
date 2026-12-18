@@ -26,3 +26,21 @@ jobs:
           node "$HOME/.agents/skills/scenario-walkthrough-diagram/scripts/walkthrough.mjs" check examples/price-cache.model.mjs
       - name: docs/ が最新か確かめる
         run: node scripts/site.mjs && git diff --exit-code
+  formal:
+    strategy:
+      fail-fast: false
+      matrix:
+        scope: [skill, examples]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Quint と実装の照合と TLC による不変条件の検査
+        run: npx --yes --package=@informalsystems/quint@0.35.0 -- node formal/verify.mjs ${{ matrix.scope }}

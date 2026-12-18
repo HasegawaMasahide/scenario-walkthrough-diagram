@@ -3,9 +3,13 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
+import { check } from '../assets/check.mjs';
+import { explore } from '../assets/core.mjs';
+import stock from '../examples/stock.model.mjs';
 import { cli, root, workspace } from './helpers.mjs';
 
 const example = name => join(root, 'examples', `${name}.model.mjs`);
+const checkStock = changes => check({ ...stock, scenarios: [{ ...stock.scenarios[0], ...changes }] });
 const edit = (path, from, to) => {
   const s = readFileSync(path, 'utf8');
   assert.ok(s.includes(from), from);
@@ -42,6 +46,76 @@ test('排他を足すと、不整合がなくなる', t => {
   const { model } = workspace(t, 'stock');
   edit(model, '// exclusive:', 'exclusive:');
   assert.match(cli('check', model).stdout, /うち不整合0通り|不整合はない/);
+});
+
+test('排他と表示の区間は、同じタスクのステップを順に指定する', () => {
+  for (const range of ['A1-B2', 'A2-A1', 'A1-A2-A2']) {
+    for (const changes of [{ exclusive: [[range, 'B1-B2']] }, { display: [range] }])
+      assert.ok(
+        checkStock(changes).errors.some(e => e.includes(range)),
+        JSON.stringify(changes),
+      );
+  }
+});
+
+test('開始位置とプリセットで、番号を飛ばしたり同じステップを繰り返したりできない', () => {
+  const { errors } = checkStock({ startAt: 'B2', presets: [{ name: '重複', order: 'A1 B1 A1' }] });
+  assert.ok(errors.some(e => e.includes('startAt') && e.includes('B2')));
+  assert.ok(errors.some(e => e.includes('重複') && e.includes('A1')));
+  assert.deepEqual(checkStock({ startAt: 'A → B1, A2 B' }).errors, []);
+});
+
+test('タスクが1つでも、自分の後のステップを待って進めないときはエラーになる', () => {
+  const [a] = stock.scenarios[0].tasks;
+  const { errors } = checkStock({ tasks: [{ ...a, steps: [{ ...a.steps[0], after: 'A2' }, a.steps[1]] }] });
+  assert.ok(errors.some(e => e.includes('進めない')));
+});
+
+test('正しい結果の先頭に ! があっても、不整合とは別に数える', () => {
+  const { scenarios } = checkStock({ result: s => (s.stock === 0 ? { text: '!確認' } : { text: '確認', bad: true }) });
+  assert.equal(scenarios[0].total, 6);
+  assert.equal(scenarios[0].bad, 4);
+  assert.deepEqual(
+    scenarios[0].outcomes.map(o => o.count),
+    [2, 4],
+  );
+});
+
+test('14ステップずつの3タスクでも、順序の数を丸めない', () => {
+  const tasks = Array.from('ABC', id => ({ id, steps: Array(14).fill({ text: id }) }));
+  const { total, bad, outcomes } = explore({ tasks, result: () => ({ text: '不整合', bad: true }) });
+  const expected = 2_120_572_665_910_728_000n; // 42! / (14!)³
+  assert.equal(total, expected);
+  assert.equal(bad, expected);
+  assert.equal(outcomes[0].count, expected);
+});
+
+test('シーケンス図の列が存在しないノードやタスクを指していればエラーになる', () => {
+  const participants = [...stock.scenarios[0].participants, 'missing', { node: 'db', task: 'X' }];
+  const { errors } = checkStock({ participants });
+  assert.ok(errors.some(e => e.includes('participants') && e.includes('missing')));
+  assert.ok(errors.some(e => e.includes('participants') && e.includes('X')));
+});
+
+test('タスクごとに列を分けたときも、すべてのステップの両端に列が要る', () => {
+  const participants = ['shopA', { node: 'db', task: 'A' }, 'shopB'];
+  assert.ok(checkStock({ participants }).errors.some(e => e.includes('B1') && e.includes('db')));
+  assert.deepEqual(checkStock({ participants: [...participants, 'db'] }).errors, []);
+});
+
+test('結果の例に出ない途中の状態でも、表示用の関数を確かめる', () => {
+  const bFirst = s => s.a === null && s.b !== null;
+  const { errors } = checkStock({
+    show: s => (bFirst(s) ? { missing: '値' } : {}),
+    warn: s => (bFirst(s) ? ['missing'] : []),
+    result: (s, end) => {
+      if (!end && bFirst(s)) throw new Error('B が先');
+      return { text: '同じ結果' };
+    },
+  });
+  assert.ok(errors.some(e => e.includes('show') && e.includes('missing')));
+  assert.ok(errors.some(e => e.includes('warn') && e.includes('missing')));
+  assert.ok(errors.some(e => e.includes('result') && e.includes('B が先')));
 });
 
 test('以前のキー flows で書いたモデルも、同じ結果になる', t => {

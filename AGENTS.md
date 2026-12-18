@@ -54,6 +54,7 @@
 | `assets/` | 描画、チェック、レイアウト調整のプログラム |
 | `docs/` | デモページ（GitHub Pages） |
 | `tests/` | 試験。外部パッケージは使わない |
+| [`formal/`](formal/README.md) | Quint と TLC でスキル本体（`skill`）と[同梱の例](formal/examples/README.md)（`examples`）を分けて検査する手順 |
 
 ## このリポジトリを直すとき
 

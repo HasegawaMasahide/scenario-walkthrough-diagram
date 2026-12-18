@@ -119,10 +119,9 @@ export function parseRef(sc, ref) {
   return { task, step };
 }
 const parseRange = (sc, s) => {
-  const [a, b = a] = s.split('-');
-  const p = parseRef(sc, a),
-    q = parseRef(sc, b);
-  return { task: p.task, from: p.step, to: q.step };
+  const [a, b = a, extra] = s.split('-').map(r => parseRef(sc, r.trim()));
+  if (extra || a.task !== b.task || a.step > b.step) throw new Error(ui('badRange', tr(sc.name), s));
+  return { task: a.task, from: a.step, to: b.step };
 };
 export const exclusives = sc => (sc.exclusive ?? []).map(([a, b]) => [parseRange(sc, a), parseRange(sc, b)]);
 
@@ -175,13 +174,23 @@ export function complete(sc, history) {
 }
 /** 最後まで進めた記録。テキストの長さを見積もるのに使う */
 export const sampleRun = sc => replay(sc, complete(sc, [])).log;
-export const toHistory = (sc, order) =>
-  order
+/** タスクごとに次のステップへ進める。指定した番号と違うときは、チェック側に知らせる */
+export function toHistory(sc, order, onWrongStep) {
+  const counts = sc.tasks.map(() => 0);
+  return order
     .trim()
     .split(/[\s→,]+/)
     .filter(Boolean)
-    .map(r => r.replace(/\d+$/, ''))
-    .map(id => sc.tasks.findIndex(f => f.id === id));
+    .map(ref => {
+      const id = ref.replace(/\d+$/, ''),
+        f = sc.tasks.findIndex(task => task.id === id);
+      if (f >= 0) {
+        const n = ++counts[f];
+        if (ref !== id && Number(ref.slice(id.length)) !== n) onWrongStep?.(ref);
+      }
+      return f;
+    });
+}
 export const label = (sc, history) => {
   const c = {};
   return history
@@ -234,9 +243,8 @@ export function parseDisplay(sc, spec) {
     mode: 'pick',
     picks: new Set(
       list.flatMap(s => {
-        const [a, b = a] = s.split('-').map(r => parseRef(sc, r.trim()));
-        if (a.task !== b.task || a.step > b.step) throw new Error(ui('noStep', tr(sc.name), s));
-        return Array.from({ length: b.step - a.step + 1 }, (_, k) => `${a.task}:${a.step + k}`);
+        const { task, from, to } = parseRange(sc, s);
+        return Array.from({ length: to - from + 1 }, (_, k) => `${task}:${from + k}`);
       }),
     ),
   };
@@ -275,8 +283,9 @@ export function overlay(model, sc, history, picked) {
   for (const n in chain) values[n] = chain[n].filter(Boolean);
   return { items, values, roles, state };
 }
-/** 全順序を数える。同じ状態は1度だけ調べるので、通り数が多くても速い */
-export function explore(sc, excl = exclusives(sc), limit = 200000) {
+/** 全順序を数える。同じ状態は1度だけ調べ、指定があれば visit に渡す。
+ * total、bad、count は、安全な整数の範囲を超えたときだけ bigint で返す */
+export function explore(sc, excl = exclusives(sc), limit = 200000, visit) {
   const memo = new Map(),
     texts = new Map();
   let visited = 0;
@@ -310,8 +319,9 @@ export function explore(sc, excl = exclusives(sc), limit = 200000) {
         ? { ...(sc.result?.(state, true) ?? { text: ui('done') }) }
         : { text: ui('deadlock'), bad: true, deadlock: true };
       r.text = tr(r.text);
-      out.set((r.bad ? '!' : '') + r.text, { ...r, count: 1, example: [] });
+      out.set(JSON.stringify([done, !!r.bad, r.text]), { ...r, count: 1n, example: [] });
     }
+    visit?.(state, moved);
     memo.set(key, out);
     return out;
   };
@@ -321,8 +331,15 @@ export function explore(sc, excl = exclusives(sc), limit = 200000) {
       sc.tasks.map(() => 0),
     ).values(),
   ];
-  const sum = f => outcomes.filter(f).reduce((a, o) => a + o.count, 0);
-  return { total: sum(() => true), bad: sum(o => o.bad), outcomes, texts };
+  const narrow = n => (n <= Number.MAX_SAFE_INTEGER ? Number(n) : n);
+  let total = 0n,
+    bad = 0n;
+  for (const o of outcomes) {
+    total += o.count;
+    if (o.bad) bad += o.count;
+    o.count = narrow(o.count);
+  }
+  return { total: narrow(total), bad: narrow(bad), outcomes, texts };
 }
 
 /** 不整合をなくす最小の排他区間を探す */

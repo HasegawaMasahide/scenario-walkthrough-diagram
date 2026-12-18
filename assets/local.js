@@ -39,6 +39,7 @@ const SAY = {
     changed: ([a, b]) => (a === b ? `${a}行目を変えた` : `${a}〜${b}行目を変えた`),
     undo: 'この変更を取り消す',
     undoSure: 'その後の変更も消える。もう一度押すと取り消す',
+    undoChanged: 'ファイルがまた変わった。その変更も含めて取り消すにはもう一度押す',
     undone: '取り消した',
     stopped: '途中で止めた',
     failed: '失敗した: ',
@@ -88,6 +89,7 @@ const SAY = {
     changed: ([a, b]) => (a === b ? `Changed line ${a}` : `Changed lines ${a}–${b}`),
     undo: 'Undo this change',
     undoSure: 'Later changes will be lost too. Press again to undo',
+    undoChanged: 'The file changed again. Press again to discard those changes too',
     undone: 'Undone',
     stopped: 'Stopped',
     failed: 'Failed: ',
@@ -190,31 +192,34 @@ class FileModel extends Model {
     clearTimeout(this.timer);
     this.timer = setTimeout(() => this.push(), 400);
   }
-  async push(force) {
-    if (this.src === this.saved || this.clash) return status();
-    if (this.sending) {
-      this.again = true;
-      return;
+  /** 会話や書き出しの前には、保存中に加わった変更まで待つ */
+  push() {
+    clearTimeout(this.timer);
+    return (this.sending ??= this.flush().finally(() => {
+      this.sending = null;
+    }));
+  }
+  async flush() {
+    while (!this.clash && this.src !== this.saved) {
+      const src = this.src,
+        base = this.hash;
+      // 応答が途切れると、書き換えが済んだかは分からない。元の内容に戻しても再確認する
+      this.saved = null;
+      const r = await call('PUT', 'model', { src, base, page: this.page }).catch(() => ({ status: 0 }));
+      // 応答より先に届いた、別の画面や外での変更を巻き戻さない
+      if (this.saved !== null || this.clash) continue;
+      if (r.status === 200 || (r.status === 409 && r.src === src)) {
+        this.saved = src;
+        this.hash = r.hash;
+      } else if (r.status === 409 && !r.busy) this.take(r.src, r.hash);
+      else {
+        status('bad', say().held);
+        this.timer = setTimeout(() => this.push(), 1500);
+        return false;
+      }
     }
-    this.sending = true;
-    const src = this.src;
-    let r;
-    try {
-      r = await call('PUT', 'model', { src, base: this.hash, force });
-    } catch {
-      r = { status: 0 };
-    }
-    this.sending = false;
-    if (r.status === 200) {
-      this.saved = src;
-      this.hash = r.hash;
-    } else if (r.status === 409) this.conflict(r.src, r.hash);
-    else setTimeout(() => this.push(force), 1500);
     status();
-    if (this.again) {
-      this.again = false;
-      this.push();
-    }
+    return !this.clash;
   }
   /** ファイルが外で変わった。画面に未保存の変更がなければ、そのまま受け取る */
   take(src, hash) {
@@ -225,7 +230,8 @@ class FileModel extends Model {
       notice(null);
       return status();
     }
-    if (this.src !== this.saved) return this.conflict(src, hash);
+    if (!this.sending && !this.clash && hash === this.hash) return;
+    if (this.clash || this.src !== this.saved) return this.conflict(src, hash);
     this.accept(src, hash);
   }
   accept(src, hash) {
@@ -245,7 +251,9 @@ class FileModel extends Model {
         say().mine,
         () => {
           this.clash = false;
-          this.push(true);
+          this.saved = src;
+          this.hash = hash;
+          this.push();
         },
       ],
     );
@@ -327,8 +335,9 @@ class LocalFigure extends Figure {
     this.last = r;
     const s = say(),
       bad =
-        r.errors.length || r.scenarios?.reduce((n, x, i) => n + (r.shown?.includes(i) && x.multi ? x.bad : 0), 0) || 0,
-      n = r.errors.length || bad || r.warns?.length || 0;
+        r.errors.length ||
+        r.scenarios?.reduce((n, x, i) => (r.shown?.includes(i) && x.multi ? n + BigInt(x.bad) : n), 0n),
+      n = bad || r.warns?.length || 0;
     this.badge.hidden = !n;
     this.badge.textContent = n.toLocaleString('en-US');
     this.badge.classList.toggle('bad', !!bad);
@@ -471,9 +480,7 @@ class Chat {
   }
   async send(text) {
     if (!text.trim() || busy || !agent) return;
-    clearTimeout(file.timer);
-    await file.push();
-    if (file.clash) return;
+    if (!(await file.push())) return;
     const r = await call('POST', 'chat', { text, state: this.figure.state() }).catch(() => ({ status: 0 }));
     if (r.status === 202) {
       if (this.input.value === text) this.input.value = '';
@@ -582,19 +589,21 @@ class Chat {
   }
   undo(e) {
     const b = make('button', { type: 'button', disabled: busy }, say().undo);
-    let sure = false;
+    let base, timer;
+    const reset = () => {
+      base = undefined;
+      b.textContent = say().undo;
+    };
     b.onclick = async () => {
-      clearTimeout(file.timer);
-      await file.push();
-      const r = await call('POST', 'undo', { id: e.id, force: sure });
-      if (r.status === 409 && !r.busy) {
-        sure = true;
-        b.textContent = say().undoSure;
-        setTimeout(() => {
-          sure = false;
-          b.textContent = say().undo;
-        }, 5000);
-      }
+      // 押した時点で確認した版だけを対象にする。保存待ちの間に警告が変わったら押し直す。
+      const confirmed = base;
+      if (!(await file.push()) || confirmed !== base) return;
+      const r = await call('POST', 'undo', { id: e.id, base: confirmed });
+      clearTimeout(timer);
+      if (r.status !== 409 || r.busy || !r.hash) return reset();
+      b.textContent = confirmed ? say().undoChanged : say().undoSure;
+      base = r.hash;
+      timer = setTimeout(reset, 5000);
     };
     return b;
   }
@@ -632,8 +641,7 @@ $('lang').onclick = () => {
   figure.chat.draw();
 };
 $('html').onclick = async () => {
-  clearTimeout(file.timer);
-  await file.push();
+  if (!(await file.push())) return;
   const html = await figure.html();
   if (!html) return status('bad', say().htmlBad);
   const r = await call('POST', 'html', { html }).catch(() => ({}));
@@ -655,6 +663,7 @@ const hear = {
       el.dataset.model = m.name;
       figure = new LocalFigure(el, () => file, lang);
     } else file.take(m.src, m.hash);
+    file.page = m.page;
     figure.chat.entries = m.chat;
     words();
     work(m.busy);

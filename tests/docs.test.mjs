@@ -12,6 +12,10 @@ const DOCS = [
   'README.en.md',
   'AGENTS.md',
   'SKILL.md',
+  'formal/README.md',
+  'formal/README.en.md',
+  'formal/examples/README.md',
+  'formal/examples/README.en.md',
   'references/concept.md',
   'references/guide.md',
   'references/guide.en.md',
@@ -46,6 +50,8 @@ test('リポジトリの中へのリンクが切れていない', () => {
 test('日本語版と英語版の、見出しの数と深さが揃っている', () => {
   for (const [ja, en] of [
     ['README.md', 'README.en.md'],
+    ['formal/README.md', 'formal/README.en.md'],
+    ['formal/examples/README.md', 'formal/examples/README.en.md'],
     ['references/concept.md', 'references/concept.en.md'],
     ['references/terms.md', 'references/terms.en.md'],
     ['references/guide.md', 'references/guide.en.md'],

@@ -274,7 +274,7 @@ class Figure {
     this.run();
   }
   askReset() {
-    if (this.model.src === this.model.original) return;
+    if (this.area.readOnly || this.model.src === this.model.original) return;
     if (!this.sure) {
       this.sure = true;
       this.reset.textContent = this.t.resetAsk;
@@ -306,7 +306,7 @@ class Figure {
     const src = this.model.src,
       turn = (this.turn = (this.turn ?? 0) + 1),
       r = await examine(this.model.name + (this.pick.chapter ?? ''), src, { lang: this.lang, pick: this.pick }, this.t);
-    if (turn !== this.turn) return;
+    if (turn !== this.turn || src !== this.model.src) return;
     this.tell(r);
     if (r.errors.length) return;
     this.good = { src, title: r.title, langs: r.langs };
@@ -358,10 +358,19 @@ class Figure {
   }
   /** 図の上で動かしたレイアウトを、モデルのコードに書き戻す。動かした図は描き直さない */
   adjust(layout) {
-    const draft = this.model.src === this.model.original ? store.get(this.model.name) : null,
-      src = KIT.patchLayout(draft ?? this.frame.source ?? this.model.original, layout);
+    const frame = this.frame,
+      base = frame.source ?? this.model.original;
+    // チェック中やエラーの後に残っている古い図で、書きかけのコードを上書きしない
+    if (this.area.readOnly || this.model.src !== (frame.applied ?? base)) {
+      if (this.good && !this.next) this.render();
+      return;
+    }
+    // layout は最初に描いたときからの差分。続けて動かすときも同じ下書きに当てる
+    frame.layoutBase ??= frame.source ?? store.get(this.model.name) ?? base;
+    const src = KIT.patchLayout(frame.layoutBase, layout);
     if (!src || src === this.model.src) return;
-    this.quiet = draft == null ? src : null;
+    frame.applied = src;
+    this.quiet = frame.layoutBase === base ? src : null;
     this.area.value = src;
     this.draw();
     this.model.update(src, this);
@@ -446,10 +455,10 @@ class Figure {
     this.toggle.textContent = this.pane.hidden ? t.edit : t.close;
     this.toggle.hidden = !this.root.dataset.page;
     this.reset.textContent = t.reset;
-    this.reset.disabled = this.model.src === this.model.original;
+    this.reset.disabled = this.area.readOnly || this.model.src === this.model.original;
     this.saveModel.textContent = t.saveModel;
     this.saveHtml.textContent = t.saveHtml;
-    this.saveHtml.disabled = !this.good;
+    this.saveHtml.disabled = this.good?.src !== this.model.src;
     this.area.setAttribute('aria-label', t.code);
   }
   setLang(lang, first) {

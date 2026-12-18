@@ -135,6 +135,7 @@ In general, the agent in the chat can read the folder you run the command in, th
 
 The left side switches between a chat with your agent, the code, and the check results. On the right you can drag nodes and edges.
 Every change goes to the same file, and the diagram and the check results follow right away. You can undo each of the agent's changes.
+The editor asks for confirmation if this would discard later edits. If another edit arrives before you confirm, the editor asks again.
 If the file does not exist, you start from a small template. Describe the diagram you want in the chat.
 
 The chat uses an agent installed on your machine. Sign in to it in a terminal first.
@@ -188,6 +189,9 @@ Switch the language at the top right.
 ## What it can and cannot tell you
 
 The search covers what you wrote in the model. Whether your code behaves like the model is something to confirm in the code and with tests.
+
+The [skill verification suite](formal/README.en.md) covers scheduling, model validation, saves and undo, agent sessions and permissions, and agreement between the instructions and CLI.
+[Checks on the stock and price cache examples](formal/examples/README.en.md) run separately. These development checks receive no user models.
 
 ## Where the idea came from, and related work
 
