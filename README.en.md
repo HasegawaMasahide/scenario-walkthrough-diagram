@@ -9,11 +9,13 @@
 
 <p align="center">
   A skill for AI agents that turns a state, architecture, or sequence diagram into a single HTML page.<br>
-  You pick a scenario, and the page highlights one step at a time.
+  You pick a scenario, and the page highlights one step at a time.<br>
+  Review a design with Quint and replay the order of events that breaks it.
 </p>
 
 <p align="center">
   <a href="https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=en"><b>Try the live demo</b></a> |
+  <a href="https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=en#quint"><b>Replay a Quint counterexample</b></a> |
   <a href="https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=en#editor"><b>Write one in your browser</b></a> |
   <a href="#quick-start"><b>Quick start</b></a> |
   <a href="#install"><b>Install</b></a> |
@@ -34,7 +36,12 @@ The thinking behind it is in [references/concept.en.md](references/concept.en.md
 
 ## Quick start
 
-You need Node.js and Git. The commands are the same in a macOS or Linux terminal and in PowerShell on Windows.
+**Try it without installing anything** · [Open the stock counterexample found by Quint](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=en#quint)
+
+Click **Show counterexample**. Both items have sold, yet the database still shows one in stock. Click **Before last step** to compare the values before and after the final write.
+The demo replays a previously discovered order. To [look for counterexamples in your own scenario](#review-a-scenario-with-quint), run Quint locally.
+
+The local setup below requires Node.js and Git. The commands work in a macOS or Linux terminal and in PowerShell on Windows.
 
 **1. Get the skill**
 
@@ -58,7 +65,9 @@ node "$HOME/.agents/skills/scenario-walkthrough-diagram/scripts/walkthrough.mjs"
 
 Ask in the chat, for example "Make this a state diagram of our order process. I want to see payment retries and cancelling at the retry limit", or edit the code. Press Write HTML, and `order.html` appears next to the model.
 
-You can also start from a conversation with your agent, without these commands. Get the skill, reopen the agent, and ask it to "draw a state diagram of our order process". Then ask it to "open this in the live editor" to change the result on the same page.
+**Ask your usual agent** · After step 1, you can reopen your agent and give it your requirements or code along with a request like this.
+
+> Review this checkout with Quint. If a retry after a lost payment response could charge the customer twice, show me the order in a diagram.
 
 ## Install
 
@@ -115,19 +124,18 @@ node scripts/walkthrough.mjs build examples/price-cache.model.mjs --lang en
 
 ## Review a scenario with Quint
 
-> Review this checkout with Quint. If a retry after a lost payment response could charge the customer twice, show me the order in a diagram.
-
 Your agent [derives the properties](references/invariant-design.en.md) from the requirements or code and [writes a Quint specification and a diagram model](references/formal-modeling.en.md).
 When the search finds a counterexample or a target edge case, the review tool checks the order and intermediate values in JS. It can open the diagram one step before the event.
 
-To try the stock example, use Node.js 24 on Linux or WSL and run the following from the skill root. The first run downloads Quint.
+To search for the stock counterexample from the demo, use Node.js 24 on Linux or WSL and run the following from the skill root. The first run downloads Quint.
 
 ```sh
-npx --yes --package=@informalsystems/quint@0.35.0 -- node scripts/review.mjs examples/stock.en.model.mjs templates/quint/stock.qnt --seed 1 --html stock-race.html
+npx --yes --package=@informalsystems/quint@0.35.0 -- node scripts/review.mjs examples/stock.en.model.mjs templates/quint/stock.qnt --samples 100 --seed 1 --html stock-race.html
 ```
 
-Open `stock-race.html` and click “Show counterexample” to see how one item remains in stock after two sales.
-This search runs a limited number of trials. Finding no counterexample does not establish safety.
+Open `stock-race.html` to replay the result. Replace `--html stock-race.html` with `--observe bothRead --html both-read.html` to find the moment when both shops have read the stock and neither has written yet.
+
+The search runs a limited number of trials. Finding no counterexample does not establish safety.
 See [replay and exhaustive checks with TLC](references/counterexample.en.md) for existing scenarios and how to compare a fix.
 
 ## Try it in your browser

@@ -1,6 +1,6 @@
 # scenario-walkthrough-diagram
 
-> An Agent Skill for AI agents (Claude Code, Codex, Gemini CLI, GitHub Copilot, Cursor, OpenCode, and others) that turns a state, architecture, or sequence diagram into one self-contained HTML page. A reader picks a scenario and steps through it. Concurrent work is split into tasks, and a checker runs every order to find the ones that give a wrong result. Needs Node.js, no other packages. MIT License.
+> An Agent Skill for AI agents (Claude Code, Codex, Gemini CLI, GitHub Copilot, Cursor, OpenCode, and others) that turns a state, architecture, or sequence diagram into one self-contained HTML page. A reader picks a scenario and steps through it. Concurrent work is split into tasks, and a checker runs every order to find the ones that give a wrong result. Ordinary diagrams need only Node.js. Optional design reviews use Quint to find and replay counterexamples. MIT License.
 
 This page is a demo with a live editor that runs in the browser. To install the skill or write a model, read the files below.
 
@@ -29,6 +29,14 @@ Open the live editor. Run it in the folder where the model should be kept. A mis
 - [model.d.ts](https://raw.githubusercontent.com/HasegawaMasahide/scenario-walkthrough-diagram/main/references/model.d.ts): the model format
 - [stock.en.model.mjs](https://raw.githubusercontent.com/HasegawaMasahide/scenario-walkthrough-diagram/main/examples/stock.en.model.mjs): a small example with concurrent tasks
 - [price-cache.model.mjs](https://raw.githubusercontent.com/HasegawaMasahide/scenario-walkthrough-diagram/main/examples/price-cache.model.mjs): a race between a read and an update
+
+## Reviewing a scenario with Quint
+
+[Replay a stock update race](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=en#quint) in the browser without installing anything. The demo uses a saved trace. To explore a new scenario, run Quint locally outside the live editor chat.
+
+- [Choose properties and edge cases](https://raw.githubusercontent.com/HasegawaMasahide/scenario-walkthrough-diagram/main/references/invariant-design.en.md)
+- [Model the scenario in Quint and JS](https://raw.githubusercontent.com/HasegawaMasahide/scenario-walkthrough-diagram/main/references/formal-modeling.en.md)
+- [Search, replay and compare fixes](https://raw.githubusercontent.com/HasegawaMasahide/scenario-walkthrough-diagram/main/references/counterexample.en.md)
 
 ## Optional
 

@@ -9,11 +9,13 @@
 
 <p align="center">
   状態遷移図、システム構成図、シーケンス図を、シナリオとステップを選んで<br>
-  該当箇所だけを強調できる1枚のHTMLにする、AIエージェント向けのスキルです。
+  該当箇所だけを強調できる1枚のHTMLにする、AIエージェント向けのスキルです。<br>
+  Quintで設計をレビューし、不整合が起きる順序を図で再現できます。
 </p>
 
 <p align="center">
   <a href="https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=ja"><b>動くデモを見る</b></a> |
+  <a href="https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=ja#quint"><b>Quintの反例を再生</b></a> |
   <a href="https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=ja#editor"><b>ブラウザで書いてみる</b></a> |
   <a href="#クイックスタート"><b>クイックスタート</b></a> |
   <a href="#入れ方"><b>入れ方</b></a> |
@@ -36,7 +38,12 @@
 
 ## クイックスタート
 
-Node.jsとGitが要ります。コマンドは、macOSとLinuxの端末でも、WindowsのPowerShellでも同じです。
+**インストールなしで試す**　[Quintが見つけた在庫の反例を開く](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=ja#quint)
+
+「反例を再現」を押すと、残り2個を売り切ったのに、在庫が1個と記録されます。「直前に戻る」で、最後の書き込みの前後を比べてください。
+デモでは事前に見つけた順序を再生します。[自分のシナリオで反例を探す](#quint-でシナリオをレビューする)ときは、手元でQuintを使います。
+
+次の手順で手元にスキルを置いて図を作るには、Node.jsとGitが要ります。コマンドはmacOSとLinuxの端末でも、WindowsのPowerShellでも同じです。
 
 **1. スキルを置く**
 
@@ -60,7 +67,9 @@ node "$HOME/.agents/skills/scenario-walkthrough-diagram/scripts/walkthrough.mjs"
 
 会話欄で「注文処理の状態遷移図にして。決済の再試行と、上限でのキャンセルを見たい」のように頼むか、コードを直します。「HTMLを書き出す」を押すと、モデルの隣に `order.html` ができます。
 
-コマンドを使わずに、いつものエージェントとの会話から始めることもできます。スキルを置いてからエージェントを開き直し、「注文処理の状態遷移図を作って」と頼みます。できた図は、「ライブエディターで開いて」と頼めば同じ画面で直せます。
+**いつものエージェントに頼む**　手順1の後、エージェントを開き直し、仕様やコードを添えて、こんなふうに頼めます。
+
+> この注文処理をQuintでレビューして。決済後に応答が消え、再試行すると二重請求になる順序があれば、図で再現して。
 
 ## 入れ方
 
@@ -118,19 +127,18 @@ node scripts/walkthrough.mjs build examples/price-cache.model.mjs
 
 ## Quint でシナリオをレビューする
 
-> この注文処理をQuintでレビューして。決済後に応答が消え、再試行すると二重請求になる順序があれば、図で再現して。
-
-依頼を受けたエージェントが、仕様やコードから[検証する条件](references/invariant-design.md)を決め、[Quintの仕様と図のモデル](references/formal-modeling.md)を作ります。
+エージェントが仕様やコードから[検証する条件](references/invariant-design.md)を決め、[Quintの仕様と図のモデル](references/formal-modeling.md)を作ります。
 反例や狙った境界ケースが見つかると、ステップの順序と途中の値が図で再現できるかを確かめ、最後の操作の直前から開くHTMLを作れます。
 
-在庫の例を試すには、Linux または WSL で Node.js 24 を使い、スキルのルートで実行します。初回は Quint を取得します。
+デモと同じ在庫の反例を手元で探すには、Linux または WSL で Node.js 24 を使い、スキルのルートで実行します。初回は Quint を取得します。
 
 ```sh
-npx --yes --package=@informalsystems/quint@0.35.0 -- node scripts/review.mjs examples/stock.model.mjs templates/quint/stock.qnt --seed 1 --html stock-race.html
+npx --yes --package=@informalsystems/quint@0.35.0 -- node scripts/review.mjs examples/stock.model.mjs templates/quint/stock.qnt --samples 100 --seed 1 --html stock-race.html
 ```
 
-`stock-race.html` の「反例を再現」を押すと、2個売っても在庫が1個残る様子が分かります。
-このコマンドの探索には試行回数の上限があります。反例が見つからなくても、すべての順序が安全とは限りません。
+見つかった順序は `stock-race.html` で再生できます。`--html stock-race.html` を `--observe bothRead --html both-read.html` に替えると、両方の窓口が在庫を読み、まだどちらも書き込んでいない瞬間を探せます。
+
+探索には試行回数の上限があるため、反例が見つからなくても、すべての順序が安全とは限りません。
 [再生手順とTLCを使った全状態の検査](references/counterexample.md)に、既存のシナリオでの使い方と対策の比較方法があります。
 
 ## ブラウザで書いて試す

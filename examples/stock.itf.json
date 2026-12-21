@@ -1,0 +1,161 @@
+{
+  "#meta": {
+    "format": "ITF",
+    "format-description": "https://apalache-mc.org/docs/adr/015adr-trace.html",
+    "source": "templates/quint/stock.qnt",
+    "status": "violation",
+    "description": "quint run templates/quint/stock.qnt --backend=typescript --init=init --invariant=safe --max-steps=4 --max-samples=100 --seed=1 --out-itf=stock.itf.json (Quint 0.35.0)"
+  },
+  "vars": [
+    "last",
+    "snapshot",
+    "local"
+  ],
+  "states": [
+    {
+      "#meta": {
+        "index": 0
+      },
+      "last": "",
+      "local": {
+        "a": {
+          "#bigint": "0"
+        },
+        "b": {
+          "#bigint": "0"
+        },
+        "locked": false,
+        "readA": {
+          "#bigint": "0"
+        },
+        "readB": {
+          "#bigint": "0"
+        }
+      },
+      "snapshot": {
+        "sold": {
+          "#bigint": "0"
+        },
+        "stock": {
+          "#bigint": "2"
+        }
+      }
+    },
+    {
+      "#meta": {
+        "index": 1
+      },
+      "last": "B1",
+      "local": {
+        "a": {
+          "#bigint": "0"
+        },
+        "b": {
+          "#bigint": "1"
+        },
+        "locked": false,
+        "readA": {
+          "#bigint": "0"
+        },
+        "readB": {
+          "#bigint": "2"
+        }
+      },
+      "snapshot": {
+        "sold": {
+          "#bigint": "0"
+        },
+        "stock": {
+          "#bigint": "2"
+        }
+      }
+    },
+    {
+      "#meta": {
+        "index": 2
+      },
+      "last": "A1",
+      "local": {
+        "a": {
+          "#bigint": "1"
+        },
+        "b": {
+          "#bigint": "1"
+        },
+        "locked": false,
+        "readA": {
+          "#bigint": "2"
+        },
+        "readB": {
+          "#bigint": "2"
+        }
+      },
+      "snapshot": {
+        "sold": {
+          "#bigint": "0"
+        },
+        "stock": {
+          "#bigint": "2"
+        }
+      }
+    },
+    {
+      "#meta": {
+        "index": 3
+      },
+      "last": "B2",
+      "local": {
+        "a": {
+          "#bigint": "1"
+        },
+        "b": {
+          "#bigint": "2"
+        },
+        "locked": false,
+        "readA": {
+          "#bigint": "2"
+        },
+        "readB": {
+          "#bigint": "2"
+        }
+      },
+      "snapshot": {
+        "sold": {
+          "#bigint": "1"
+        },
+        "stock": {
+          "#bigint": "1"
+        }
+      }
+    },
+    {
+      "#meta": {
+        "index": 4
+      },
+      "last": "A2",
+      "local": {
+        "a": {
+          "#bigint": "2"
+        },
+        "b": {
+          "#bigint": "2"
+        },
+        "locked": false,
+        "readA": {
+          "#bigint": "2"
+        },
+        "readB": {
+          "#bigint": "2"
+        }
+      },
+      "snapshot": {
+        "sold": {
+          "#bigint": "2"
+        },
+        "stock": {
+          "#bigint": "1"
+        }
+      }
+    }
+  ]
+}

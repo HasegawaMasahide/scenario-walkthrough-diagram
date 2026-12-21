@@ -53,6 +53,46 @@ test('リポジトリの中へのリンクが切れていない', () => {
     }
 });
 
+test('日英のクイックスタートから、Quint の反例と同じ順序の図を開ける', () => {
+  const page = read('docs/index.html');
+  const trace = JSON.parse(read('examples/stock.itf.json'));
+  assert.equal(trace['#meta'].status, 'violation');
+  assert.ok(page.includes('id="quint"'));
+  const steps = JSON.parse(page.match(/<script id="stock-trace" type="application\/json">(.+)<\/script>/)[1]);
+  // 解説と実際の反例を揃える / Keep the descriptions in sync with the trace.
+  assert.deepEqual(steps, [
+    { last: 'B1', stock: 2, sold: 0 },
+    { last: 'A1', stock: 2, sold: 0 },
+    { last: 'B2', stock: 1, sold: 1 },
+    { last: 'A2', stock: 1, sold: 2 },
+  ]);
+  const order = steps.map(s => s.last);
+  assert.deepEqual(
+    order,
+    trace.states.slice(1).map(s => s.last),
+  );
+  for (const [lang, suffix] of [
+    ['ja', ''],
+    ['en', '.en'],
+  ]) {
+    const readme = read('README' + suffix + '.md');
+    const quick = readme.split(/^## (?:クイックスタート|Quick start)$/m)[1].split(/^## /m)[0];
+    assert.ok(quick.includes('?lang=' + lang + '#quint'));
+    const file = 'stock-race' + suffix + '.html';
+    assert.ok(page.includes('href="' + file + '"'));
+    const { at } = JSON.parse(read('docs/' + file).match(/^const PICK = (.+);$/m)[1]);
+    assert.equal(at.order, order.slice(0, -1).join(' '));
+    for (const preset of at.presets) {
+      assert.ok(quick.includes(preset.name[lang]));
+      assert.ok(page.includes(preset.name[lang]));
+    }
+    assert.deepEqual(
+      at.presets.map(p => p.order),
+      [at.order, order.join(' ')],
+    );
+  }
+});
+
 test('日本語版と英語版の、見出しの数と深さが揃っている', () => {
   for (const [ja, en] of [
     ['README.md', 'README.en.md'],
