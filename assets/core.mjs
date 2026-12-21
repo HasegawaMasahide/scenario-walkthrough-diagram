@@ -144,16 +144,18 @@ export function blockers(sc, counts, f, excl = exclusives(sc)) {
   return [...new Set(out)];
 }
 
-/** 順序（タスクの番号の配列）を最初から再生する */
-export function replay(sc, history) {
+/** 順序を最初から再生する。visit は初期状態と各ステップ直後の状態をその場で読む */
+export function replay(sc, history, visit) {
   const state = sc.init ? sc.init() : {},
     counts = sc.tasks.map(() => 0),
     log = [];
+  visit?.(state, 0);
   for (const f of history) {
     const i = counts[f]++,
       step = sc.tasks[f].steps[i];
     step.do?.(state);
     log.push({ f, i, step, text: stepText(step, state) });
+    visit?.(state, log.length);
   }
   return { state, counts, log };
 }

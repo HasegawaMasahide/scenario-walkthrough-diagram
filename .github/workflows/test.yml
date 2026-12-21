@@ -44,3 +44,19 @@ jobs:
           java-version: '21'
       - name: Quint と実装の照合と TLC による不変条件の検査
         run: npx --yes --package=@informalsystems/quint@0.35.0 -- node formal/verify.mjs ${{ matrix.scope }}
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: 反例と到達例を JS と照合して HTML に出力する
+        run: npx --yes --package=@informalsystems/quint@0.35.0 -- node --test formal/review.test.mjs
+      - name: 対策後のひな形を TLC で全探索する
+        run: npx --yes --package=@informalsystems/quint@0.35.0 -- quint verify templates/quint/stock.qnt --backend=tlc --invariant=safe --init=lockedInit --apalache-version=0.62.4

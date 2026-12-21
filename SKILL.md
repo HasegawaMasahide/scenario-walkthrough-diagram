@@ -1,8 +1,8 @@
 ---
 name: scenario-walkthrough-diagram
-description: 状態遷移図、システム構成図、シーケンス図を、シナリオとステップを選んで該当箇所だけを強調できる1枚のHTMLにする。並行する処理はタスクごとに別々に進められ、待ち合わせの抜けと、結果が壊れる実行順序を全列挙で見つける。「状態遷移図を描いて」「構成図で処理の流れを見せて」「シーケンス図にして」「この仕様やコードの動きを図で説明して」「同じ構成図を章ごとに違うシナリオで見せたい」「キャッシュ、キュー、排他、競合(race condition)、再試行、障害時の動きをレビューしたい」と言われたときに使う。HTMLや操作できる図と指定されていなくても、経路が2つ以上ある動きを説明するなら使う。1枚の静止画、経路が1本の手順、組織図、ER図、数値のグラフには使わない。Also use it for requests in English. Turns a state, architecture, or sequence diagram into one HTML page that highlights each step of a chosen scenario, and lists every order of concurrent tasks to find races and missing waits. Typical requests are "draw a state diagram", "show how this system works", "sequence diagram", "what if Redis goes down", "is there a race condition here".
+description: 状態遷移図、システム構成図、シーケンス図を、シナリオとステップを選んで該当箇所だけを強調できる1枚のHTMLにする。並行する処理はタスクごとに別々に進められ、待ち合わせの抜けと、結果が壊れる実行順序を全列挙で見つける。「状態遷移図を描いて」「構成図で処理の流れを見せて」「シーケンス図にして」「この仕様やコードの動きを図で説明して」「同じ構成図を章ごとに違うシナリオで見せたい」「キャッシュ、キュー、排他、競合(race condition)、再試行、障害時の動きをレビューしたい」と言われたときに使う。Quintでユーザーのシナリオから反例やエッジケースを探し、図で再現する設計レビューにも使う。HTMLや操作できる図と指定されていなくても、経路が2つ以上ある動きを説明するなら使う。1枚の静止画、経路が1本の手順、組織図、ER図、数値のグラフには使わない。Also use it for requests in English. Turns a state, architecture, or sequence diagram into one HTML page that highlights each step of a chosen scenario, and lists every order of concurrent tasks to find races and missing waits. Typical requests are "draw a state diagram", "show how this system works", "sequence diagram", "what if Redis goes down", "is there a race condition here", "find a counterexample with Quint".
 license: MIT
-compatibility: Works with any agent that supports Agent Skills. Requires Node.js (tested on v22). No other packages or network access needed.
+compatibility: Works with any agent that supports Agent Skills. Requires Node.js (tested on v22). Ordinary diagrams need no other packages or network access. Optional design reviews use Quint 0.35.0 on Linux or WSL. Exhaustive TLC checks also use Java 21.
 ---
 
 # シナリオ駆動ウォークスルー図
@@ -42,6 +42,17 @@ When the user writes in English, write the model, the report, and any questions 
 
 コードから作るときは、根拠の位置（ファイル名と行）を `info` に入れる。
 確かめられなかった動きは、推測で埋めずに `info` に「未確認」と書き、報告にも挙げる。
+
+#### シナリオの設計レビューを依頼されたとき
+
+Quint での検証、反例や境界ケースの探索、並行処理・再試行・障害復旧の設計レビューを求められたら、次の手順を使う。通常の図の作成だけなら省く。
+
+1. [検証条件の決め方](references/invariant-design.md)（[English](references/invariant-design.en.md)）に従い、仕様で保証することと仮定を区別する。境界値、割り込み、失敗する箇所を絞る。
+2. [形式化の手順](references/formal-modeling.md)（[English](references/formal-modeling.en.md)）に従って、同じ題材から検証用の `.qnt` と手順2の図用モデルを作る。既存のモデルがあれば活用する。ステップ番号と照合する値を両者で揃える。
+3. [探索と再生の手順](references/counterexample.md)（[English](references/counterexample.en.md)）に従い、`scripts/review.mjs` で反例と到達例を分けて探す。最初は順序だけを照合し、再現できたものを図にする。Quint を実行できない場合はその旨を伝え、通常のチェック結果と区別する。
+4. 待ち合わせや排他の対策は別案として再検証する。元の条件、探索範囲、反例の順序、改善案と残る仮定を報告する。見つからなかっただけで安全と断定しない。
+
+この手順は通常の作業環境で行う。ライブエディターの会話欄から呼ばれた場合は、開いているモデルだけを編集し、別ファイルの作成やコマンド実行は行わない。
 
 ### 2. モデルを書く
 
@@ -148,6 +159,7 @@ node <このスキルの場所>/scripts/walkthrough.mjs edit <題材>.model.mjs 
 
 手直しの後は最新のモデルを読み直し、もう一度 `build` する。エラーが出ても以前のHTMLは残るので、そのまま渡さない。
 最新のモデルで `build` が成功したら、HTMLとモデルの両方を渡す。モデルがあれば、仕様が変わったときに作り直せる。
+設計レビューで渡す再生用の図は、最新のモデルで `scripts/review.mjs --html` を再実行し、照合とモデル全体の検査に成功したものを使う。検証に使った `.qnt` も添える。行き止まりの場合は、図の代わりに順序と各タスクの待ち先を報告する。
 成果物を公開する手段（Artifactなど）がある環境では、HTMLをそこに載せる。
 渡した相手が自分で直したいときは、`edit` で開くか、モデルの中身を[デモページのライブエディター](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/#editor)に貼れば、ブラウザだけで書き換えられることを伝える。
 

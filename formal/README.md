@@ -15,6 +15,7 @@ npx --yes --package=@informalsystems/quint@0.35.0 -- node formal/verify.mjs skil
 
 引数を省いても `skill` です。初回は [Quint](https://quint-lang.org/) と、TLC を含む Apalache 0.62.4 をダウンロードします。通常のテストや図の作成には Node.js だけで十分です。
 [GitHub Actions](../.github/workflows/test.yml) では `formal (skill)` と `formal (examples)` の成否を別々に表示します。
+[設計レビューの手順](../references/counterexample.md)に使うコマンドは、別の `review` ジョブで[同梱のひな形](../templates/quint/stock.qnt)を使って[試験](review.test.mjs)します。
 
 [verify.mjs](verify.mjs) は Quint で有限集合を列挙し、ITF 形式で一時保存します。同じ名前の `.mjs` が対応する実装を呼び、仕様との差を調べます。
 不一致があれば該当する入力を表示して失敗します。たとえば `blockers BA` は B1 の後に A1 を実行できるかの食い違いです。

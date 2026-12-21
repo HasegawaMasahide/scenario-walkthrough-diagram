@@ -14,6 +14,7 @@ npx --yes --package=@informalsystems/quint@0.35.0 -- node formal/verify.mjs skil
 
 The default suite is `skill`. The first run downloads [Quint](https://quint-lang.org/) and Apalache 0.62.4, which includes TLC. Building diagrams and running the regular tests require only Node.js.
 [GitHub Actions](../.github/workflows/test.yml) reports separate results for `formal (skill)` and `formal (examples)`.
+The separate `review` job [tests](review.test.mjs) the [design review commands](../references/counterexample.en.md) with the [bundled template](../templates/quint/stock.qnt).
 
 [verify.mjs](verify.mjs) enumerates finite sets with Quint and saves temporary ITF traces. Each matching `.mjs` file calls the implementation and compares its behavior with the specification.
 A mismatch prints the input and fails the run. For example, `blockers BA` means the checks disagree on whether A1 can run after B1.

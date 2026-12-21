@@ -54,12 +54,13 @@
 | `assets/` | 描画、チェック、レイアウト調整のプログラム |
 | `docs/` | デモページ（GitHub Pages） |
 | `tests/` | 試験。外部パッケージは使わない |
+| [`scripts/review.mjs`](references/counterexample.md) | 依頼されたときだけ、利用者のシナリオを Quint で探索し、図で再生する |
 | [`formal/`](formal/README.md) | Quint と TLC でスキル本体（`skill`）と[同梱の例](formal/examples/README.md)（`examples`）を分けて検査する手順 |
 
 ## このリポジトリを直すとき
 
 - `docs/kit.js`、`docs/editor.js`、`docs/editor.css`、`docs/*.html`（`index.html` の本文を除く）は生成物なので、手で直さない。`assets/` か `examples/` を変えたら `node scripts/site.mjs` を実行し、できた差分も一緒にコミットする。
-- 外部パッケージを足さない。Node.jsだけで動くことが、導入の手軽さを支えている。
+- 外部パッケージを足さない。Node.jsだけで動くことが、導入の手軽さを支えている。Quint は任意の設計レビューと形式検証でだけ使い、通常の図の作成と試験には不要にする。
 - 文言は日本語と英語の両方を直す（`README.md` と `README.en.md`、`references/*.md` と `*.en.md`、`assets/i18n.mjs`、`assets/messages.mjs`）。
 - 用語は `references/terms.md` に合わせる。
 - 例は架空の題材にする。実在のシステムや顧客の名前、URLを書かない。

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
+import { diagramFiles } from './kit.mjs';
 import { check } from '../assets/check.mjs';
 import { compose, wrapModel } from '../assets/compose.mjs';
 import { select, setLang, tr } from '../assets/core.mjs';
@@ -98,20 +99,12 @@ if (!errors.length && !warns.length) console.log(M.clean);
 if (errors.length) process.exit(1);
 
 if (cmd === 'build') {
-  const assets = join(dirname(fileURLToPath(import.meta.url)), '..', 'assets'),
-    read = f => readFileSync(join(assets, f), 'utf8'),
-    src = readFileSync(path, 'utf8');
+  const src = readFileSync(path, 'utf8');
   if (!wrapModel(src)) {
     console.error(M.format);
     process.exit(1);
   }
-  const files = {
-      i18n: read('i18n.mjs'),
-      core: read('core.mjs'),
-      layout: read('layout.mjs'),
-      view: read('view.js'),
-      template: read('template.html'),
-    },
+  const files = diagramFiles(),
     base = path.replace(/(\.model)?\.m?js$/, '');
   setLang(langs[0]);
   const write = (target, pick) => {
