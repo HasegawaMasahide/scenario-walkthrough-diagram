@@ -7,7 +7,7 @@ Run locally. Node.js executes the diagram's `.model.mjs` file, so review its sou
 
 ## 1. Find the first counterexample
 
-Use Node.js 24 and Quint 0.35.0 on Linux or WSL. Run these commands from the skill root, or supply paths to the scripts, models and output.
+Use the latest Node.js LTS release and Quint 0.35.0 on Linux or WSL. Run these commands from the skill root, or supply paths to the scripts, models and output.
 If `quint` is already on PATH, start the command at `node scripts/review.mjs`. The first `npx` run fetches the tool. If unavailable, run the regular `check` and report that Quint was not run.
 
 ```sh
