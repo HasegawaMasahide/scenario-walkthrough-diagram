@@ -62,7 +62,7 @@ You can also start from a conversation with your agent, without these commands. 
 
 ## Install
 
-You need Node.js (tested on v22). There are no other dependencies.
+Building diagrams only requires Node.js (tested on v22).
 
 The skill follows the [Agent Skills](https://agentskills.io/specification) format, so it works with Claude Code, Codex, Gemini CLI, GitHub Copilot, Cursor, OpenCode, and others.
 You can hand the URL to your agent and let it do the rest. The steps it follows are in [AGENTS.md](AGENTS.md).
@@ -113,6 +113,23 @@ node scripts/walkthrough.mjs build examples/price-cache.model.mjs --lang en
   Fixed if these two ranges never overlap: A3-A4 with B2 / A3-A4 with B3
 ```
 
+## Review a scenario with Quint
+
+> Review this checkout with Quint. If a retry after a lost payment response could charge the customer twice, show me the order in a diagram.
+
+Your agent [derives the properties](references/invariant-design.en.md) from the requirements or code and [writes a Quint specification and a diagram model](references/formal-modeling.en.md).
+When the search finds a counterexample or a target edge case, the review tool checks the order and intermediate values in JS. It can open the diagram one step before the event.
+
+To try the stock example, use Node.js 24 on Linux or WSL and run the following from the skill root. The first run downloads Quint.
+
+```sh
+npx --yes --package=@informalsystems/quint@0.35.0 -- node scripts/review.mjs examples/stock.en.model.mjs templates/quint/stock.qnt --seed 1 --html stock-race.html
+```
+
+Open `stock-race.html` and click “Show counterexample” to see how one item remains in stock after two sales.
+This search runs a limited number of trials. Finding no counterexample does not establish safety.
+See [replay and exhaustive checks with TLC](references/counterexample.en.md) for existing scenarios and how to compare a fix.
+
 ## Try it in your browser
 
 The [demo page](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=en#editor) is also a live editor. The diagram and the check results follow your changes, and a button replays any order that was found. You can save the model and the finished HTML. A saved model also works with the script.
@@ -135,6 +152,7 @@ In general, the agent in the chat can read the folder you run the command in, th
 
 The left side switches between a chat with your agent, the code, and the check results. On the right you can drag nodes and edges.
 Every change goes to the same file, and the diagram and the check results follow right away. You can undo each of the agent's changes.
+The editor asks for confirmation if this would discard later edits. If another edit arrives before you confirm, the editor asks again.
 If the file does not exist, you start from a small template. Describe the diagram you want in the chat.
 
 The chat uses an agent installed on your machine. Sign in to it in a terminal first.
@@ -142,7 +160,7 @@ If you have more than one, choose with `--agent` at the end, for example `--agen
 What each one needs, the versions that were checked, and how their permissions differ are in [references/guide.en.md](references/guide.en.md#agents-for-the-chat).
 
 - The agent can only write to the model file you opened. Writing to other files and running commands that change files are refused. Actions that an agent takes without asking cannot be stopped ([details](references/guide.en.md#agents-for-the-chat)).
-- The code in a model runs only inside the browser sandbox here. `check` and `build`, on the other hand, run the model directly in Node.js. If you do not know where a model came from, look at it here or on the demo page first.
+- The code in a model runs only inside the browser sandbox here. `check`, `build` and `scripts/review.mjs` run the model directly in Node.js. If you do not know where a model came from, look at it here or on the demo page first.
 - The server can only be reached from this computer. Apart from what goes to the agent when you use the chat, your model is not sent anywhere.
 - The page has only been checked on Linux with Chromium. Automated tests cover the server on Windows and macOS as well.
 
@@ -188,6 +206,9 @@ Switch the language at the top right.
 ## What it can and cannot tell you
 
 The search covers what you wrote in the model. Whether your code behaves like the model is something to confirm in the code and with tests.
+
+The [skill verification suite](formal/README.en.md) covers scheduling, model validation, saves and undo, agent sessions and permissions, and agreement between the instructions and CLI.
+[Checks on the stock and price cache examples](formal/examples/README.en.md) run separately. These development checks receive no user models.
 
 ## Where the idea came from, and related work
 

@@ -5,14 +5,19 @@ import { fileURLToPath } from 'node:url';
 
 export const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const read = (...p) => readFileSync(join(root, ...p), 'utf8');
-/** examples は、モデルの名前と中身 */
-export function kit(examples) {
-  const files = {
+export function diagramFiles() {
+  return {
     i18n: read('assets', 'i18n.mjs'),
     core: read('assets', 'core.mjs'),
     layout: read('assets', 'layout.mjs'),
     view: read('assets', 'view.js'),
     template: read('assets', 'template.html'),
+  };
+}
+/** examples は、モデルの名前と中身 */
+export function kit(examples) {
+  const files = {
+    ...diagramFiles(),
     messages: read('assets', 'messages.mjs'),
     check: read('assets', 'check.mjs'),
   };

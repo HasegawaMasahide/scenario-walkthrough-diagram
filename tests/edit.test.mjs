@@ -42,14 +42,31 @@ test('画面での変更を保存し、外での変更を知らせ、ぶつか�
   const { model } = workspace(t),
     e = await editor(t, model, NONE);
   const mine = e.hello.src.replace('Redis', 'キャッシュ'),
-    saved = await e.call('PUT', 'model', { src: mine, base: e.hello.hash });
+    saved = await e.call('PUT', 'model', { src: mine, base: e.hello.hash, page: e.hello.page });
   assert.equal(saved.status, 200);
   assert.equal(read(model), mine);
-  writeFileSync(model, mine.replace('ブラウザ', '画面'));
-  const news = await e.until(() => e.heard.find(m => m.type === 'model' && m.src.includes('画面')), '外での変更');
+  const outside = mine.replace('ブラウザ', '画面');
+  writeFileSync(model, outside);
+  const news = await e.until(() => e.heard.find(m => m.type === 'model' && m.src === outside), '外での変更');
   assert.equal((await e.call('PUT', 'model', { src: 'x', base: saved.hash })).status, 409);
-  assert.ok(read(model).includes('画面'));
+  assert.equal((await e.call('PUT', 'model', { src: 'x', base: saved.hash, force: true })).status, 409);
+  assert.equal(read(model), outside);
   assert.equal((await e.call('PUT', 'model', { src: mine, base: news.hash })).status, 200);
+});
+
+test('ほかの画面の保存だけを、開いている画面に知らせる', async t => {
+  const { model } = workspace(t),
+    e = await editor(t, model, NONE);
+  const own = await e.call('PUT', 'model', { src: 'こちら', base: e.hello.hash, page: e.hello.page });
+  assert.equal(own.status, 200);
+  const other = await e.call('PUT', 'model', { src: '別の画面', base: own.hash });
+  assert.equal(other.status, 200);
+  writeFileSync(model, '外のエディター');
+  await e.until(() => e.heard.some(m => m.src === '外のエディター'), '外のエディター');
+  assert.deepEqual(
+    e.heard.filter(m => m.type === 'model').map(m => m.src),
+    ['別の画面', '外のエディター'],
+  );
 });
 
 test('改行の種類と、先頭の印を保つ', async t => {
@@ -90,15 +107,23 @@ test('頼むとファイルが変わり、確かめた結果が届き、取り�
   assert.equal((await e.call('POST', 'undo', { id: reply.id })).status, 404, '2度は取り消せない');
 });
 
-test('その後に変わっていたら、確かめてから取り消す', async t => {
+test('取り消しの確認後にもう一度変わったファイルは、再確認するまで残す', async t => {
   const { dir, model } = workspace(t),
     before = read(model),
     e = await editor(t, model, claude(dir));
-  const reply = await e.talk('変えて');
+  const { id } = await e.talk('変えて');
   writeFileSync(model, read(model) + '// 後から\n');
-  assert.equal((await e.call('POST', 'undo', { id: reply.id })).status, 409);
-  assert.ok(read(model).includes('後から'));
-  assert.equal((await e.call('POST', 'undo', { id: reply.id, force: true })).status, 200);
+  const first = await e.call('POST', 'undo', { id });
+  assert.equal(first.status, 409);
+  assert.ok(first.hash);
+  const latest = read(model) + '// 確認中の変更\n';
+  writeFileSync(model, latest);
+  assert.equal((await e.call('POST', 'undo', { id, force: true })).status, 409);
+  const second = await e.call('POST', 'undo', { id, base: first.hash });
+  assert.equal(second.status, 409);
+  assert.notEqual(second.hash, first.hash);
+  assert.equal(read(model), latest);
+  assert.equal((await e.call('POST', 'undo', { id, base: second.hash })).status, 200);
   assert.equal(read(model), before);
 });
 
@@ -145,12 +170,28 @@ test('止める、失敗、断った操作を、それぞれ伝える', async t 
   const long = e.talk('長い');
   await e.until(() => e.heard.some(m => m.type === 'busy' && m.busy), '開始');
   assert.equal((await e.call('POST', 'chat', { text: 'x' })).status, 409, '同時には頼めない');
+  const saved = await e.call('PUT', 'model', { src: '別の画面', base: e.hello.hash });
   await new Promise(r => setTimeout(r, 400));
   await e.call('POST', 'stop');
   assert.equal((await long).state, 'stopped');
+  assert.deepEqual([saved.status, saved.busy], [409, true], '別の画面からの保存を会話の変更に混ぜない');
   const failed = await e.talk('失敗');
   assert.deepEqual([failed.state, failed.error], ['failed', 'Not logged in']);
   assert.deepEqual((await e.talk('拒否')).denied, [{ name: 'Write', target: 'other.txt' }]);
+});
+
+test('画面のチェックを待っている間にも、会話を止められる', async t => {
+  const { dir, model } = workspace(t),
+    args = ['--agent', 'fake', '--command', command(dir, 'fake-acp.mjs')],
+    e = await editor(t, model, args, { answer: null });
+  const pending = e.talk('変えて');
+  const check = await e.until(() => e.heard.find(m => m.type === 'check'), 'チェック');
+  await e.call('POST', 'stop');
+  const reply = await pending;
+  await e.call('POST', 'checked', { id: check.id, text: 'OK', errors: false });
+  assert.equal(reply.state, 'stopped');
+  assert.ok(reply.changed);
+  assert.equal((await e.talk('続き')).state, 'done');
 });
 
 test('サーバーのプログラムは、モデルを読み込まない', () => {

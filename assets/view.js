@@ -868,12 +868,13 @@ function drawSteps() {
     hist = [];
     draw();
   });
-  (sc.presets ?? []).forEach(p =>
+  // レビューの順序は対象のシナリオだけに加える / Keep trace controls on their original scenario.
+  const review = sc === SOURCE.scenarios[PICK.at?.scenario] ? PICK.at?.presets : null;
+  for (const p of [...(review ?? []), ...(sc.presets ?? [])])
     btn(T, tr(p.name), () => {
       hist = toHistory(sc, p.order);
       draw();
-    }),
-  );
+    });
   if (!multi) {
     const c = node(
       'span',

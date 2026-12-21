@@ -64,7 +64,7 @@ node "$HOME/.agents/skills/scenario-walkthrough-diagram/scripts/walkthrough.mjs"
 
 ## 入れ方
 
-Node.jsが必要です（動作を確かめたのはv22です）。外部パッケージは使いません。
+通常の図の作成にはNode.jsが必要です（動作を確かめたのはv22です）。追加のパッケージは要りません。
 
 [Agent Skills](https://agentskills.io/specification) の形式なので、Claude Code、Codex、Gemini CLI、GitHub Copilot、Cursor、OpenCodeなどで使えます。
 エージェントに頼むなら、URLを渡すだけです。手順は [AGENTS.md](AGENTS.md) に書いてあります。
@@ -116,6 +116,23 @@ node scripts/walkthrough.mjs build examples/price-cache.model.mjs
   この2区間を同時に動かさなければ防げる: A3-A4 と B2 / A3-A4 と B3
 ```
 
+## Quint でシナリオをレビューする
+
+> この注文処理をQuintでレビューして。決済後に応答が消え、再試行すると二重請求になる順序があれば、図で再現して。
+
+依頼を受けたエージェントが、仕様やコードから[検証する条件](references/invariant-design.md)を決め、[Quintの仕様と図のモデル](references/formal-modeling.md)を作ります。
+反例や狙った境界ケースが見つかると、ステップの順序と途中の値が図で再現できるかを確かめ、最後の操作の直前から開くHTMLを作れます。
+
+在庫の例を試すには、Linux または WSL で Node.js 24 を使い、スキルのルートで実行します。初回は Quint を取得します。
+
+```sh
+npx --yes --package=@informalsystems/quint@0.35.0 -- node scripts/review.mjs examples/stock.model.mjs templates/quint/stock.qnt --seed 1 --html stock-race.html
+```
+
+`stock-race.html` の「反例を再現」を押すと、2個売っても在庫が1個残る様子が分かります。
+このコマンドの探索には試行回数の上限があります。反例が見つからなくても、すべての順序が安全とは限りません。
+[再生手順とTLCを使った全状態の検査](references/counterexample.md)に、既存のシナリオでの使い方と対策の比較方法があります。
+
 ## ブラウザで書いて試す
 
 [デモページ](https://hasegawamasahide.github.io/scenario-walkthrough-diagram/?lang=ja#editor)は、モデルのライブエディターを兼ねています。
@@ -140,6 +157,7 @@ node "$HOME/.agents/skills/scenario-walkthrough-diagram/scripts/walkthrough.mjs"
 
 左の欄で、エージェントに言葉で頼む、コードを直す、チェックの結果を見る、を切り替えられます。右の図では、ノードとエッジをドラッグで動かせます。
 どの方法で直しても同じファイルに保存され、図とチェックの結果がすぐ変わります。エージェントの変更は、1回ごとに取り消せます。
+その後の編集も消えるときは確認が出ます。確認中にさらに編集があれば、もう一度確認が出ます。
 ファイルがなければ、小さなひな形から始まります。作りたい図を、会話欄に書いてください。
 
 会話には、手元に入っているエージェントを使います。先に端末でログインしておいてください。
@@ -147,7 +165,7 @@ node "$HOME/.agents/skills/scenario-walkthrough-diagram/scripts/walkthrough.mjs"
 それぞれに要るもの、確かめた版、権限の違いは [references/guide.md](references/guide.md#会話に使うエージェント) にあります。
 
 - エージェントが書き換えられるのは、開いているモデルのファイルだけです。ほかのファイルへの書き込みと、ファイルを変えるコマンドは断ります。ただし、エージェントが尋ねずに行う操作は止められません（[詳しい説明](references/guide.md#会話に使うエージェント)）。
-- モデルのコードは、ブラウザのサンドボックスの中だけで動きます。いっぽう `check` と `build` は、モデルをNode.jsでそのまま実行します。出所の分からないモデルは、先にこの画面かデモページで中を確かめてください。
+- モデルのコードは、ブラウザのサンドボックスの中だけで動きます。いっぽう `check`、`build`、`scripts/review.mjs` は、モデルをNode.jsでそのまま実行します。出所の分からないモデルは、先にこの画面かデモページで中を確かめてください。
 - サーバーはこのパソコンの中からだけ開けます。モデルの中身は、会話欄で頼んだときにエージェントへ渡るほかは、外に送られません。
 - 画面を確かめたのは、LinuxとChromiumの組み合わせだけです。サーバーの動きは、WindowsとmacOSでも自動の試験で確かめています。
 
@@ -194,6 +212,9 @@ node "$HOME/.agents/skills/scenario-walkthrough-diagram/scripts/walkthrough.mjs"
 
 順序の全列挙で確かめるのは、モデルに書いた範囲です。
 実装がモデルどおりに動くかどうかは、コードとテストで確かめてください。
+
+開発時には、[スキル本体の検証](formal/README.md)で、順序の列挙、モデルの検査、保存と取り消し、エージェント連携と権限、手順書とコマンドの整合性を確かめています。
+[在庫と価格キャッシュの例の検証](formal/examples/README.md)は別に実行します。利用者のモデルをこの検証に送る処理はありません。
 
 ## 着想元と先行例
 

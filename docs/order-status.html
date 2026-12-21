@@ -130,8 +130,9 @@ const UI = {
     adjustHead: t => `「${t}」のレイアウトの変更。モデルの次の値を書き換える`,
     noScenario: (id, all) => `シナリオ ${id} はない。使えるのは ${all}`,
     noChapter: (id, all) => `章 ${id} はない。使えるのは ${all || '（chapters が未定義）'}`,
-    deadlock: '互いに待ち続けて進めない',
+    deadlock: '実行できないステップを待ち続けて進めない',
     noStep: (s, r) => `「${s}」に ${r} というステップはない`,
+    badRange: (s, r) => `「${s}」の区間 ${r} は使えない。A1-A2 のように同じタスクのステップを順に書く`,
     tooMany: n => `状態が${n}を超えた。タスクかステップを減らす`,
     badRoute: (k, r) => `エッジ ${k} の route「${r}」は使えない`,
   },
@@ -202,8 +203,9 @@ const UI = {
     adjustHead: t => `Layout changes for "${t}". Set these values in the model`,
     noScenario: (id, all) => `No scenario ${id}. Available: ${all}`,
     noChapter: (id, all) => `No chapter ${id}. Available: ${all || '(no chapters defined)'}`,
-    deadlock: 'Stuck: the tasks wait for each other forever',
+    deadlock: 'Stuck waiting for a step that cannot run',
     noStep: (s, r) => `"${s}" has no step ${r}`,
+    badRange: (s, r) => `Invalid range ${r} in "${s}". Use steps of one task in order, such as A1-A2`,
     tooMany: n => `More than ${n} states. Use fewer tasks or steps`,
     badRoute: (k, r) => `Edge ${k}: route "${r}" is not supported`,
   },
@@ -329,10 +331,9 @@ function parseRef(sc, ref) {
   return { task, step };
 }
 const parseRange = (sc, s) => {
-  const [a, b = a] = s.split('-');
-  const p = parseRef(sc, a),
-    q = parseRef(sc, b);
-  return { task: p.task, from: p.step, to: q.step };
+  const [a, b = a, extra] = s.split('-').map(r => parseRef(sc, r.trim()));
+  if (extra || a.task !== b.task || a.step > b.step) throw new Error(ui('badRange', tr(sc.name), s));
+  return { task: a.task, from: a.step, to: b.step };
 };
 const exclusives = sc => (sc.exclusive ?? []).map(([a, b]) => [parseRange(sc, a), parseRange(sc, b)]);
 
@@ -355,16 +356,18 @@ function blockers(sc, counts, f, excl = exclusives(sc)) {
   return [...new Set(out)];
 }
 
-/** 順序（タスクの番号の配列）を最初から再生する */
-function replay(sc, history) {
+/** 順序を最初から再生する。visit は初期状態と各ステップ直後の状態をその場で読む */
+function replay(sc, history, visit) {
   const state = sc.init ? sc.init() : {},
     counts = sc.tasks.map(() => 0),
     log = [];
+  visit?.(state, 0);
   for (const f of history) {
     const i = counts[f]++,
       step = sc.tasks[f].steps[i];
     step.do?.(state);
     log.push({ f, i, step, text: stepText(step, state) });
+    visit?.(state, log.length);
   }
   return { state, counts, log };
 }
@@ -385,13 +388,23 @@ function complete(sc, history) {
 }
 /** 最後まで進めた記録。テキストの長さを見積もるのに使う */
 const sampleRun = sc => replay(sc, complete(sc, [])).log;
-const toHistory = (sc, order) =>
-  order
+/** タスクごとに次のステップへ進める。指定した番号と違うときは、チェック側に知らせる */
+function toHistory(sc, order, onWrongStep) {
+  const counts = sc.tasks.map(() => 0);
+  return order
     .trim()
     .split(/[\s→,]+/)
     .filter(Boolean)
-    .map(r => r.replace(/\d+$/, ''))
-    .map(id => sc.tasks.findIndex(f => f.id === id));
+    .map(ref => {
+      const id = ref.replace(/\d+$/, ''),
+        f = sc.tasks.findIndex(task => task.id === id);
+      if (f >= 0) {
+        const n = ++counts[f];
+        if (ref !== id && Number(ref.slice(id.length)) !== n) onWrongStep?.(ref);
+      }
+      return f;
+    });
+}
 const label = (sc, history) => {
   const c = {};
   return history
@@ -444,9 +457,8 @@ function parseDisplay(sc, spec) {
     mode: 'pick',
     picks: new Set(
       list.flatMap(s => {
-        const [a, b = a] = s.split('-').map(r => parseRef(sc, r.trim()));
-        if (a.task !== b.task || a.step > b.step) throw new Error(ui('noStep', tr(sc.name), s));
-        return Array.from({ length: b.step - a.step + 1 }, (_, k) => `${a.task}:${a.step + k}`);
+        const { task, from, to } = parseRange(sc, s);
+        return Array.from({ length: to - from + 1 }, (_, k) => `${task}:${from + k}`);
       }),
     ),
   };
@@ -485,8 +497,9 @@ function overlay(model, sc, history, picked) {
   for (const n in chain) values[n] = chain[n].filter(Boolean);
   return { items, values, roles, state };
 }
-/** 全順序を数える。同じ状態は1度だけ調べるので、通り数が多くても速い */
-function explore(sc, excl = exclusives(sc), limit = 200000) {
+/** 全順序を数える。同じ状態は1度だけ調べ、指定があれば visit に渡す。
+ * total、bad、count は、安全な整数の範囲を超えたときだけ bigint で返す */
+function explore(sc, excl = exclusives(sc), limit = 200000, visit) {
   const memo = new Map(),
     texts = new Map();
   let visited = 0;
@@ -520,8 +533,9 @@ function explore(sc, excl = exclusives(sc), limit = 200000) {
         ? { ...(sc.result?.(state, true) ?? { text: ui('done') }) }
         : { text: ui('deadlock'), bad: true, deadlock: true };
       r.text = tr(r.text);
-      out.set((r.bad ? '!' : '') + r.text, { ...r, count: 1, example: [] });
+      out.set(JSON.stringify([done, !!r.bad, r.text]), { ...r, count: 1n, example: [] });
     }
+    visit?.(state, moved);
     memo.set(key, out);
     return out;
   };
@@ -531,8 +545,15 @@ function explore(sc, excl = exclusives(sc), limit = 200000) {
       sc.tasks.map(() => 0),
     ).values(),
   ];
-  const sum = f => outcomes.filter(f).reduce((a, o) => a + o.count, 0);
-  return { total: sum(() => true), bad: sum(o => o.bad), outcomes, texts };
+  const narrow = n => (n <= Number.MAX_SAFE_INTEGER ? Number(n) : n);
+  let total = 0n,
+    bad = 0n;
+  for (const o of outcomes) {
+    total += o.count;
+    if (o.bad) bad += o.count;
+    o.count = narrow(o.count);
+  }
+  return { total: narrow(total), bad: narrow(bad), outcomes, texts };
 }
 
 /** 不整合をなくす最小の排他区間を探す */
@@ -1940,12 +1961,13 @@ function drawSteps() {
     hist = [];
     draw();
   });
-  (sc.presets ?? []).forEach(p =>
+  // レビューの順序は対象のシナリオだけに加える / Keep trace controls on their original scenario.
+  const review = sc === SOURCE.scenarios[PICK.at?.scenario] ? PICK.at?.presets : null;
+  for (const p of [...(review ?? []), ...(sc.presets ?? [])])
     btn(T, tr(p.name), () => {
       hist = toHistory(sc, p.order);
       draw();
-    }),
-  );
+    });
   if (!multi) {
     const c = node(
       'span',
