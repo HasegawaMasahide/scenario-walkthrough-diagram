@@ -36,6 +36,13 @@ test('反例と到達例を区別し、元のファイルを変えずに直前�
     const { status, order, startAt } = run(model, ...args, '--html', html);
     assert.equal(status, expected);
     const steps = order.split(' ');
+    if (status === 'violation') {
+      const demo = JSON.parse(readFileSync(join(root, 'examples/stock.itf.json'), 'utf8'));
+      assert.deepEqual(
+        steps,
+        demo.states.slice(1).map(s => s.last),
+      );
+    }
     assert.deepEqual(steps.slice(0, 2).sort(), ['A1', 'B1']);
     assert.deepEqual(steps.slice(2).sort(), expected === 'violation' ? ['A2', 'B2'] : []);
     assert.equal(startAt, steps.slice(0, -1).join(' '));
