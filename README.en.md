@@ -71,7 +71,8 @@ Ask in the chat, for example "Make this a state diagram of our order process. I 
 
 ## Install
 
-Building diagrams only requires Node.js (tested on v22).
+We recommend the [latest LTS release of Node.js](https://nodejs.org/en/download) for building diagrams. No extra packages are required.
+[CI](.github/workflows/test.yml) tests the three most recent LTS lines and the latest stable release on Linux, Windows and macOS.
 
 The skill follows the [Agent Skills](https://agentskills.io/specification) format, so it works with Claude Code, Codex, Gemini CLI, GitHub Copilot, Cursor, OpenCode, and others.
 You can hand the URL to your agent and let it do the rest. The steps it follows are in [AGENTS.md](AGENTS.md).
@@ -127,7 +128,7 @@ node scripts/walkthrough.mjs build examples/price-cache.model.mjs --lang en
 Your agent [derives the properties](references/invariant-design.en.md) from the requirements or code and [writes a Quint specification and a diagram model](references/formal-modeling.en.md).
 When the search finds a counterexample or a target edge case, the review tool checks the order and intermediate values in JS. It can open the diagram one step before the event.
 
-To search for the stock counterexample from the demo, use Node.js 24 on Linux or WSL and run the following from the skill root. The first run downloads Quint.
+To search for the stock counterexample from the demo, use the latest Node.js LTS release on Linux or WSL and run the following from the skill root. The first run downloads Quint.
 
 ```sh
 npx --yes --package=@informalsystems/quint@0.35.0 -- node scripts/review.mjs examples/stock.en.model.mjs templates/quint/stock.qnt --samples 100 --seed 1 --html stock-race.html

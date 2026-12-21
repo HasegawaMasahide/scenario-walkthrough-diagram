@@ -10,15 +10,19 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        node: [22, 24]
+        # 直近3世代のLTSと、プレリリースを除く最新の正式版
+        node: ['lts/-2', 'lts/-1', 'lts/*', 'latest']
     runs-on: ${{ matrix.os }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
+        id: node
         with:
           node-version: ${{ matrix.node }}
-      - run: node --test "tests/*.test.mjs"
+          check-latest: true
+      - name: Node.js ${{ steps.node.outputs.node-version }} でテスト
+        run: node --test "tests/*.test.mjs"
       # Windows では PowerShell で動く
       - name: クイックスタートのパスの書き方が、どのOSの端末でも通るか確かめる
         run: |
@@ -35,28 +39,32 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
+        id: node
         with:
-          node-version: 24
+          node-version: 'lts/*'
+          check-latest: true
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
-      - name: Quint と実装の照合と TLC による不変条件の検査
+      - name: Node.js ${{ steps.node.outputs.node-version }} で Quint と実装を照合し、TLC で不変条件を検査
         run: npx --yes --package=@informalsystems/quint@0.35.0 -- node formal/verify.mjs ${{ matrix.scope }}
   review:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
+        id: node
         with:
-          node-version: 24
+          node-version: 'lts/*'
+          check-latest: true
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
-      - name: 反例と到達例を JS と照合して HTML に出力する
+      - name: Node.js ${{ steps.node.outputs.node-version }} で反例と到達例を JS と照合して HTML に出力する
         run: npx --yes --package=@informalsystems/quint@0.35.0 -- node --test formal/review.test.mjs
       - name: 対策後のひな形を TLC で全探索する
         run: npx --yes --package=@informalsystems/quint@0.35.0 -- quint verify templates/quint/stock.qnt --backend=tlc --invariant=safe --init=lockedInit --apalache-version=0.62.4

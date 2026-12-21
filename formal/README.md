@@ -7,7 +7,7 @@
 
 ## 実行方法
 
-Linux（Windows では WSL）で Node.js 24 と Java 21 を用意し、リポジトリ直下で実行します。
+Linux（Windows では WSL）で Node.js の最新LTS版と Java 21 を用意し、リポジトリ直下で実行します。
 
 ```sh
 npx --yes --package=@informalsystems/quint@0.35.0 -- node formal/verify.mjs skill

@@ -7,7 +7,7 @@
 
 ## 導入を頼まれたとき
 
-1. Node.jsがあるか確かめる（`node --version`。動作を確かめたのはv22）。外部パッケージは使わないので、`npm install` は要らない。
+1. `node --version` で Node.js があるか確かめる。新しく入れる場合は最新LTS版を勧める。通常の図の作成に `npm install` は要らない。
 2. 利用者が使っているエージェントに合わせて、次のどれか1つで入れる。同じエージェントに2か所から入れると、同じスキルが2つ並んでしまう。
 
    ```sh
@@ -76,7 +76,7 @@ node --test "tests/*.test.mjs"
 node scripts/site.mjs && git diff --stat docs/   # コミット後なら差分は出ない
 ```
 
-pushとプルリクエストのたびに、同じ内容がLinux、Windows、macOSで自動で実行される（`.github/workflows/test.yml`）。
+pushとプルリクエストのたびに、Node.js の直近3世代のLTS版と最新の正式版で上記の試験をLinux、Windows、macOSで実行する。Quint と TLC の検証はLinuxで最新LTS版を使う（`.github/workflows/test.yml`）。
 動きを変えたら、先に `tests/` に試験を足す。文書のリンク切れや、日英の見出しのずれも試験で見つかる。
 
 ブラウザの画面の動きは、自動では確かめていない。描画を変えたら、ブラウザで各シナリオを最後まで進めて見る。

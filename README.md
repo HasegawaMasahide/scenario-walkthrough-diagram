@@ -73,7 +73,8 @@ node "$HOME/.agents/skills/scenario-walkthrough-diagram/scripts/walkthrough.mjs"
 
 ## 入れ方
 
-通常の図の作成にはNode.jsが必要です（動作を確かめたのはv22です）。追加のパッケージは要りません。
+通常の図の作成には [Node.js の最新LTS版](https://nodejs.org/ja/download) をおすすめします。追加のパッケージは要りません。
+[自動テスト](.github/workflows/test.yml)では、直近3世代のLTS版と最新の正式版をLinux、Windows、macOSで確認しています。
 
 [Agent Skills](https://agentskills.io/specification) の形式なので、Claude Code、Codex、Gemini CLI、GitHub Copilot、Cursor、OpenCodeなどで使えます。
 エージェントに頼むなら、URLを渡すだけです。手順は [AGENTS.md](AGENTS.md) に書いてあります。
@@ -130,7 +131,7 @@ node scripts/walkthrough.mjs build examples/price-cache.model.mjs
 エージェントが仕様やコードから[検証する条件](references/invariant-design.md)を決め、[Quintの仕様と図のモデル](references/formal-modeling.md)を作ります。
 反例や狙った境界ケースが見つかると、ステップの順序と途中の値が図で再現できるかを確かめ、最後の操作の直前から開くHTMLを作れます。
 
-デモと同じ在庫の反例を手元で探すには、Linux または WSL で Node.js 24 を使い、スキルのルートで実行します。初回は Quint を取得します。
+デモと同じ在庫の反例を手元で探すには、Linux または WSL で Node.js の最新LTS版を使い、スキルのルートで実行します。初回は Quint を取得します。
 
 ```sh
 npx --yes --package=@informalsystems/quint@0.35.0 -- node scripts/review.mjs examples/stock.model.mjs templates/quint/stock.qnt --samples 100 --seed 1 --html stock-race.html

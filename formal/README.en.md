@@ -6,7 +6,7 @@ This suite checks the skill's programs and instructions using synthetic inputs. 
 
 ## Running the checks
 
-Use Node.js 24 and Java 21 on Linux (WSL on Windows). From the repository root, run
+Use the latest Node.js LTS release and Java 21 on Linux (WSL on Windows). From the repository root, run
 
 ```sh
 npx --yes --package=@informalsystems/quint@0.35.0 -- node formal/verify.mjs skill
